@@ -69,6 +69,30 @@ where the latency is, at 589 ms for 11 seconds of audio on one slow core.
    is a privacy decision, not just a compute cost.
 Close on: "Ask me the hard one, which is what happens when two people talk at once."
 
+## Timing, measured from this script
+
+`python scripts/rehearse_pitch.py` counts the prose in each section and converts it at a
+speaking rate. It is an upper bound, not a rehearsal, but it says where the risk is:
+
+| Section | Planned | Words (upper bound) | At 140 wpm | Headroom |
+| --- | --- | --- | --- | --- |
+| 1. The claim | 45 s | 56 | 24 s | 21 s |
+| 2. The environment | 165 s | 186 | 80 s | 85 s |
+| 3. Why a week in a day | 90 s | 146 | 63 s | 27 s |
+| 4. Red Water (demo) | 180 s | 131 | 56 s | 124 s |
+| 5. The numbers | 75 s | 181 | 78 s | **-3 s** |
+| 6. What I would do next | 45 s | 72 | 31 s | 14 s |
+
+Read it as: the words fit, so the ten minutes are spent on the demo and on pauses. Two
+consequences:
+
+- **Section 5 is the one that overruns.** Reading numbers aloud is slower than reading
+  prose, and it has no headroom. Rehearse that section with a timer on its own.
+- **If you are over at 6:00**, cut the "four things that cost a week" preamble in section
+  3: it restates section 2. **If you are over at 8:00**, cut section 6 to its first line.
+  Never cut the sentence in section 5 that says which rows are still unmeasured; that
+  sentence is the reason the rest of the numbers are believed.
+
 ## Q&A ammunition
 - "Is this just prompting?" No: the leases, worktrees, thresholds and the review are code
   that fails a build. The model is one adapter behind an interface.
