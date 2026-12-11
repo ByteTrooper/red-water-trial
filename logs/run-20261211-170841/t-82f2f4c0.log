@@ -1,0 +1,53 @@
+task: t-82f2f4c0 Document the metrics schema
+role: builder owner: stub-008 duration: 0.0s
+files changed: ['docs/METRICS.md']
+out of scope: []
+selfcheck: lint=pass, test=pass, evals=pass
+commit: 04cf541
+
+--- worker log ---
+[stub] role=builder task=t-82f2f4c0 action=Document every metric the harness records, its unit and its measurement point.
+[stub] wrote docs/METRICS.md (829 bytes)
+
+--- selfcheck detail ---
+[
+  {
+    "check": "lint",
+    "passed": true,
+    "ms": 118,
+    "tail": [
+      "All checks passed!"
+    ]
+  },
+  {
+    "check": "test",
+    "passed": true,
+    "ms": 2621,
+    "tail": [
+      "............................................                             [100%]",
+      "=============================== warnings summary ===============================",
+      "../../../../.local/lib/python3.10/site-packages/_pytest/pathlib.py:123",
+      "  /home/sandbox/.local/lib/python3.10/site-packages/_pytest/pathlib.py:123: PytestWarning: (rm_rf) error removing /tmp/pytest-of-sandbox/garbage-f9f828f5-d3a5-4ec4-87b0-e27c40aef0d1",
+      "  <class 'OSError'>: [Errno 39] Directory not empty: '/tmp/pytest-of-sandbox/garbage-f9f828f5-d3a5-4ec4-87b0-e27c40aef0d1'",
+      "    warnings.warn(",
+      "",
+      "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html"
+    ]
+  },
+  {
+    "check": "evals",
+    "passed": true,
+    "ms": 734,
+    "tail": [
+      "eval                           value  threshold  result",
+      "wake_precision                100.0%   == 100%    pass  0 false wakes on 6 idle lines, 6/6 wake lines recognised",
+      "persona_routing               100.0%   >= 80%     pass  all cases routed as labelled",
+      "interruptions_carry_on        100.0%   >= 90%     pass  20/20 carried on, median detect 40 ms",
+      "reconnects_restored           100.0%   == 100%    pass  10/10 kept the utterance",
+      "summary_extraction            100.0%   == 100%    pass  decision=ok, action=ok, question=ok",
+      "permission_flow               100.0%   == 100%    pass  proposed=True wrote_on_approve=True undo_restored=True",
+      "",
+      "all evals pass in 0.42s -> logs/evals/evals-20261211-170844.json"
+    ]
+  }
+]

@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -20,8 +22,11 @@ def run(workdir: str | Path, checks=CHECKS, timeout: int = 900) -> dict:
     for name, cmd in checks:
         t0 = time.time()
         try:
+            env = dict(os.environ)
+            # a check must not dirty the tree it is checking
+            env["EVAL_LOG_DIR"] = tempfile.mkdtemp(prefix="eval-log-")
             proc = subprocess.run(cmd, cwd=str(workdir), capture_output=True, text=True,
-                                  timeout=timeout)
+                                  timeout=timeout, env=env)
             passed = proc.returncode == 0
             tail = (proc.stdout + proc.stderr).strip().splitlines()[-12:]
         except FileNotFoundError as exc:

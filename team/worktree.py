@@ -11,6 +11,12 @@ def _run(args: list[str], cwd: str | Path) -> str:
                           text=True).stdout.strip()
 
 
+def _run_raw(args: list[str], cwd: str | Path) -> str:
+    """No stripping: git's porcelain output starts with a space for modified files."""
+    return subprocess.run(args, cwd=str(cwd), check=True, capture_output=True,
+                          text=True).stdout
+
+
 def create(repo: str | Path, task_id: str, base: str = "HEAD") -> Path:
     """Create (or reuse) a worktree on branch agent/<task_id>. Returns its path."""
     repo = Path(repo).resolve()
@@ -42,7 +48,7 @@ def remove(repo: str | Path, task_id: str, delete_branch: bool = False) -> None:
 def changed_files(wt: str | Path) -> list[str]:
     # strip only the trailing newline: a leading space is part of the XY status code,
     # and stripping it shifts every path by one character
-    out = _run(["git", "status", "--porcelain"], wt).rstrip("\n")
+    out = _run_raw(["git", "status", "--porcelain"], wt).rstrip("\n")
     files = []
     for line in out.splitlines():
         if len(line) > 3:

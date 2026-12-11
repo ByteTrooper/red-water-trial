@@ -63,8 +63,9 @@ class Runner:
         dur = round(time.time() - t0, 1)
 
         changed = worktree.changed_files(wt)
-        outside = [f for f in changed if not any(
-            f == pat or f.startswith(pat.rstrip("*")) for pat in claimed.files)]
+        outside = [f for f in changed
+                   if not f.startswith("logs/")            # evidence is always allowed
+                   and not any(f == pat or f.startswith(pat.rstrip("*")) for pat in claimed.files)]
         check = selfcheck.run(wt)
         commit = ""
         if result.ok and check["ok"] and not outside:

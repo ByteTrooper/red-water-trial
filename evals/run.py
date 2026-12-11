@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from dataclasses import dataclass
@@ -21,7 +22,8 @@ from redwater.replay import IDLE_TALK, Replay
 from redwater.session import Session
 from redwater.summary import Turn, summarise
 
-EVAL_METRICS = "logs/evals/metrics.jsonl"
+EVAL_LOG_DIR = os.environ.get("EVAL_LOG_DIR", "logs/evals")
+EVAL_METRICS = f"{EVAL_LOG_DIR}/metrics.jsonl"
 
 
 def eval_cfg() -> Config:
@@ -163,7 +165,7 @@ def main(argv=None) -> int:
     payload = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "ok": ok,
                "duration_s": round(time.time() - t0, 2),
                "results": [r.__dict__ for r in results]}
-    out = Path("logs/evals")
+    out = Path(EVAL_LOG_DIR)
     out.mkdir(parents=True, exist_ok=True)
     path = out / f"evals-{time.strftime('%Y%m%d-%H%M%S')}.json"
     path.write_text(json.dumps(payload, indent=2) + "\n")
