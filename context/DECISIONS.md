@@ -38,3 +38,8 @@ speaker, and the queue in the client is what keeps it talking after the server s
 must be testable.
 **Cost:** the stub is not a model. It proves plumbing, not intelligence, and evidence
 says so wherever it is used.
+
+## 2026-12-12 - Reconnect keeps the utterance, not just the socket
+**What:** on a transport drop the server keeps the in-flight user utterance and the pending reply for 30 s and replays it when the socket returns.
+**Why:** "resumes the conversation" fails if the user has to repeat themselves. Keeping the utterance is what makes it a resume instead of a retry.
+**Cost:** a small server-side session buffer, and a rule that a resumed session may not change persona mid-utterance.
