@@ -40,6 +40,12 @@
       <button id="btn-send">Send</button>
     </div>
     <p class="hint" id="hint">Press Start listening, then say "Red Water, what did we decide?"</p>
+    <div class="row chips">
+      <button class="chip" data-say="Red Water, summarise the meeting">summarise the meeting</button>
+      <button class="chip" data-say="Red Water, what did we decide?">what did we decide</button>
+      <button class="chip" data-say="Red Water, follow up for Ana to send the deck">follow up for Ana</button>
+      <button class="chip" data-say="Red Water, as a pm what is the risk">as a PM, what is the risk</button>
+    </div>
   </section>
 
   <section class="panel">
@@ -52,7 +58,9 @@
       <tr><th>False wakes</th><td id="m-false">0 / 0</td><td class="unit">idle utterances</td></tr>
     </table>
     <p class="hint">Numbers come from the browser clock: speech end to first sound out,
-    cut-in to speaker quiet. The server records the same rows in logs/metrics.jsonl.</p>
+    cut-in to speaker quiet. Response time needs you to speak, because it starts when your
+    speech ends; typed input has no speech end. The server records the same rows in
+    logs/metrics.jsonl.</p>
   </section>
 
   <section class="panel wide">

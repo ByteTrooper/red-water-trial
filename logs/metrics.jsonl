@@ -2,3 +2,6 @@
 {"scenario": "replay", "mode": "before", "source": "harness", "ts": 1797031419.3741896, "commit": "1846005", "reconnects_restored": 10, "reconnects_tried": 10, "false_wakes": 0, "idle_utterances": 6, "note": ""}
 {"scenario": "replay", "mode": "after", "source": "harness", "ts": 1797031419.4985406, "commit": "1846005", "interruptions_handled": 5, "interruptions_tried": 5, "false_wakes": 0, "idle_utterances": 6, "note": ""}
 {"scenario": "replay", "mode": "after", "source": "harness", "ts": 1797031419.4999552, "commit": "1846005", "reconnects_restored": 10, "reconnects_tried": 10, "false_wakes": 0, "idle_utterances": 6, "note": ""}
+{"scenario": "live", "mode": "after", "source": "device", "ts": 1797031489.596683, "commit": "2bdde9b", "false_wakes": 0, "idle_utterances": 0, "note": ""}
+{"scenario": "live", "mode": "after", "source": "device", "ts": 1797031503.0695317, "commit": "2bdde9b", "false_wakes": 0, "idle_utterances": 0, "note": ""}
+{"scenario": "live", "mode": "after", "source": "device", "ts": 1797031525.3876462, "commit": "2bdde9b", "false_wakes": 0, "idle_utterances": 1, "note": ""}

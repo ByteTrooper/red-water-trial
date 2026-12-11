@@ -60,6 +60,13 @@ class RulesBrain:
         named = re.search(r"\bfor\s+([a-z][a-z'\-]+)\b", low)
         if named and named.group(1) not in ("the", "a", "me", "this", "that"):
             owner = named.group(1).capitalize()
+            # "follow up for ana to send the deck": the owner is not part of the title
+            if title.lower().startswith(owner.lower()):
+                title = title[len(owner):].lstrip()
+                if title.lower().startswith("to "):
+                    title = title[3:]
+        if not title:
+            return None
         return {"tool": "create_followup", "args": {"title": title, "owner": owner}}
 
     # ---- secretary -----------------------------------------------------

@@ -47,3 +47,14 @@ def test_unknown_tool_and_missing_title_are_refused():
         t.propose("delete_everything", title="x")
     with pytest.raises(ValueError):
         t.propose("create_followup")
+
+
+def test_the_owner_is_not_part_of_the_title():
+    """'follow up for Ana to send the deck' must not produce a task called
+    'ana to send the deck' owned by Ana."""
+    from redwater.brain import RulesBrain
+
+    reply = RulesBrain().respond("follow up for Ana to send the deck")
+    assert reply.tool_call is not None
+    assert reply.tool_call["args"]["title"].lower() == "send the deck"
+    assert reply.tool_call["args"]["owner"] == "Ana"

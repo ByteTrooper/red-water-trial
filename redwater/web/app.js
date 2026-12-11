@@ -322,6 +322,10 @@ $("btn-mode").onclick = () => {
   log("sys", `mode=${state.mode} (reload the mic with Start listening to change AEC)`);
 };
 $("btn-drop").onclick = () => { send({ type: "drop" }); setTimeout(() => send({ type: "resume" }), 1200); };
+document.querySelectorAll(".chip").forEach((chip) => {
+  chip.onclick = () => send({ type: "text", text: chip.dataset.say });
+});
+
 $("btn-send").onclick = () => {
   const v = $("text-in").value.trim();
   if (!v) return;
