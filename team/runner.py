@@ -1,0 +1,113 @@
+"""Parallel dispatch: claim, worktree, run, self-check, commit, hand to review.
+
+The runner never trusts the worker's own claim of success. It asks git what
+changed, runs the self-check itself, and only then moves the task to review.
+"""
+from __future__ import annotations
+
+import json
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from team import selfcheck, worktree
+from team.adapters import get_adapter
+from team.agents import build_prompt
+from team.board import REVIEW, Board
+
+MAX_ATTEMPTS = 2
+
+
+class Runner:
+    def __init__(self, repo: str | Path, adapter: str = "stub", parallel: int = 4,
+                 adapter_kwargs: dict | None = None):
+        self.repo = Path(repo).resolve()
+        self.board = Board(self.repo / "team" / "board.json")
+        self.adapter = get_adapter(adapter, **(adapter_kwargs or {}))
+        self.parallel = parallel
+        self.run_id = time.strftime("%Y%m%d-%H%M%S")
+        self.logdir = self.repo / "logs" / f"run-{self.run_id}"
+        self.logdir.mkdir(parents=True, exist_ok=True)
+        self._events = self.logdir / "events.jsonl"
+        self._lock = threading.Lock()
+
+    # ---- logging -------------------------------------------------------
+    def event(self, **kw) -> None:
+        kw["ts"] = time.time()
+        with self._lock, self._events.open("a") as fh:
+            fh.write(json.dumps(kw) + "\n")
+
+    def _task_log(self, task_id: str, text: str) -> None:
+        (self.logdir / f"{task_id}.log").write_text(text)
+
+    # ---- one task ------------------------------------------------------
+    def run_task(self, task) -> dict:
+        owner = f"{self.adapter.name}-{threading.get_ident() % 1000:03d}"
+        claimed = self.board.claim(task.id, owner)
+        if claimed is None:
+            return {"id": task.id, "status": "skipped", "why": "scope held by another task"}
+        self.event(event="claim", id=task.id, owner=owner, files=claimed.files)
+        wt = worktree.create(self.repo, task.id)
+        prompt = build_prompt(self.repo, claimed.role, {
+            "id": claimed.id, "title": claimed.title, "action": claimed.action,
+            "files": claimed.files, "payload": claimed.payload,
+        })
+        (self.logdir / f"{task.id}.prompt.md").write_text(prompt)
+
+        t0 = time.time()
+        result = self.adapter.run(claimed.role, {
+            "id": claimed.id, "title": claimed.title, "action": claimed.action,
+            "files": claimed.files, "payload": claimed.payload,
+        }, prompt, wt)
+        dur = round(time.time() - t0, 1)
+
+        changed = worktree.changed_files(wt)
+        outside = [f for f in changed if not any(
+            f == pat or f.startswith(pat.rstrip("*")) for pat in claimed.files)]
+        check = selfcheck.run(wt)
+        commit = ""
+        if result.ok and check["ok"] and not outside:
+            commit = worktree.commit_all(wt, f"{claimed.title}\n\nrole: {claimed.role}\ntask: {claimed.id}")
+
+        status = REVIEW if (result.ok and check["ok"] and not outside) else "blocked"
+        note = f"{result.summary}; check: {check['summary']}; {dur}s"
+        if outside:
+            note += f"; OUT OF SCOPE: {outside}"
+        self.board.update(claimed.id, status=status, commit=commit or None)
+        self.board.note(claimed.id, note)
+        self._task_log(claimed.id, "\n".join([
+            f"task: {claimed.id} {claimed.title}",
+            f"role: {claimed.role} owner: {owner} duration: {dur}s",
+            f"files changed: {changed}",
+            f"out of scope: {outside}",
+            f"selfcheck: {check['summary']}",
+            f"commit: {commit}",
+            "", "--- worker log ---", result.log, "",
+            "--- selfcheck detail ---", json.dumps(check["results"], indent=2),
+        ]))
+        self.event(event="finish", id=claimed.id, status=status, commit=commit,
+                   duration_s=dur, check=check["summary"], out_of_scope=outside)
+        return {"id": claimed.id, "status": status, "commit": commit, "check": check["summary"],
+                "duration_s": dur}
+
+    # ---- the queue -----------------------------------------------------
+    def drain(self, max_rounds: int = 50) -> list[dict]:
+        results: list[dict] = []
+        rounds = 0
+        while rounds < max_rounds:
+            rounds += 1
+            batch = self.board.claimable()
+            if not batch:
+                break
+            with ThreadPoolExecutor(max_workers=self.parallel) as pool:
+                results.extend(pool.map(self.run_task, batch[: self.parallel * 2]))
+        return results
+
+    def retry_blocked(self) -> int:
+        n = 0
+        for t in self.board.tasks("blocked"):
+            if t.attempts < MAX_ATTEMPTS:
+                self.board.update(t.id, status="todo", owner=None)
+                n += 1
+        return n

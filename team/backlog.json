@@ -1,0 +1,28 @@
+{
+  "generated_by": "planner",
+  "generated_at": "2026-12-11",
+  "tasks": [
+    {
+      "title": "Add ADR for stop-time measurement point",
+      "role": "builder",
+      "files": ["context/DECISIONS.md"],
+      "action": "Record why stop time is measured in the client at the speaker buffer, not on the server.",
+      "payload": {
+        "append": {
+          "context/DECISIONS.md": "\n## 2026-12-12 - Reconnect keeps the utterance, not just the socket\n**What:** on a transport drop the server keeps the in-flight user utterance and the pending reply for 30 s and replays it when the socket returns.\n**Why:** \"resumes the conversation\" fails if the user has to repeat themselves. Keeping the utterance is what makes it a resume instead of a retry.\n**Cost:** a small server-side session buffer, and a rule that a resumed session may not change persona mid-utterance.\n"
+        }
+      }
+    },
+    {
+      "title": "Document the metrics schema",
+      "role": "builder",
+      "files": ["docs/METRICS.md"],
+      "action": "Document every metric the harness records, its unit and its measurement point.",
+      "payload": {
+        "write": {
+          "docs/METRICS.md": "# Metrics schema\n\nEvery metric lands as one JSON line in `logs/metrics.jsonl`, written by `redwater.metrics`.\n\n| field | unit | measured where |\n| --- | --- | --- |\n| `response_ms` | ms | client: end of user speech -> first audio frame played |\n| `stop_ms` | ms | client: speech-over-device detected -> output buffer cleared |\n| `interruptions_handled` | count | harness: cut-in where the reply resumed correctly |\n| `reconnects_restored` | count | harness: transport drop where the utterance survived |\n| `words_heard_correct` | count | harness: reference words matched in the transcript |\n| `words_reference` | count | harness: reference word count for the same utterance |\n\nEvery row also carries `mode` (`before` or `after`), `scenario`, `ts` and `commit`, so a\nnumber can always be traced back to the code that produced it.\n"
+        }
+      }
+    }
+  ]
+}

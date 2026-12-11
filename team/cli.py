@@ -1,0 +1,123 @@
+"""teamctl - the human entrypoint to the team environment."""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+from team import review, selfcheck
+from team.board import Board
+from team.runner import Runner
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+def cmd_board(args) -> int:
+    print(Board(REPO / "team" / "board.json").render())
+    return 0
+
+
+def cmd_plan(args) -> int:
+    """Seed the board from team/backlog.json (planner's output)."""
+    backlog = json.loads((REPO / "team" / "backlog.json").read_text())
+    board = Board(REPO / "team" / "board.json")
+    existing = {t.title for t in board.tasks()}
+    added = 0
+    for item in backlog["tasks"]:
+        if item["title"] in existing:
+            continue
+        board.add(item["title"], item["role"], item["files"], item.get("action", "noop"),
+                  item.get("payload"))
+        added += 1
+    print(f"planned {added} task(s); board now:")
+    print(board.render())
+    return 0
+
+
+def cmd_run(args) -> int:
+    runner = Runner(REPO, adapter=args.adapter, parallel=args.parallel,
+                    adapter_kwargs={"agent": args.agent} if args.agent else None)
+    print(f"run {runner.run_id} adapter={args.adapter} parallel={args.parallel}")
+    for _ in range(args.rounds):
+        res = runner.drain()
+        if not res:
+            break
+        for r in res:
+            print(f"  {r['id']:<12} {r['status']:<8} {r.get('commit') or '-':<9} {r.get('check', '')}")
+        if runner.retry_blocked() == 0:
+            break
+    print(review.build(REPO))
+    return 0
+
+
+def cmd_overnight(args) -> int:
+    """Unattended pass: run the queue, then write the morning review."""
+    start = time.time()
+    runner = Runner(REPO, adapter=args.adapter, parallel=args.parallel,
+                    adapter_kwargs={"agent": args.agent} if args.agent else None)
+    (runner.logdir / "overnight-start.txt").write_text(
+        f"started {time.strftime('%Y-%m-%d %H:%M:%S')} adapter={args.adapter} "
+        f"parallel={args.parallel}\n")
+    deadline = start + args.max_minutes * 60
+    rounds = 0
+    while time.time() < deadline:
+        rounds += 1
+        res = runner.drain()
+        if not res and runner.retry_blocked() == 0:
+            break
+        time.sleep(args.cooldown)
+    check = selfcheck.run(REPO)
+    selfcheck.write_report(REPO, check)
+    text = review.build(REPO, runner.run_id)
+    (runner.logdir / "overnight-end.txt").write_text(
+        f"finished {time.strftime('%Y-%m-%d %H:%M:%S')} rounds={rounds} "
+        f"selfcheck={check['summary']}\n")
+    print(text)
+    return 0 if check["ok"] else 1
+
+
+def cmd_morning(args) -> int:
+    print(review.build(REPO, args.run))
+    return 0
+
+
+def cmd_check(args) -> int:
+    res = selfcheck.run(REPO)
+    path = selfcheck.write_report(REPO, res)
+    print(f"{res['summary']}\nreport: {path}")
+    return 0 if res["ok"] else 1
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="teamctl", description=__doc__)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("board", help="show the queue").set_defaults(fn=cmd_board)
+    sub.add_parser("plan", help="seed the queue from team/backlog.json").set_defaults(fn=cmd_plan)
+    sub.add_parser("check", help="run lint+tests+evals").set_defaults(fn=cmd_check)
+
+    for name, fn, helptext in (("run", cmd_run, "work the queue now"),
+                               ("overnight", cmd_overnight, "unattended pass + morning review")):
+        p = sub.add_parser(name, help=helptext)
+        p.add_argument("--adapter", default="stub", choices=["stub", "cli"])
+        p.add_argument("--agent", default=None, help="claude|codex|aider (cli adapter)")
+        p.add_argument("--parallel", type=int, default=4)
+        p.set_defaults(fn=fn)
+        if name == "run":
+            p.add_argument("--rounds", type=int, default=6)
+        else:
+            p.add_argument("--max-minutes", type=int, default=180)
+            p.add_argument("--cooldown", type=float, default=5.0)
+
+    p = sub.add_parser("morning", help="print the morning review")
+    p.add_argument("--run", default=None)
+    p.set_defaults(fn=cmd_morning)
+
+    args = ap.parse_args(argv)
+    return args.fn(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

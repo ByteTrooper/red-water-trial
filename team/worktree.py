@@ -1,0 +1,64 @@
+"""One git worktree per task, so parallel agents get real, separate filesystems."""
+from __future__ import annotations
+
+import shutil
+import subprocess
+from pathlib import Path
+
+
+def _run(args: list[str], cwd: str | Path) -> str:
+    return subprocess.run(args, cwd=str(cwd), check=True, capture_output=True,
+                          text=True).stdout.strip()
+
+
+def create(repo: str | Path, task_id: str, base: str = "HEAD") -> Path:
+    """Create (or reuse) a worktree on branch agent/<task_id>. Returns its path."""
+    repo = Path(repo).resolve()
+    wt = repo / ".wt" / task_id
+    branch = f"agent/{task_id}"
+    if wt.exists():
+        return wt
+    wt.parent.mkdir(exist_ok=True)
+    branches = _run(["git", "branch", "--list", branch], repo)
+    if branches.strip():
+        _run(["git", "worktree", "add", str(wt), branch], repo)
+    else:
+        _run(["git", "worktree", "add", "-b", branch, str(wt), base], repo)
+    return wt
+
+
+def remove(repo: str | Path, task_id: str, delete_branch: bool = False) -> None:
+    repo = Path(repo).resolve()
+    wt = repo / ".wt" / task_id
+    if wt.exists():
+        subprocess.run(["git", "worktree", "remove", "--force", str(wt)], cwd=str(repo),
+                       capture_output=True, text=True)
+    if delete_branch:
+        subprocess.run(["git", "branch", "-D", f"agent/{task_id}"], cwd=str(repo),
+                       capture_output=True, text=True)
+    shutil.rmtree(wt, ignore_errors=True)
+
+
+def changed_files(wt: str | Path) -> list[str]:
+    out = _run(["git", "status", "--porcelain"], wt)
+    files = []
+    for line in out.splitlines():
+        if len(line) > 3:
+            files.append(line[3:].strip().strip('"'))
+    return files
+
+
+def commit_all(wt: str | Path, message: str) -> str:
+    _run(["git", "add", "-A"], wt)
+    staged = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=str(wt))
+    if staged.returncode == 0:
+        return ""
+    _run(["git", "commit", "-m", message], wt)
+    return _run(["git", "rev-parse", "--short", "HEAD"], wt)
+
+
+def diffstat(wt: str | Path, base: str = "main") -> str:
+    try:
+        return _run(["git", "diff", "--stat", f"{base}...HEAD"], wt)
+    except subprocess.CalledProcessError:
+        return ""

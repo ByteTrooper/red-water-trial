@@ -1,0 +1,45 @@
+"""Self-checking: the single command that says whether the repo is healthy."""
+from __future__ import annotations
+
+import json
+import subprocess
+import time
+from pathlib import Path
+
+CHECKS = (
+    ("lint", ["python", "-m", "ruff", "check", "team", "redwater", "tests", "evals"]),
+    ("test", ["python", "-m", "pytest", "-q"]),
+    ("evals", ["python", "-m", "evals.run", "--offline"]),
+)
+
+
+def run(workdir: str | Path, checks=CHECKS, timeout: int = 900) -> dict:
+    workdir = Path(workdir)
+    results = []
+    ok = True
+    for name, cmd in checks:
+        t0 = time.time()
+        try:
+            proc = subprocess.run(cmd, cwd=str(workdir), capture_output=True, text=True,
+                                  timeout=timeout)
+            passed = proc.returncode == 0
+            tail = (proc.stdout + proc.stderr).strip().splitlines()[-12:]
+        except FileNotFoundError as exc:
+            passed, tail = False, [str(exc)]
+        except subprocess.TimeoutExpired:
+            passed, tail = False, [f"timed out after {timeout}s"]
+        ok = ok and passed
+        results.append({"check": name, "passed": passed, "ms": round((time.time() - t0) * 1000),
+                        "tail": tail})
+        if not passed:
+            break
+    summary = ", ".join(f"{r['check']}={'pass' if r['passed'] else 'FAIL'}" for r in results)
+    return {"ok": ok, "summary": summary, "results": results, "at": time.time()}
+
+
+def write_report(repo: str | Path, result: dict) -> Path:
+    out = Path(repo) / "logs" / "checks"
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / f"check-{time.strftime('%Y%m%d-%H%M%S')}.json"
+    path.write_text(json.dumps(result, indent=2) + "\n")
+    return path
