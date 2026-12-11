@@ -1,0 +1,41 @@
+task: t-60feed81 Write the limits note
+role: builder owner: stub-944 duration: 0.0s
+files changed: ['docs/LIMITS.md']
+out of scope: []
+selfcheck: lint=pass, test=FAIL
+commit: 
+
+--- worker log ---
+[stub] role=builder task=t-60feed81 action=List what this deliberately does not do, so nobody has to find out in Q&A.
+[stub] wrote docs/LIMITS.md (1174 bytes)
+
+--- selfcheck detail ---
+[
+  {
+    "check": "lint",
+    "passed": true,
+    "ms": 35,
+    "tail": [
+      "All checks passed!"
+    ]
+  },
+  {
+    "check": "test",
+    "passed": false,
+    "ms": 11017,
+    "tail": [
+      "      await self.startup(sockets=sockets)",
+      "    File \"/home/sandbox/.local/lib/python3.10/site-packages/uvicorn/server.py\", line 192, in startup",
+      "      sys.exit(STARTUP_FAILURE)",
+      "  SystemExit: 3",
+      "  ",
+      "  Enable tracemalloc to get traceback where the object was allocated.",
+      "  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.",
+      "    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))",
+      "",
+      "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html",
+      "=========================== short test summary info ============================",
+      "FAILED tests/test_device_protocol.py::test_a_cut_in_becomes_a_stop_row_and_a_reply_becomes_a_response_row"
+    ]
+  }
+]

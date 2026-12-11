@@ -35,6 +35,7 @@ def boot(port: int, log_path: str):
     cfg.log_path = log_path
     app = create_app(cfg)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
+    # the port is only a label here: the tests pass one they already hold
     threading.Thread(target=server.run, daemon=True).start()
     for _ in range(80):
         if server.started:

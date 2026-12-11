@@ -107,7 +107,10 @@ def cmd_run(args) -> int:
     for _ in range(args.rounds):
         res = runner.drain()
         if not res:
-            break
+            # nothing claimable: give the blocked tasks their retry before giving up
+            if runner.retry_blocked() == 0:
+                break
+            continue
         for r in res:
             print(f"  {r['id']:<12} {r['status']:<8} {r.get('commit') or '-':<9} {r.get('check', '')}")
         if runner.retry_blocked() == 0:

@@ -1,0 +1,10 @@
+{"event": "claim", "id": "t-a08ee9e1", "owner": "stub-912", "files": ["docs/ARCHITECTURE.md"], "ts": 1797032055.5246162}
+{"event": "claim", "id": "t-6b8aad95", "owner": "stub-240", "files": ["docs/ON-DEVICE.md"], "ts": 1797032055.5257397}
+{"event": "claim", "id": "t-60feed81", "owner": "stub-944", "files": ["docs/LIMITS.md"], "ts": 1797032055.5278873}
+{"event": "finish", "id": "t-6b8aad95", "status": "review", "commit": "7c0d86a", "duration_s": 0.0, "check": "lint=pass, test=pass, evals=pass", "out_of_scope": [], "ts": 1797032062.9848273}
+{"event": "finish", "id": "t-a08ee9e1", "status": "blocked", "commit": "", "duration_s": 0.0, "check": "lint=pass, test=FAIL", "out_of_scope": [], "ts": 1797032067.3525379}
+{"event": "finish", "id": "t-60feed81", "status": "blocked", "commit": "", "duration_s": 0.0, "check": "lint=pass, test=FAIL", "out_of_scope": [], "ts": 1797032075.6388404}
+{"event": "claim", "id": "t-60feed81", "owner": "stub-944", "files": ["docs/LIMITS.md"], "ts": 1797032075.6420255}
+{"event": "claim", "id": "t-a08ee9e1", "owner": "stub-912", "files": ["docs/ARCHITECTURE.md"], "ts": 1797032075.6422281}
+{"event": "finish", "id": "t-a08ee9e1", "status": "review", "commit": "6855e68", "duration_s": 0.0, "check": "lint=pass, test=pass, evals=pass", "out_of_scope": [], "ts": 1797032082.5607512}
+{"event": "finish", "id": "t-60feed81", "status": "blocked", "commit": "", "duration_s": 0.0, "check": "lint=pass, test=FAIL", "out_of_scope": [], "ts": 1797032086.715664}

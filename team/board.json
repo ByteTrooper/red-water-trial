@@ -181,17 +181,19 @@
           "docs/ARCHITECTURE.md": "# Architecture\n\nFive boundaries, each with one job. Nothing reaches across two of them.\n\n| Module | Owns | Does not own |\n| --- | --- | --- |\n| `team/board.py` | the queue, the file-scope leases, the lock | what a task means |\n| `team/runner.py` | claim, worktree, run, check, commit | whether the work is good |\n| `team/review.py` | the morning review | merging |\n| `redwater/session.py` | what the device is allowed to do, as a state machine | audio, transport |\n| `redwater/server.py` | the websocket, the session lifetime, the log | decisions |\n| `redwater/web/app.js` | microphone, speaker, and the clock that measures both | policy |\n\nTwo rules keep it that way.\n\n**The session is transport-free.** `Session` takes inputs and returns events. The\nwebsocket server and the replay harness both drive the same object, which is why a number\nmeasured headlessly means something about the device.\n\n**The measurement lives where the physics is.** Stop time and response time are measured\nin the page, because that is where the speaker and the microphone are. The server records\nwhat the page reports and never estimates in its place.\n\n## The path of one turn\n\n```\nmic -> app.js frames -> ws -> session.on_frame (barge-in)  -> stop event -> app.js clears speaker\n                          -> session.on_transcript -> wake gate -> brain -> speak event\n                                                                   -> app.js speaks -> first_audio -> response_ms\n```\n\nEvery arrow is one function call and every timing row is written at the arrow where it\nhappened, with the mode, the scenario and the commit that produced it.\n"
         }
       },
-      "status": "blocked",
-      "owner": "stub-800",
+      "status": "done",
+      "owner": "stub-912",
       "branch": "agent/t-a08ee9e1",
       "attempts": 2,
       "notes": [
         "05:02:43 stub completed 1 file write(s); check: lint=pass, test=FAIL; 0.0s",
-        "05:03:18 stub completed 1 file write(s); check: lint=pass, test=FAIL; 0.0s"
+        "05:03:18 stub completed 1 file write(s); check: lint=pass, test=FAIL; 0.0s",
+        "05:04:27 stub completed 1 file write(s); check: lint=pass, test=FAIL; 0.0s",
+        "05:04:42 stub completed 1 file write(s); check: lint=pass, test=pass, evals=pass; 0.0s"
       ],
-      "claimed_at": 1797031976.9838667,
-      "finished_at": null,
-      "commit": null
+      "claimed_at": 1797032075.6409972,
+      "finished_at": 1797032093.161594,
+      "commit": "6855e68"
     },
     {
       "id": "t-ed569557",
@@ -255,17 +257,20 @@
           "docs/LIMITS.md": "# What this does not do\n\nWritten down so nobody has to discover it in Q&A.\n\n1. **One conversation at a time.** Two people talking over each other is not handled. The\n   detector picks the loudest rise and the brain answers one instruction.\n2. **No diarisation.** The transcript does not say who spoke. The meeting summary says\n   \"user\" because it cannot do better.\n3. **The board is one file with a lock.** Fine for one person; a team needs a real queue\n   with leases that survive a machine dying mid-task.\n4. **Echo cancellation is the browser's.** With it off there is none, so the before/after\n   pair compares \"nothing\" with \"Chrome's canceller\", not two of my own designs.\n5. **The stub worker is not a model.** The unattended runs in `logs/` prove the machinery.\n   The run with a real worker is the one whose judgement means anything, and it is the one\n   you start yourself.\n6. **No wake word model.** The gate transcribes first and decides on text. Accurate, and\n   the reason the roadmap puts a spotter in front of it.\n7. **Not on the Pi yet.** Everything measured here ran on a container or a laptop. The Pi\n   is MUST's device and reachable only over AnyDesk.\n"
         }
       },
-      "status": "blocked",
-      "owner": "stub-392",
+      "status": "done",
+      "owner": "stub-608",
       "branch": "agent/t-60feed81",
-      "attempts": 2,
+      "attempts": 1,
       "notes": [
         "05:02:54 stub completed 1 file write(s); check: lint=pass, test=FAIL; 0.0s",
-        "05:03:18 stub completed 1 file write(s); check: lint=pass, test=FAIL; 0.0s"
+        "05:03:18 stub completed 1 file write(s); check: lint=pass, test=FAIL; 0.0s",
+        "05:04:35 stub completed 1 file write(s); check: lint=pass, test=FAIL; 0.0s",
+        "05:04:46 stub completed 1 file write(s); check: lint=pass, test=FAIL; 0.0s",
+        "05:05:33 stub completed 1 file write(s); check: lint=pass, test=pass, evals=pass; 0.0s"
       ],
-      "claimed_at": 1797031976.9859111,
-      "finished_at": null,
-      "commit": null
+      "claimed_at": 1797032127.7483778,
+      "finished_at": 1797032139.8281846,
+      "commit": "5ed1832"
     },
     {
       "id": "t-6b8aad95",
@@ -280,17 +285,18 @@
           "docs/ON-DEVICE.md": "# On the device\n\nThe order matters: get the loop working, then measure, then make it pretty.\n\n## 1. Bring it up\n\n```bash\npip install -e \".[dev,server,stt]\"\nmake check\nmake redwater                       # http://127.0.0.1:8765\ncurl -s localhost:8765/health       # stt_ready must be true\n```\n\nIf `stt_ready` is false, the microphone will not be understood and the page will say why.\n\n## 2. Prove the microphone reaches the server\n\n```bash\n./scripts/check_audio_path.sh       # note the frame count\n# press Start listening in the page, then run it again: the count must go up\n```\n\n## 3. Measure, in this order\n\nMode **before** first (echo cancellation off), then switch and repeat.\n\n| Measure | What to do | Where it lands |\n| --- | --- | --- |\n| Stop time | call it, let it talk, cut in. Twenty times. | one `stop_ms` row per cut-in |\n| Response time | ask a question and let it answer, ten times | one `response_ms` row per turn |\n| Words heard | press *Heard test (5 sentences)* and read each sentence aloud while it talks | one words row per sentence |\n| Reconnects | press *Reconnect test (10 drops)* | ten reconnect rows |\n\n## 4. Report\n\n```bash\npython scripts/measure_report.py     # the three rows, ready to paste into evidence.md\n```\n\n## On the Pi\n\nThe Pi is a remote desktop, so the audio devices are the Pi's. Check it has a microphone\nbefore promising a voice demo on it. If it does not, run the browser on the laptop and say\nwhich machine produced which number.\n"
         }
       },
-      "status": "blocked",
-      "owner": "stub-504",
+      "status": "done",
+      "owner": "stub-240",
       "branch": "agent/t-6b8aad95",
-      "attempts": 2,
+      "attempts": 1,
       "notes": [
         "05:02:54 stub completed 1 file write(s); check: lint=pass, test=FAIL; 0.0s",
-        "05:03:09 stub completed 1 file write(s); check: lint=pass, test=FAIL; 0.0s"
+        "05:03:09 stub completed 1 file write(s); check: lint=pass, test=FAIL; 0.0s",
+        "05:04:22 stub completed 1 file write(s); check: lint=pass, test=pass, evals=pass; 0.0s"
       ],
-      "claimed_at": 1797031976.9870288,
-      "finished_at": null,
-      "commit": null
+      "claimed_at": 1797032055.5249488,
+      "finished_at": 1797032099.1107695,
+      "commit": "7c0d86a"
     }
   ],
   "version": 1
