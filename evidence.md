@@ -109,7 +109,7 @@ worker: it proves the machinery, not the model.
 | Tasks that touched a file outside their scope | 0 | same |
 | Wall clock, four tasks, four parallel workers | 5.6 s | `overnight-start.txt`, `overnight-end.txt` |
 | Commits the run produced | 4, one per task, merged after review | `git log --merges` |
-| Defects the checks found and that are fixed | 7 in the harness, 1 in the product | `docs/INCIDENTS.md`, this file |
+| Defects the checks found and that are fixed | 7 in the harness, 2 in the product | `docs/INCIDENTS.md`, this file |
 | Second pass: tasks run, merged, worktrees cleaned | 3 run, 3 merged after re-check, 7 worktrees cleaned | `logs/run-20261212-045258/MORNING-REVIEW.md` |
 | Cold clone to green, documented commands only | 6.2 s install with a warm pip cache, 0.4 s `make check` | run on 2026-12-12, reproduced below |
 
@@ -134,7 +134,8 @@ The defect count is the honest answer to "does the environment work". They were:
 | 5 | a missing binary raised `PermissionError`, which the gate did not count as a failure | the gate tests |
 | 6 | the full lint/test/eval gate ran in repos that have no linters | the throwaway-repo test |
 | 7 | a worker that changed nothing was sent to review as if it had finished | the fake-worker test |
-| 8 | the product's session never left `SPEAKING`, so the device stopped listening after one answer | the websocket smoke test |: its first two runs
+| 8 | the product's session never left `SPEAKING`, so the device stopped listening after one answer | the websocket smoke test |
+| 9 | the stop clock started when the detector fired, not when the user started speaking, which under-reported every stop by the detection window | the device-protocol script |: its first two runs
 failed, and the failures were real defects in the harness that the run surfaced and
 that are now fixed and committed.
 
@@ -155,6 +156,9 @@ python -m evals.run --offline          # thresholds; exits non-zero on a regress
 
 # the whole protocol over a real websocket, no mic, no keys
 python scripts/smoke_ws.py
+
+# the page's own protocol, driven headlessly, then the metrics log read back
+python scripts/simulate_device.py
 ```
 
 `before` and `after` are not two versions of the code. They are the same code with the

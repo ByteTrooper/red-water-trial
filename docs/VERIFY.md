@@ -10,6 +10,7 @@ Every claim in `evidence.md` names a log. This page names the command that produ
 | A dropped socket keeps the utterance | `python -m redwater.replay` (`reconnects`) | `restored` below 10 |
 | It asks before acting, and can undo | `python -m evals.run` (`permission_flow`), `python scripts/smoke_ws.py` | a task written before approval, or undo that does not restore the list |
 | The whole protocol works over a socket | `python scripts/smoke_ws.py` | any assertion in the script |
+| A cut-in becomes a stop row and a reply becomes a response row | `python scripts/simulate_device.py` | no rows in the log it prints |
 | The repo is healthy | `make check` | any non-zero exit |
 | A finished task can only be merged if it still passes | `teamctl merge <id>` on a task whose check fails | the merge is refused with the failing check named |
 | It works from a cold clone with only the documented commands | `git clone <repo> && python3 -m venv .venv && . .venv/bin/activate && pip install -e ".[dev,server]" && make check` | any step that needs a file, a key or a command the README does not name |
