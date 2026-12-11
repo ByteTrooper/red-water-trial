@@ -58,6 +58,25 @@ What it costs: detection goes from 1 frame to 2, so the fastest possible reactio
 from 20 ms to 40 ms at 20 ms frames. That is the tradeoff, measured, and it is the
 number that decides how the rest of the latency budget can be spent.
 
+## The environment, measured
+
+The agent team is a claim too ("a week of work in a day"), so here is what one
+unattended run actually did. This is the container run with the deterministic stub
+worker: it proves the machinery, not the model.
+
+| Fact | Value | Where |
+| --- | --- | --- |
+| Tasks queued, claimed and finished unattended | 4 of 4 | `logs/run-20261211-170851/events.jsonl` |
+| Finished green on the same check the human uses | 4 of 4 | `logs/run-20261211-170851/*.log` |
+| Tasks that touched a file outside their scope | 0 | same |
+| Wall clock, four tasks, four parallel workers | 5.6 s | `overnight-start.txt`, `overnight-end.txt` |
+| Commits the run produced | 4, one per task, merged after review | `git log --merges` |
+| Bugs the run found in the harness itself | 3 (path parsing, self-check dirtying the tree, eval logs in the device log) | `docs/INCIDENTS.md` |
+
+The last row is the honest answer to "does the environment work": its first two runs
+failed, and the failures were real defects in the harness that the run surfaced and
+that are now fixed and committed.
+
 ## How each number was produced
 
 ```bash
