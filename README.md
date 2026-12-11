@@ -14,6 +14,8 @@ A paid-trial submission in two parts, exactly as the brief splits it:
 
 ![one page diagram](docs/diagram.png)
 
+![the page, mid-demo: a proposal waiting for approval](docs/screenshot.png)
+
 ## Run it
 
 ```bash

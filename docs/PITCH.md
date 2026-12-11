@@ -29,9 +29,11 @@ I had to do this every week, and then used it."
 things that cost a week are: context living in someone's head, two people editing the
 same file, review waiting for a human, and the morning where nobody knows what happened
 overnight. Each of those is now a file, a lease, a command and a report."
-**Be specific:** the run tonight did 4 tasks in 5.6 seconds of wall clock, all green, and
-its first two attempts failed on three real harness bugs. "That is the part I would
-actually show a sceptic: the environment found defects in itself."
+**Be specific:** the first run did four tasks in 5.6 seconds of wall clock, all green,
+and its first two attempts failed on real defects in the harness. The second run added
+three more tasks, then merged them one at a time with the gate re-run before each merge.
+"That is the part I would show a sceptic: the environment found nine defects in itself,
+including one in how I was measuring."
 **On screen:** `docs/INCIDENTS.md`.
 
 ## 4. Red Water (5:00-8:00)
@@ -70,7 +72,10 @@ Close on: "Ask me the hard one, which is what happens when two people talk at on
 ## Q&A ammunition
 - "Is this just prompting?" No: the leases, worktrees, thresholds and the review are code
   that fails a build. The model is one adapter behind an interface.
-- "What did the agents get wrong?" Three harness bugs and one product bug, all in
-  `docs/INCIDENTS.md` and the last section of `evidence.md`.
+- "What did the agents get wrong?" Nine defects, seven in the harness and two in the
+  product, each listed with the check that found it in `evidence.md`; the two written up
+  in full are in `docs/INCIDENTS.md`. The one worth telling is the stop clock: it started
+  when the detector fired, not when the person spoke, so every stop time came out 20 to
+  40 ms too good.
 - "Would this work for a team of five?" The board is a single file with a lock. It is
   honest for one person and would need a real queue for five; say so before they ask.
