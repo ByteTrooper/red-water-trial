@@ -124,7 +124,8 @@ class Session:
         ev = self.detector.observe(rms, playing, t_ms)
         if ev is None:
             return []
-        self._t_cut_in = t_ms
+        # the stop clock starts when the user started, not when the detector fired
+        self._t_cut_in = ev.get("t_ms", t_ms)
         self.state = INTERRUPTED
         self._resume_point = "sentence-boundary"
         return [self._ev("stop", reason="barge_in", t_ms=t_ms,

@@ -41,6 +41,7 @@ class Detector:
     noise_floor: float = 0.004
     _history: deque = field(default_factory=lambda: deque(maxlen=50))
     _was_playing: bool = False
+    _rise_start_ms: float | None = None
     _over: int = 0
     _quiet: int = 0
     _speaking: bool = False
@@ -67,6 +68,11 @@ class Detector:
                 self.threshold, 1.6 * self.noise_floor)
 
         if rms > effective:
+            if self._over == 0:
+                # the moment the user actually started, not the moment we noticed:
+                # measuring from the firing frame would flatter every stop time by
+                # the detection window
+                self._rise_start_ms = t_ms
             self._over += 1
             self._quiet = 0
         else:
@@ -77,10 +83,12 @@ class Detector:
         needed = 1 if self.mode == "before" else self.rise_frames
         if playing and not self._speaking and self._over >= needed:
             self._speaking = True
-            ev = {"type": "cut_in", "t_ms": t_ms, "rms": round(rms, 4),
+            ev = {"type": "cut_in", "t_ms": self._rise_start_ms if self._rise_start_ms is not None
+                  else t_ms, "detected_ms": t_ms, "rms": round(rms, 4),
                   "floor": round(self.noise_floor, 4), "mode": self.mode}
             self.events.append(ev)
             return ev
         if not playing:
             self._speaking = False
+            self._rise_start_ms = None
         return None

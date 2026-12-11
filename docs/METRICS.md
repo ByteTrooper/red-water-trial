@@ -5,7 +5,7 @@ Every metric lands as one JSON line in `logs/metrics.jsonl`, written by `redwate
 | field | unit | measured where |
 | --- | --- | --- |
 | `response_ms` | ms | client: end of user speech -> first audio frame played |
-| `stop_ms` | ms | client: speech-over-device detected -> output buffer cleared |
+| `stop_ms` | ms | client: the frame where the user's voice rose over the room -> speaker quiet |
 | `interruptions_handled` | count | harness: cut-in where the reply resumed correctly |
 | `reconnects_restored` | count | harness: transport drop where the utterance survived |
 | `words_heard_correct` | count | device: reference words the mic picked up during the heard test |

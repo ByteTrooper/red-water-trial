@@ -55,3 +55,18 @@ def test_no_cut_in_when_device_is_quiet():
     det = Detector(mode="after")
     burst = speech_burst(16000, 300, amplitude=0.3)
     assert _feed(det, burst, playing=False) == []
+
+
+def test_stop_clock_starts_when_the_user_started_not_when_we_noticed():
+    """Measuring from the firing frame would flatter every stop time by the detection
+    window, which is exactly the kind of quiet lie a reviewer should not have to find."""
+    det = Detector(mode="after", threshold=0.02, rise_frames=2)
+    quiet = speech_burst(16000, 200, amplitude=0.003)
+    _feed(det, quiet, playing=True, t0=0.0)
+    burst = speech_burst(16000, 200, amplitude=0.3)
+    events = _feed(det, burst, playing=True, t0=200.0)
+    assert events, "a loud cut-in must be detected"
+    onset = events[0]["t_ms"]
+    detected = events[0]["detected_ms"]
+    assert onset < detected, "the onset must be earlier than the detection"
+    assert detected - onset >= 20, "with two frames of hysteresis that is at least one frame"

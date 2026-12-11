@@ -1,0 +1,4 @@
+{"scenario": "replay", "mode": "before", "source": "harness", "ts": 1797031419.3724678, "commit": "1846005", "interruptions_handled": 5, "interruptions_tried": 5, "false_wakes": 0, "idle_utterances": 6, "note": ""}
+{"scenario": "replay", "mode": "before", "source": "harness", "ts": 1797031419.3741896, "commit": "1846005", "reconnects_restored": 10, "reconnects_tried": 10, "false_wakes": 0, "idle_utterances": 6, "note": ""}
+{"scenario": "replay", "mode": "after", "source": "harness", "ts": 1797031419.4985406, "commit": "1846005", "interruptions_handled": 5, "interruptions_tried": 5, "false_wakes": 0, "idle_utterances": 6, "note": ""}
+{"scenario": "replay", "mode": "after", "source": "harness", "ts": 1797031419.4999552, "commit": "1846005", "reconnects_restored": 10, "reconnects_tried": 10, "false_wakes": 0, "idle_utterances": 6, "note": ""}
