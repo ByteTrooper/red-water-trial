@@ -1,0 +1,40 @@
+{
+  "ok": true,
+  "summary": "lint=pass, test=pass, evals=pass",
+  "results": [
+    {
+      "check": "lint",
+      "passed": true,
+      "ms": 17,
+      "tail": [
+        "All checks passed!"
+      ]
+    },
+    {
+      "check": "test",
+      "passed": true,
+      "ms": 5986,
+      "tail": [
+        "........................................................................ [ 86%]",
+        "...........                                                              [100%]"
+      ]
+    },
+    {
+      "check": "evals",
+      "passed": true,
+      "ms": 104,
+      "tail": [
+        "eval                           value  threshold  result",
+        "wake_precision                100.0%   == 100%    pass  0 false wakes on 6 idle lines, 6/6 wake lines recognised",
+        "persona_routing               100.0%   >= 80%     pass  all cases routed as labelled",
+        "interruptions_carry_on        100.0%   >= 90%     pass  20/20 carried on, median detect 40 ms",
+        "reconnects_restored           100.0%   == 100%    pass  10/10 kept the utterance",
+        "summary_extraction            100.0%   == 100%    pass  decision=ok, action=ok, question=ok",
+        "permission_flow               100.0%   == 100%    pass  proposed=True wrote_on_approve=True undo_restored=True",
+        "",
+        "all evals pass in 0.06s -> /tmp/eval-log-rielgr7j/evals-20261212-050618.json"
+      ]
+    }
+  ],
+  "at": 1797032178.7426286
+}

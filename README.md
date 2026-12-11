@@ -1,5 +1,8 @@
 # Red Water - one person working like a team
 
+> **Starting the trial? Read [`START-HERE.md`](START-HERE.md) first.** One screen: the
+> first thirty minutes, the five measurement commands, and what is already built.
+
 A paid-trial submission in two parts, exactly as the brief splits it:
 
 - **Part 1 (60%) - the environment.** `team/` is a small, real agent-team harness:

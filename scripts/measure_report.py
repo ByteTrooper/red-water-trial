@@ -61,9 +61,14 @@ def cell(value) -> str:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="measure_report", description=__doc__)
     ap.add_argument("--log", default="logs/metrics.jsonl")
+    ap.add_argument("--source", default="device", choices=["device", "harness", "all"],
+                    help="device rows are the ones a person ran; harness rows are the "
+                         "replay and evals")
     args = ap.parse_args(argv)
 
     rows = load(Path(args.log))
+    if args.source != "all":
+        rows = [r for r in rows if r.get("source") == args.source]
     if not rows:
         print(f"no rows in {args.log}. Start the server, run the tests in the page, then "
               "run this again.")
@@ -82,7 +87,7 @@ def main(argv=None) -> int:
     for label, field, unit, kind in MEASURES:
         print(f"| {label} | {unit} | {cell(collect(rows, 'before', kind, field))} | "
               f"{cell(collect(rows, 'after', kind, field))} |")
-    print(f"\nrows: {len(rows)} from {args.log}")
+    print(f"\nrows: {len(rows)} from {args.log} (source: {args.source})")
     return 0
 
 
