@@ -6,3 +6,5 @@
 {"scenario": "eval-reconnects", "mode": "after", "source": "harness", "ts": 1796989142.3408206, "commit": "bc55f61", "reconnects_restored": 10, "reconnects_tried": 10, "false_wakes": 0, "idle_utterances": 0, "note": ""}
 {"scenario": "eval-interruptions", "mode": "after", "source": "harness", "ts": 1796989148.402472, "commit": "3100302", "interruptions_handled": 20, "interruptions_tried": 20, "false_wakes": 0, "idle_utterances": 0, "note": ""}
 {"scenario": "eval-reconnects", "mode": "after", "source": "harness", "ts": 1796989148.4041476, "commit": "3100302", "reconnects_restored": 10, "reconnects_tried": 10, "false_wakes": 0, "idle_utterances": 0, "note": ""}
+{"scenario": "eval-interruptions", "mode": "after", "source": "harness", "ts": 1796989152.719107, "commit": "c588e7f", "interruptions_handled": 20, "interruptions_tried": 20, "false_wakes": 0, "idle_utterances": 0, "note": ""}
+{"scenario": "eval-reconnects", "mode": "after", "source": "harness", "ts": 1796989152.7208912, "commit": "c588e7f", "reconnects_restored": 10, "reconnects_tried": 10, "false_wakes": 0, "idle_utterances": 0, "note": ""}
