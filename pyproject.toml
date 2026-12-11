@@ -1,0 +1,35 @@
+[project]
+name = "red-water-trial"
+version = "0.1.0"
+description = "One person working like a team: an agent-team dev environment, and Red Water on top of it"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+server = ["fastapi>=0.110", "uvicorn>=0.29", "websockets>=12"]
+stt = ["faster-whisper>=1.0"]
+cloud = ["requests>=2.31"]
+dev = ["pytest>=8", "ruff>=0.4"]
+
+[project.scripts]
+teamctl = "team.cli:main"
+redwater = "redwater.__main__:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["team", "team.adapters", "redwater"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+ignore = ["E501"]

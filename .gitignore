@@ -1,0 +1,24 @@
+# secrets never enter the repo
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# agent worktrees + runtime state
+.wt/
+team/board.lock
+logs/raw/
+*.wav
+!evals/audio/*.wav
+
+# os noise
+.DS_Store
