@@ -17,7 +17,7 @@ I had to do this every week, and then used it."
 2. **Parallel without collisions.** A task declares the files it may touch, and the
    board refuses a second claim on an overlapping scope. Each task gets its own git
    worktree, so its diff is exact and nobody corrupts anyone else's working tree.
-3. **Self-checking.** `make check` is lint, 68 tests and 6 evals with thresholds. A task
+3. **Self-checking.** `make check` is lint, 75 tests and 6 evals with thresholds. A task
    only reaches review if that passes, run by the harness, not claimed by the worker.
 4. **The overnight run.** It runs unattended and leaves `MORNING-REVIEW.md`: what it
    did, what failed, and the five minutes of decisions waiting for me.
@@ -52,8 +52,11 @@ Demo, in this order, and say what you are doing as you do it:
 know that because I measured both."
 Then: interruptions 20/20, reconnects 10/10, wake precision 100% with zero false wakes.
 Then the honest part, said first: "Response time and stop time are measured on the
-device by the page; here they are. Words heard in a real room is the number I would
-attack next, and here is why transcription, not the model, is where the latency is."
+device by the page. Here they are." If a row still reads *not measured yet* when you
+present, say that sentence out loud and point at the reason: those two need a speaker
+and a microphone, the harness has neither, and inventing them is the one thing the brief
+says fails the trial. Then the forward-looking line: transcription, not the model, is
+where the latency is, at 589 ms for 11 seconds of audio on one slow core.
 **Never read a number that is not in `evidence.md`.**
 
 ## 6. What I would do next (9:15-10:00)

@@ -89,7 +89,7 @@ worker: it proves the machinery, not the model.
 | Tasks that touched a file outside their scope | 0 | same |
 | Wall clock, four tasks, four parallel workers | 5.6 s | `overnight-start.txt`, `overnight-end.txt` |
 | Commits the run produced | 4, one per task, merged after review | `git log --merges` |
-| Bugs the run found in the harness itself | 5 (path parsing, self-check dirtying the tree, eval logs in the device log, untracked directories read as scope violations, and a full check suite run in a repo that has no linters) | `docs/INCIDENTS.md` |
+| Defects the checks found and that are fixed | 7 in the harness, 1 in the product | `docs/INCIDENTS.md`, this file |
 | Cold clone to green, documented commands only | 6.2 s install with a warm pip cache, 0.4 s `make check` | run on 2026-12-12, reproduced below |
 
 The cold-clone row is the one a reviewer will test, so it is measured rather than
@@ -99,10 +99,21 @@ asserted:
 git clone <repo> rwt && cd rwt
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev,server]"     # 6.2 s here, with pip's wheel cache warm
-make check                         # 0.4 s: lint, 68 tests, 6 evals
+make check                         # 0.4 s: lint, 75 tests, 6 evals
 ```
 
-The last row is the honest answer to "does the environment work": its first two runs
+The defect count is the honest answer to "does the environment work". They were:
+
+| # | Defect | Found by |
+| --- | --- | --- |
+| 1 | `git status` output stripped, so every path was off by one character | the first run |
+| 2 | the self-check wrote its eval logs into the worktree it was checking, so tasks looked out of scope | the first run |
+| 3 | eval rows landed in the device's metrics log, turning test data into "evidence" | reading `/metrics/summary` |
+| 4 | untracked directories read as scope violations, blocking correct work | the cold-clone test |
+| 5 | a missing binary raised `PermissionError`, which the gate did not count as a failure | the gate tests |
+| 6 | the full lint/test/eval gate ran in repos that have no linters | the throwaway-repo test |
+| 7 | a worker that changed nothing was sent to review as if it had finished | the fake-worker test |
+| 8 | the product's session never left `SPEAKING`, so the device stopped listening after one answer | the websocket smoke test |: its first two runs
 failed, and the failures were real defects in the harness that the run surfaced and
 that are now fixed and committed.
 
