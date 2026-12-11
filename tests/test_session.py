@@ -1,0 +1,93 @@
+"""The device's promises, tested through the state machine that enforces them."""
+import pytest
+
+from redwater import personas
+from redwater.brain import RulesBrain
+from redwater.config import Config
+from redwater.metrics import Metrics
+from redwater.replay import speech_burst
+from redwater.session import INTERRUPTED, SPEAKING, Session
+
+
+@pytest.fixture()
+def session(tmp_path):
+    cfg = Config(log_path=str(tmp_path / "metrics.jsonl"))
+    return Session(cfg, brain=RulesBrain(), metrics=Metrics(cfg.log_path), mode="after")
+
+
+def types(events):
+    return [e["type"] for e in events]
+
+
+def test_stays_quiet_until_called(session):
+    out = session.on_transcript("the water cooler is broken")
+    assert "speak" not in types(out)
+    assert "ignored" in types(out)
+
+
+def test_speaks_when_called_by_name(session):
+    session.brain.observe("Ana", "We decided to ship the narrow slice on Friday.")
+    out = session.on_transcript("Red Water, what did we decide?")
+    assert "wake" in types(out) and "speak" in types(out)
+    reply = next(e for e in out if e["type"] == "speak")["text"]
+    assert "narrow slice" in reply
+
+
+def test_button_also_wakes_it(session):
+    out = session.on_button()
+    assert types(out) == ["wake"]
+
+
+def test_cut_in_stops_and_then_carries_on(session):
+    session.on_transcript("Red Water, summarise the meeting")
+    assert session.state == SPEAKING
+    stop = []
+    for chunk in [speech_burst(16000, 20, 0.3)] * 6:
+        stop += session.on_frame(chunk, playing=True, t_ms=100)
+    assert any(e["type"] == "stop" for e in stop)
+    assert session.state == INTERRUPTED
+    ack = session.on_stop_ack(260)
+    assert ack and ack[0]["stop_ms"] == 160.0
+    out = session.on_transcript("go on then")
+    assert any(e["type"] in ("resumed", "speak") for e in out)
+
+
+def test_no_reply_while_talking(session):
+    session.on_transcript("Red Water, summarise")
+    out = session.on_transcript("something else entirely")
+    assert types(out) == ["ignored"]
+
+
+def test_drop_and_resume_keeps_the_utterance(session):
+    session.on_transcript("Red Water, summarise the meeting")
+    session.on_drop()
+    out = session.on_resume()
+    assert any(e["type"] == "resumed" and e["restored"] for e in out)
+
+
+def test_asks_permission_before_acting(session):
+    out = session.on_transcript("Red Water, follow up for Ana to send the deck")
+    assert "tool_proposal" in types(out)
+    action = next(e for e in out if e["type"] == "tool_proposal")["action"]
+    assert session.tools.tasks == []
+    done = session.on_approve(action["id"])
+    assert "tool_result" in types(done) and len(session.tools.tasks) == 1
+    undone = session.on_undo(action["id"])
+    assert "tool_result" in types(undone) and session.tools.tasks == []
+
+
+def test_persona_switch_is_announced(session):
+    out = session.on_transcript("Red Water, as a pm what is the business risk")
+    persona_events = [e for e in out if e["type"] == "persona"]
+    assert persona_events and persona_events[0]["announced"] is True
+    assert persona_events[0]["soul"] == personas.PM
+
+
+def test_stop_time_is_recorded_once(session, tmp_path):
+    session.on_transcript("Red Water, summarise")
+    for chunk in [speech_burst(16000, 20, 0.3)] * 6:
+        session.on_frame(chunk, playing=True, t_ms=50)
+    session.on_stop_ack(190)
+    rows = session.metrics.rows()
+    assert any("stop_ms" in r for r in rows)
+    assert session.on_stop_ack(400) == [], "no second measurement without a second cut-in"

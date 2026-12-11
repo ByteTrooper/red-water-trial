@@ -1,0 +1,42 @@
+"""The device may not speak unless it was called.
+
+Each test here exists because a plausible implementation gets it wrong: matching
+"water" anywhere, matching the phrase across a sentence boundary, or failing on the
+one-token ASR error that a real microphone produces.
+"""
+from redwater.wake import WakeGate, normalize
+
+
+def test_called_by_name():
+    gate = WakeGate()
+    assert gate.check("Red Water, what did we decide?")[0] is True
+    assert gate.check("hey red water summarise please")[0] is True
+
+
+def test_not_called_by_room_talk():
+    gate = WakeGate()
+    for line in ("the water cooler is broken", "pass me the red marker",
+                 "we should water the plants", "so the deploy went out at six"):
+        assert gate.check(line)[0] is False, line
+
+
+def test_survives_one_token_asr_error():
+    gate = WakeGate()
+    # a microphone turns "red water" into these
+    for heard in ("red water", "redwater", "red wader", "read water", "red waters"):
+        assert gate.check(f"{heard} summarise the meeting")[0] is True, heard
+
+
+def test_phrase_must_be_adjacent():
+    gate = WakeGate()
+    assert gate.check("the red car needs water")[0] is False
+
+
+def test_strip_wake_leaves_the_instruction():
+    gate = WakeGate()
+    assert gate.strip_wake("Red Water, what did we decide?") == "what did we decide?"
+    assert gate.strip_wake("redwater summarise") == "summarise"
+
+
+def test_normalize_is_stable():
+    assert normalize("Red  Water!!") == "red water"

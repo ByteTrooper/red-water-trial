@@ -1,0 +1,49 @@
+"""One action, approve and undo, on a mock tool."""
+import pytest
+
+from redwater.tools import EXECUTED, PROPOSED, REJECTED, UNDONE, MockTools
+
+
+def test_nothing_is_written_before_approval():
+    t = MockTools()
+    a = t.propose("create_followup", title="send the deck", owner="Ana")
+    assert a.state == PROPOSED
+    assert t.tasks == []
+
+
+def test_approve_writes_once_and_undo_restores_exactly():
+    t = MockTools()
+    t.tasks.append({"id": "t0", "title": "pre-existing", "owner": "Sam"})
+    before = [dict(x) for x in t.tasks]
+    a = t.propose("create_followup", title="send the deck", owner="Ana")
+    t.approve(a.id)
+    assert a.state == EXECUTED
+    assert len(t.tasks) == 2
+    t.undo(a.id)
+    assert a.state == UNDONE
+    assert t.tasks == before, "undo must restore the list, not just delete the new row"
+
+
+def test_reject_writes_nothing_and_cannot_be_undone():
+    t = MockTools()
+    a = t.propose("create_followup", title="x")
+    t.reject(a.id)
+    assert a.state == REJECTED and t.tasks == []
+    with pytest.raises(ValueError):
+        t.undo(a.id)
+
+
+def test_double_approve_is_refused():
+    t = MockTools()
+    a = t.propose("create_followup", title="x")
+    t.approve(a.id)
+    with pytest.raises(ValueError):
+        t.approve(a.id)
+
+
+def test_unknown_tool_and_missing_title_are_refused():
+    t = MockTools()
+    with pytest.raises(ValueError):
+        t.propose("delete_everything", title="x")
+    with pytest.raises(ValueError):
+        t.propose("create_followup")
