@@ -1,0 +1,8 @@
+{"event": "claim", "id": "t-aed29e60", "owner": "stub-528", "files": ["context/DECISIONS.md"], "ts": 1796989131.7705872}
+{"event": "claim", "id": "t-57a2eeb2", "owner": "stub-824", "files": ["docs/METRICS.md"], "ts": 1796989131.7719853}
+{"event": "claim", "id": "t-931bf055", "owner": "stub-120", "files": ["docs/VERIFY.md"], "ts": 1796989131.7733438}
+{"event": "claim", "id": "t-f3d0d2e6", "owner": "stub-416", "files": ["docs/INCIDENTS.md"], "ts": 1796989131.7749972}
+{"event": "finish", "id": "t-57a2eeb2", "status": "review", "commit": "3b8133b", "duration_s": 0.0, "check": "lint=pass, test=pass, evals=pass", "out_of_scope": [], "ts": 1796989135.5300543}
+{"event": "finish", "id": "t-931bf055", "status": "review", "commit": "68d8b55", "duration_s": 0.0, "check": "lint=pass, test=pass, evals=pass", "out_of_scope": [], "ts": 1796989135.5353808}
+{"event": "finish", "id": "t-f3d0d2e6", "status": "review", "commit": "d92058b", "duration_s": 0.0, "check": "lint=pass, test=pass, evals=pass", "out_of_scope": [], "ts": 1796989135.536748}
+{"event": "finish", "id": "t-aed29e60", "status": "review", "commit": "2d1b7fe", "duration_s": 0.0, "check": "lint=pass, test=pass, evals=pass", "out_of_scope": [], "ts": 1796989135.5374002}

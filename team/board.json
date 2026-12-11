@@ -1,7 +1,7 @@
 {
   "tasks": [
     {
-      "id": "t-8705f927",
+      "id": "t-aed29e60",
       "title": "Add ADR for stop-time measurement point",
       "role": "builder",
       "files": [
@@ -13,20 +13,19 @@
           "context/DECISIONS.md": "\n## 2026-12-12 - Reconnect keeps the utterance, not just the socket\n**What:** on a transport drop the server keeps the in-flight user utterance and the pending reply for 30 s and replays it when the socket returns.\n**Why:** \"resumes the conversation\" fails if the user has to repeat themselves. Keeping the utterance is what makes it a resume instead of a retry.\n**Cost:** a small server-side session buffer, and a rule that a resumed session may not change persona mid-utterance.\n"
         }
       },
-      "status": "blocked",
-      "owner": "stub-008",
-      "branch": "agent/t-8705f927",
-      "attempts": 2,
+      "status": "review",
+      "owner": "stub-528",
+      "branch": "agent/t-aed29e60",
+      "attempts": 1,
       "notes": [
-        "17:08:44 stub completed 1 file write(s); check: lint=pass, test=pass, evals=pass; 0.0s; OUT OF SCOPE: ['ontext/DECISIONS.md']",
-        "17:08:45 stub completed 1 file write(s); check: lint=pass, test=pass, evals=pass; 0.0s; OUT OF SCOPE: ['ontext/DECISIONS.md', 'logs/evals/metrics.jsonl', 'logs/evals/evals-20261211-170844.json']"
+        "17:08:55 stub completed 1 file write(s); check: lint=pass, test=pass, evals=pass; 0.0s"
       ],
-      "claimed_at": 1796989124.7974234,
+      "claimed_at": 1796989131.7699647,
       "finished_at": null,
-      "commit": null
+      "commit": "2d1b7fe"
     },
     {
-      "id": "t-82f2f4c0",
+      "id": "t-57a2eeb2",
       "title": "Document the metrics schema",
       "role": "builder",
       "files": [
@@ -39,18 +38,18 @@
         }
       },
       "status": "review",
-      "owner": "stub-008",
-      "branch": "agent/t-82f2f4c0",
+      "owner": "stub-824",
+      "branch": "agent/t-57a2eeb2",
       "attempts": 1,
       "notes": [
-        "17:08:44 stub completed 1 file write(s); check: lint=pass, test=pass, evals=pass; 0.0s"
+        "17:08:55 stub completed 1 file write(s); check: lint=pass, test=pass, evals=pass; 0.0s"
       ],
-      "claimed_at": 1796989121.2120621,
+      "claimed_at": 1796989131.7716365,
       "finished_at": null,
-      "commit": "04cf541"
+      "commit": "3b8133b"
     },
     {
-      "id": "t-971b3c78",
+      "id": "t-931bf055",
       "title": "Write the tester's verification guide",
       "role": "builder",
       "files": [
@@ -63,18 +62,18 @@
         }
       },
       "status": "review",
-      "owner": "stub-304",
-      "branch": "agent/t-971b3c78",
+      "owner": "stub-120",
+      "branch": "agent/t-931bf055",
       "attempts": 1,
       "notes": [
-        "17:08:44 stub completed 1 file write(s); check: lint=pass, test=pass, evals=pass; 0.0s"
+        "17:08:55 stub completed 1 file write(s); check: lint=pass, test=pass, evals=pass; 0.0s"
       ],
-      "claimed_at": 1796989121.2135541,
+      "claimed_at": 1796989131.7730184,
       "finished_at": null,
-      "commit": "c4c5d41"
+      "commit": "68d8b55"
     },
     {
-      "id": "t-98c1d865",
+      "id": "t-f3d0d2e6",
       "title": "Write the incident note for the stuck-speaking bug",
       "role": "builder",
       "files": [
@@ -87,15 +86,15 @@
         }
       },
       "status": "review",
-      "owner": "stub-600",
-      "branch": "agent/t-98c1d865",
+      "owner": "stub-416",
+      "branch": "agent/t-f3d0d2e6",
       "attempts": 1,
       "notes": [
-        "17:08:44 stub completed 1 file write(s); check: lint=pass, test=pass, evals=pass; 0.0s"
+        "17:08:55 stub completed 1 file write(s); check: lint=pass, test=pass, evals=pass; 0.0s"
       ],
-      "claimed_at": 1796989121.2183077,
+      "claimed_at": 1796989131.77379,
       "finished_at": null,
-      "commit": "20fd06c"
+      "commit": "d92058b"
     }
   ],
   "version": 1
