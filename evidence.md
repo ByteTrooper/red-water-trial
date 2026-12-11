@@ -130,7 +130,7 @@ make redwater                     # then open http://127.0.0.1:8765
 2. **Heard test** (5 sentences). Read each sentence on screen out loud while the device
    talks; the page scores what the microphone heard against the sentence it showed you
    and writes `words_heard_correct` / `words_reference`.
-9. **Reconnect**: press *Simulate drop* 10 times; each one that comes back with the
+3. **Reconnect**: press *Simulate drop* 10 times; each one that comes back with the
    utterance intact writes a reconnect row.
 4. Switch to **Mode: after** (AEC on), press *Start listening* again to re-open the
    microphone with echo cancellation, and repeat steps 1-3.
