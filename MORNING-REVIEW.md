@@ -1,12 +1,8 @@
-# Morning review - 2026-12-11 17:08
+# Morning review - 2026-12-12 04:51
 
-Run: `run-20261211-170851`  Tasks finished: 4  ready for review: 4  blocked: 0
+Run: `run-20261212-045126`  Tasks finished: 0  ready for review: 0  blocked: 0
 
 ## What the run produced
-- [ok  ] `t-57a2eeb2` 0.0s commit `3b8133b` check: lint=pass, test=pass, evals=pass
-- [ok  ] `t-931bf055` 0.0s commit `68d8b55` check: lint=pass, test=pass, evals=pass
-- [ok  ] `t-f3d0d2e6` 0.0s commit `d92058b` check: lint=pass, test=pass, evals=pass
-- [ok  ] `t-aed29e60` 0.0s commit `2d1b7fe` check: lint=pass, test=pass, evals=pass
 
 ## Commits on agent branches
 

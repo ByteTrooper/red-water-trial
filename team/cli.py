@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -11,7 +12,9 @@ from team import review, selfcheck
 from team.board import Board
 from team.runner import Runner
 
-REPO = Path(__file__).resolve().parent.parent
+# TEAM_REPO lets you point the CLI at another checkout (and lets the tests use a
+# throwaway repo instead of the one they are running in)
+REPO = Path(os.environ.get("TEAM_REPO") or Path(__file__).resolve().parent.parent)
 
 
 def cmd_board(args) -> int:
@@ -80,7 +83,7 @@ def cmd_overnight(args) -> int:
         if not res and runner.retry_blocked() == 0:
             break
         time.sleep(args.cooldown)
-    check = selfcheck.run(REPO)
+    check = selfcheck.run(REPO, checks=runner.checks)
     selfcheck.write_report(REPO, check)
     text = review.build(REPO, runner.run_id)
     (runner.logdir / "overnight-end.txt").write_text(
@@ -103,6 +106,8 @@ def cmd_check(args) -> int:
 
 
 def main(argv=None) -> int:
+    global REPO
+    REPO = Path(os.environ.get("TEAM_REPO") or Path(__file__).resolve().parent.parent)
     ap = argparse.ArgumentParser(prog="teamctl", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
 

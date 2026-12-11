@@ -72,8 +72,15 @@ class Runner:
         if result.ok and check["ok"] and not outside:
             commit = worktree.commit_all(wt, f"{claimed.title}\n\nrole: {claimed.role}\ntask: {claimed.id}")
 
-        status = REVIEW if (result.ok and check["ok"] and not outside) else "blocked"
+        clean = result.ok and check["ok"] and not outside
+        if clean and not changed:
+            # a worker that changed nothing has not finished a task, it has skipped it
+            status = "blocked"
+        else:
+            status = REVIEW if clean else "blocked"
         note = f"{result.summary}; check: {check['summary']}; {dur}s"
+        if clean and not changed:
+            note += "; the worker changed no files"
         if outside:
             note += f"; OUT OF SCOPE: {outside}"
         self.board.update(claimed.id, status=status, commit=commit or None)

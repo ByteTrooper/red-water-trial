@@ -1,0 +1,34 @@
+{
+  "ok": false,
+  "summary": "lint=pass, test=FAIL",
+  "results": [
+    {
+      "check": "lint",
+      "passed": true,
+      "ms": 16,
+      "tail": [
+        "All checks passed!"
+      ]
+    },
+    {
+      "check": "test",
+      "passed": false,
+      "ms": 1540,
+      "tail": [
+        "t-c3aeb471   review   builder   stub-080     write b",
+        "```",
+        "",
+        "## Do this next (5 minutes)",
+        "1. Read the blocked items above; each one names the failing check.",
+        "2. Merge what you accept: `git merge agent/<id>` after reading the diff.",
+        "3. Re-run `make check` on main. If green, commit.",
+        "4. Add anything the run got wrong to `context/DECISIONS.md` so the next run does not repeat it.",
+        "",
+        "=========================== short test summary info ============================",
+        "FAILED tests/test_teamctl.py::test_plan_run_overnight_morning_and_reset - ass...",
+        "FAILED tests/test_teamctl.py::test_overnight_leaves_its_own_start_and_end_notes"
+      ]
+    }
+  ],
+  "at": 1797031287.9340217
+}
