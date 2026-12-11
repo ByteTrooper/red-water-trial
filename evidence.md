@@ -90,6 +90,7 @@ worker: it proves the machinery, not the model.
 | Wall clock, four tasks, four parallel workers | 5.6 s | `overnight-start.txt`, `overnight-end.txt` |
 | Commits the run produced | 4, one per task, merged after review | `git log --merges` |
 | Defects the checks found and that are fixed | 7 in the harness, 1 in the product | `docs/INCIDENTS.md`, this file |
+| Second pass: tasks run, merged, worktrees cleaned | 3 run, 3 merged after re-check, 7 worktrees cleaned | `logs/run-20261212-045258/MORNING-REVIEW.md` |
 | Cold clone to green, documented commands only | 6.2 s install with a warm pip cache, 0.4 s `make check` | run on 2026-12-12, reproduced below |
 
 The cold-clone row is the one a reviewer will test, so it is measured rather than
