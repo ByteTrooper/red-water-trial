@@ -1,7 +1,8 @@
 .PHONY: check lint test evals redwater replay diagram clean
 
-check: lint test evals
-	@echo "OK: lint, tests and evals passed"
+# one command, and it leaves a record: the report lands in logs/checks/
+check:
+	python -m team.cli check
 
 lint:
 	python -m ruff check team redwater tests evals

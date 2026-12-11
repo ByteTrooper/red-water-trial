@@ -44,8 +44,10 @@ def test_the_report_is_written_where_evidence_lives(tmp_path):
     assert path.exists() and "logs/checks" in str(path).replace("\\", "/")
 
 
-def test_make_check_exists_and_calls_all_three():
+def test_make_check_is_the_gate_and_leaves_a_record():
+    """The pitch says the number cannot rot because the check writes it down, so the
+    documented command must be the one that writes it."""
     makefile = (REPO / "Makefile").read_text()
-    assert "check: lint test evals" in makefile
+    assert "team.cli check" in makefile, "make check must run the gate that writes a report"
     assert subprocess.run(["make", "-n", "check"], cwd=str(REPO), capture_output=True
                           ).returncode == 0
