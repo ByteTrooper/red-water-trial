@@ -43,6 +43,9 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     app = FastAPI(title="Red Water")
     app.state.cfg = cfg
     app.state.metrics = Metrics(cfg.log_path)
+    # A conversation outlives a socket. Sessions are kept by client id for a short
+    # window, so a dropped connection resumes the utterance instead of starting over.
+    app.state.sessions: dict[str, tuple[Session, float]] = {}
 
     @app.get("/health")
     def health():
@@ -68,11 +71,24 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     app.mount("/static", StaticFiles(directory=str(WEB)), name="static")
 
+    def _session_for(client_id: str) -> tuple[Session, bool]:
+        """Reuse a session that dropped inside the buffer window, else make a new one."""
+        now = time.monotonic()
+        for key, (_, at) in list(app.state.sessions.items()):
+            if now - at > cfg.session_buffer_s:
+                app.state.sessions.pop(key, None)
+        if client_id in app.state.sessions:
+            session, _ = app.state.sessions.pop(client_id)
+            return session, True
+        return Session(cfg, brain=build_brain(cfg.llm), metrics=app.state.metrics,
+                       mode="after", source="device", scenario="live"), False
+
     @app.websocket("/ws")
     async def ws(sock: WebSocket):
         await sock.accept()
-        session = Session(cfg, brain=build_brain(cfg.llm), metrics=app.state.metrics,
-                          mode="after", source="device", scenario="live")
+        client_id = ""
+        session = None
+        resumed = False
         stt: Stt = Stt.build(cfg.stt, cfg.stt_model)
         if cfg.stt == "local":
             from redwater.stt import local_available
@@ -110,15 +126,22 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             while True:
                 msg = json.loads(await sock.receive_text())
                 kind = msg.get("type")
+                if session is None and kind != "hello":
+                    session, resumed = _session_for("")
 
                 if kind == "hello":
+                    client_id = msg.get("client_id") or ""
+                    session, resumed = _session_for(client_id)
                     session.mode = msg.get("mode", "after")
                     session.detector.mode = session.mode
                     if msg.get("persona"):
                         await emit(session.on_persona(msg["persona"]))
                     await sock.send_text(json.dumps({
                         "type": "ready", "mode": session.mode, "stt": cfg.stt,
-                        "llm": cfg.llm, "tts": cfg.tts, "wake_phrase": cfg.wake_phrase}))
+                        "llm": cfg.llm, "tts": cfg.tts, "wake_phrase": cfg.wake_phrase,
+                        "resumed_session": resumed}))
+                    if resumed:
+                        await emit(session.on_resume())
                 elif kind == "audio":
                     pcm = base64.b64decode(msg.get("pcm", ""))
                     frames.append(pcm)
@@ -171,8 +194,13 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                 elif kind == "resume":
                     await emit(session.on_resume(now_ms()))
         except WebSocketDisconnect:
+            if session is None:
+                return
             session.on_drop()
-            session.finalise()
+            if client_id:
+                app.state.sessions[client_id] = (session, time.monotonic())
+            else:
+                session.finalise()
         except Exception as exc:  # never leave the operator with a dead socket and no reason
             try:
                 await sock.send_text(json.dumps({"type": "error", "message": repr(exc)}))

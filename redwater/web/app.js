@@ -6,6 +6,8 @@
 //   stop_ms     = user started cutting in -> speaker actually quiet
 const $ = (id) => document.getElementById(id);
 const state = {
+  clientId: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())),
+  reconnects: 0,
   ws: null, ctx: null, stream: null, node: null, running: false,
   mode: "after", persona: "secretary", playing: false, speakStart: 0,
   lastSpeechEnd: 0, cutIn: 0, pendingAction: null,
@@ -31,10 +33,20 @@ function connect() {
   const proto = location.protocol === "https:" ? "wss" : "ws";
   const ws = new WebSocket(`${proto}://${location.host}/ws`);
   state.ws = ws;
-  ws.onopen = () => ws.send(JSON.stringify({ type: "hello", mode: state.mode, persona: state.persona }));
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ type: "hello", mode: state.mode, persona: state.persona,
+                             client_id: state.clientId }));
+    if (state.reconnects > 0) log("sys", `reconnected (attempt ${state.reconnects})`);
+  };
   ws.onclose = () => {
     setBadge("badge-state", "disconnected", false);
-    state.running = false;
+    // a real drop reconnects and asks the server to resume the conversation it was in
+    if (state.running) {
+      state.reconnects += 1;
+      const wait = Math.min(5000, 400 * state.reconnects);
+      log("bad", `connection lost, retrying in ${wait} ms`);
+      setTimeout(connect, wait);
+    }
   };
   ws.onmessage = (e) => handle(JSON.parse(e.data));
 }
@@ -47,6 +59,7 @@ function handle(ev) {
   switch (ev.type) {
     case "ready":
       setBadge("badge-stack", `${ev.stt} / ${ev.llm} / ${ev.tts}`, true);
+      if (ev.resumed_session) log("sys", "conversation resumed on the server");
       setBadge("badge-mode", ev.mode, false);
       log("sys", `ready: stt=${ev.stt} llm=${ev.llm} tts=${ev.tts} wake="${ev.wake_phrase}"`);
       break;
@@ -322,6 +335,19 @@ $("btn-mode").onclick = () => {
   log("sys", `mode=${state.mode} (reload the mic with Start listening to change AEC)`);
 };
 $("btn-drop").onclick = () => { send({ type: "drop" }); setTimeout(() => send({ type: "resume" }), 1200); };
+
+$("btn-reconnect-test").onclick = async () => {
+  const btn = $("btn-reconnect-test");
+  btn.disabled = true;
+  for (let i = 0; i < 10; i++) {
+    log("sys", `reconnect trial ${i + 1}/10: dropping the socket`);
+    state.ws.close();                       // a real close, not a message
+    await new Promise((r) => setTimeout(r, 1200));
+    await new Promise((r) => setTimeout(r, 800));
+  }
+  btn.disabled = false;
+  log("sys", "reconnect trials finished; the Reconnects counter is what counts");
+};
 document.querySelectorAll(".chip").forEach((chip) => {
   chip.onclick = () => send({ type: "text", text: chip.dataset.say });
 });

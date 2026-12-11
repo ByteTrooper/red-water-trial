@@ -38,7 +38,7 @@ the one row still honestly empty.
 | Measure (brief) | Unit | Before | After | Where | Log |
 | --- | --- | --- | --- | --- | --- |
 | Interruptions handled | % of 20 tries | 100% (20/20) | 100% (20/20) | harness | `logs/replay-before.json`, `logs/replay-after.json` |
-| Reconnects restored | % of 10 tries | 100% (10/10) | 100% (10/10) | harness | same |
+| Reconnects restored | % of 10 tries | 100% (10/10) | 100% (10/10) | harness, and the page can drop its own socket 10 times | same |
 | Cut-in detection latency | ms | 20 (1 frame) | 40 (2 frames) | harness | same |
 | False stops from a noisy room | count of 5 | **5/5** | **0/5** | harness | same |
 | Voice still detected in that room | count of 5 | 5/5 | 5/5 | harness | same |

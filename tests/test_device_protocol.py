@@ -45,3 +45,53 @@ def test_a_cut_in_becomes_a_stop_row_and_a_reply_becomes_a_response_row(tmp_path
     assert by_field["words_reference"]["words_heard_correct"] == 7
     assert all(r["source"] == "device" for r in by_field.values())
     assert all(r["commit"] for r in by_field.values()), "every row names the code that made it"
+
+
+def test_a_dropped_socket_resumes_the_conversation_on_a_new_socket(tmp_path):
+    """The claim is that it comes back after a network drop. A new socket with the same
+    client id must find the same conversation, not a fresh one."""
+    import threading
+    import time
+
+    import uvicorn
+    import websockets
+
+    from redwater.config import Config
+    from redwater.server import create_app
+
+    log = tmp_path / "metrics.jsonl"
+    log.write_text("")
+    cfg = Config(log_path=str(log))
+    app = create_app(cfg)
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=8813, log_level="error"))
+    threading.Thread(target=server.run, daemon=True).start()
+    for _ in range(80):
+        if server.started:
+            break
+        time.sleep(0.1)
+
+    async def scenario():
+        cid = "client-test-1"
+        async with websockets.connect("ws://127.0.0.1:8813/ws") as ws:
+            await ws.send(json.dumps({"type": "hello", "mode": "after", "client_id": cid}))
+            ready = json.loads(await ws.recv())
+            assert ready["type"] == "ready" and ready["resumed_session"] is False
+            # wake it and start a reply, then vanish mid-sentence
+            await ws.send(json.dumps({"type": "text", "text": "Red Water, summarise the meeting"}))
+            for _ in range(6):
+                ev = json.loads(await ws.recv())
+                if ev["type"] == "speak":
+                    break
+        await asyncio.sleep(0.3)
+
+        async with websockets.connect("ws://127.0.0.1:8813/ws") as ws:
+            await ws.send(json.dumps({"type": "hello", "mode": "after", "client_id": cid}))
+            ready = json.loads(await ws.recv())
+            assert ready["resumed_session"] is True, "the same client id must find its session"
+            resumed = json.loads(await ws.recv())
+            assert resumed["type"] == "resumed" and resumed["restored"] is True
+
+    try:
+        asyncio.run(scenario())
+    finally:
+        server.should_exit = True
