@@ -27,8 +27,8 @@ commit: 04cf541
       "............................................                             [100%]",
       "=============================== warnings summary ===============================",
       "../../../../.local/lib/python3.10/site-packages/_pytest/pathlib.py:123",
-      "  /home/sandbox/.local/lib/python3.10/site-packages/_pytest/pathlib.py:123: PytestWarning: (rm_rf) error removing /tmp/pytest-of-sandbox/garbage-f9f828f5-d3a5-4ec4-87b0-e27c40aef0d1",
-      "  <class 'OSError'>: [Errno 39] Directory not empty: '/tmp/pytest-of-sandbox/garbage-f9f828f5-d3a5-4ec4-87b0-e27c40aef0d1'",
+      "  <site-packages>/_pytest/pathlib.py:123: PytestWarning: (rm_rf) error removing <tmp>/garbage-f9f828f5-d3a5-4ec4-87b0-e27c40aef0d1",
+      "  <class 'OSError'>: [Errno 39] Directory not empty: '<tmp>/garbage-f9f828f5-d3a5-4ec4-87b0-e27c40aef0d1'",
       "    warnings.warn(",
       "",
       "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html"
