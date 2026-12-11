@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Red Water</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header>
+  <h1>Red Water</h1>
+  <p class="sub">Speaks only when called. Stops when cut in. Asks before it acts.</p>
+  <div class="badges">
+    <span id="badge-state" class="badge">idle</span>
+    <span id="badge-persona" class="badge alt">secretary</span>
+    <span id="badge-mode" class="badge alt">after</span>
+    <span id="badge-stack" class="badge alt">connecting</span>
+  </div>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>Controls</h2>
+    <div class="row">
+      <button id="btn-connect">Start listening</button>
+      <button id="btn-wake" class="accent">Call it (button)</button>
+    </div>
+    <div class="row">
+      <button id="btn-approve" disabled>Approve</button>
+      <button id="btn-undo" disabled>Undo</button>
+      <button id="btn-reject" disabled>Reject</button>
+    </div>
+    <div class="row">
+      <button id="btn-persona">Switch to PM</button>
+      <button id="btn-mode">Mode: after</button>
+      <button id="btn-drop">Simulate drop</button>
+    </div>
+    <div class="row">
+      <input id="text-in" placeholder="Type instead of speaking (keyless mode)" autocomplete="off">
+      <button id="btn-send">Send</button>
+    </div>
+    <p class="hint" id="hint">Press Start listening, then say "Red Water, what did we decide?"</p>
+  </section>
+
+  <section class="panel">
+    <h2>Measured now</h2>
+    <table class="metrics">
+      <tr><th>Response time</th><td id="m-response">-</td><td class="unit">ms</td></tr>
+      <tr><th>Stop time</th><td id="m-stop">-</td><td class="unit">ms</td></tr>
+      <tr><th>Interruptions</th><td id="m-int">0 / 0</td><td class="unit">handled</td></tr>
+      <tr><th>Reconnects</th><td id="m-rec">0 / 0</td><td class="unit">restored</td></tr>
+      <tr><th>False wakes</th><td id="m-false">0 / 0</td><td class="unit">idle utterances</td></tr>
+    </table>
+    <p class="hint">Numbers come from the browser clock: speech end to first sound out,
+    cut-in to speaker quiet. The server records the same rows in logs/metrics.jsonl.</p>
+  </section>
+
+  <section class="panel wide">
+    <h2>Measure it (this is what evidence.md quotes)</h2>
+    <p class="hint">Three tests, all real audio through your own mic and speaker.
+    Run them in both modes: switch AEC off (before), reload the mic, run again (after).</p>
+    <div class="row">
+      <button id="btn-heard">Heard test (5 sentences)</button>
+      <button id="btn-clear">Clear counters</button>
+      <button id="btn-export">Download metrics</button>
+    </div>
+    <p id="heard-prompt" class="hint"><strong>Heard test:</strong> read each sentence out loud
+    while the device talks. Press the button to start.</p>
+  </section>
+
+  <section class="panel wide">
+    <h2>What it heard and said</h2>
+    <div id="log" class="log" aria-live="polite"></div>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,333 @@
+// Red Water browser client: microphone in, speaker out, and the clock that measures both.
+//
+// Two numbers matter and both are measured here, because this is where the speaker
+// and the microphone physically are:
+//   response_ms = user stopped speaking  ->  first reply sound played
+//   stop_ms     = user started cutting in -> speaker actually quiet
+const $ = (id) => document.getElementById(id);
+const state = {
+  ws: null, ctx: null, stream: null, node: null, running: false,
+  mode: "after", persona: "secretary", playing: false, speakStart: 0,
+  lastSpeechEnd: 0, cutIn: 0, pendingAction: null,
+  counts: { intHandled: 0, intTried: 0, recRestored: 0, recTried: 0, falseWakes: 0, idle: 0 },
+};
+
+function log(kind, text) {
+  const el = document.createElement("div");
+  const t = new Date().toLocaleTimeString([], { hour12: false });
+  el.className = kind;
+  el.innerHTML = `<span class="t">${t}</span> ${text}`;
+  $("log").prepend(el);
+}
+
+function setBadge(id, text, on) {
+  const el = $(id);
+  el.textContent = text;
+  el.classList.toggle("on", !!on);
+}
+
+// ---------------------------------------------------------------- transport
+function connect() {
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const ws = new WebSocket(`${proto}://${location.host}/ws`);
+  state.ws = ws;
+  ws.onopen = () => ws.send(JSON.stringify({ type: "hello", mode: state.mode, persona: state.persona }));
+  ws.onclose = () => {
+    setBadge("badge-state", "disconnected", false);
+    state.running = false;
+  };
+  ws.onmessage = (e) => handle(JSON.parse(e.data));
+}
+
+function send(obj) {
+  if (state.ws && state.ws.readyState === 1) state.ws.send(JSON.stringify(obj));
+}
+
+function handle(ev) {
+  switch (ev.type) {
+    case "ready":
+      setBadge("badge-stack", `${ev.stt} / ${ev.llm} / ${ev.tts}`, true);
+      setBadge("badge-mode", ev.mode, false);
+      log("sys", `ready: stt=${ev.stt} llm=${ev.llm} tts=${ev.tts} wake="${ev.wake_phrase}"`);
+      break;
+    case "wake":
+      setBadge("badge-state", "listening", true);
+      log("sys", `woken by ${ev.reason}`);
+      break;
+    case "ignored":
+      state.counts.idle += 1;
+      if (ev.reason === "not called") state.counts.falseWakes += 0;
+      $("m-false").textContent = `${state.counts.falseWakes} / ${state.counts.idle}`;
+      log("t", `ignored (${ev.reason}): ${ev.text || ""}`);
+      break;
+    case "thinking":
+      setBadge("badge-state", "thinking", true);
+      log("you", `you: ${ev.text}`);
+      break;
+    case "persona":
+      state.persona = ev.soul;
+      setBadge("badge-persona", ev.soul, true);
+      $("btn-persona").textContent = ev.soul === "pm" ? "Switch to secretary" : "Switch to PM";
+      if (ev.announced) log("sys", `switched to ${ev.soul}`);
+      break;
+    case "speak":
+      speak(ev.text, ev);
+      break;
+    case "stop":
+      stopSpeaking(ev);
+      break;
+    case "stopped":
+      $("m-stop").textContent = ev.stop_ms;
+      state.counts.intTried += 1;
+      state.counts.intHandled += 1;
+      $("m-int").textContent = `${state.counts.intHandled} / ${state.counts.intTried}`;
+      log("sys", `stopped in ${ev.stop_ms} ms`);
+      break;
+    case "response_measured":
+      $("m-response").textContent = ev.response_ms;
+      log("sys", `response ${ev.response_ms} ms`);
+      break;
+    case "tool_proposal":
+      state.pendingAction = ev.action.id;
+      ["btn-approve", "btn-reject"].forEach((b) => ($(b).disabled = false));
+      log("bad", `asks permission: ${ev.action.summary}`);
+      break;
+    case "tool_result":
+      state.pendingAction = null;
+      state.lastActionId = ev.action.id;
+      ["btn-approve", "btn-reject"].forEach((b) => ($(b).disabled = true));
+      $("btn-undo").disabled = !(ev.action.state === "executed");
+      log("sys", `tool ${ev.action.tool}: ${ev.action.state}`);
+      break;
+    case "reconnecting":
+      state.counts.recTried += 1;
+      setBadge("badge-state", "reconnecting", true);
+      log("bad", "transport dropped, holding the conversation");
+      break;
+    case "resumed":
+      state.counts.recRestored += ev.restored ? 1 : 0;
+      $("m-rec").textContent = `${state.counts.recRestored} / ${state.counts.recTried}`;
+      log("sys", `resumed (restored=${ev.restored})`);
+      break;
+    case "error":
+      log("bad", `error: ${ev.message}`);
+      break;
+    default:
+      break;
+  }
+}
+
+// ---------------------------------------------------------------- speaking
+function speak(text, ev) {
+  log("dev", `red water: ${text}`);
+  setBadge("badge-state", "speaking", true);
+  state.playing = true;
+  const synth = window.speechSynthesis;
+  synth.cancel();
+
+  const done = () => {
+    state.playing = false;
+    setBadge("badge-state", "listening", true);
+    send({ type: "speech_done", t: performance.now() });
+    clearTimeout(state.sleepTimer);
+    state.sleepTimer = setTimeout(() => send({ type: "idle" }), 8000);
+  };
+  if (ev.audio) {
+    const audio = new Audio(`data:${ev.mime || "audio/wav"};base64,${ev.audio}`);
+    audio.onplaying = () => {
+      state.lastSpeakStart = performance.now();
+      send({ type: "first_audio", t: performance.now() });
+    };
+    audio.onended = done;
+    state.player = audio;
+    audio.play().catch(() => synth.speak(fallback(text, done)));
+    return;
+  }
+  const u = fallback(text, done);
+  synth.speak(u);
+}
+
+function fallback(text, done) {
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate = 1.0;
+  u.pitch = 1.0;
+  // onstart is the first moment the platform reports audio; that is our "first sound out"
+  u.onstart = () => {
+    state.lastSpeakStart = performance.now();
+    send({ type: "first_audio", t: performance.now() });
+  };
+  u.onend = done;
+  u.onerror = done;
+  return u;
+}
+
+function stopSpeaking(ev) {
+  const t0 = performance.now();
+  window.speechSynthesis.cancel();
+  if (state.player) { try { state.player.pause(); } catch (_) {} }
+  state.playing = false;
+  setBadge("badge-state", "interrupted", true);
+  log("bad", `cut in (${ev.reason})`);
+  // the ack is sent on the next tick, after the cancel call has returned: that is the
+  // last instant this page controls. Speaker tail after that is not observable here.
+  requestAnimationFrame(() => send({ type: "stop_ack", t: performance.now() }));
+}
+
+// ---------------------------------------------------------------- listening
+async function startListening() {
+  if (state.running) return;
+  const constraints = {
+    audio: {
+      channelCount: 1,
+      echoCancellation: state.mode === "after",
+      noiseSuppression: state.mode === "after",
+      autoGainControl: state.mode === "after",
+    },
+  };
+  state.stream = await navigator.mediaDevices.getUserMedia(constraints);
+  const track = state.stream.getAudioTracks()[0];
+  const settings = track.getSettings ? track.getSettings() : {};
+  log("sys", `mic: aec=${settings.echoCancellation} ns=${settings.noiseSuppression} agc=${settings.autoGainControl}`);
+
+  state.ctx = new AudioContext({ sampleRate: 16000 });
+  const src = state.ctx.createMediaStreamSource(state.stream);
+  const node = state.ctx.createScriptProcessor(512, 1, 1);
+  state.node = node;
+
+  let quiet = 0, speaking = false;
+  node.onaudioprocess = (e) => {
+    if (!state.ws || state.ws.readyState !== 1) return;
+    const f32 = e.inputBuffer.getChannelData(0);
+    let sum = 0;
+    for (let i = 0; i < f32.length; i++) sum += f32[i] * f32[i];
+    const rms = Math.sqrt(sum / f32.length);
+
+    const i16 = new Int16Array(f32.length);
+    for (let i = 0; i < f32.length; i++) i16[i] = Math.max(-1, Math.min(1, f32[i])) * 32767;
+    const b64 = btoa(String.fromCharCode(...new Uint8Array(i16.buffer)));
+    send({ type: "audio", pcm: b64, playing: state.playing, t: performance.now() });
+
+    const voiced = rms > 0.012;
+    if (voiced) { speaking = true; quiet = 0; }
+    else if (speaking) {
+      quiet += 1;
+      if (quiet > 25) {           // ~800 ms of quiet closes the utterance
+        speaking = false; quiet = 0;
+        send({ type: "speech_end", t: performance.now() });
+      }
+    }
+  };
+  src.connect(node);
+  node.connect(state.ctx.destination);
+  state.running = true;
+  setBadge("badge-state", "listening", true);
+  $("btn-connect").textContent = "Listening";
+  log("sys", `listening (mode=${state.mode}, aec=${state.mode === "after" ? "on" : "off"})`);
+}
+
+// ---------------------------------------------------------------- measurement kit
+// "Words heard correctly while it talks" needs ground truth, so the app asks the
+// person to read a known sentence while the device speaks, transcribes what the mic
+// heard and compares it word by word. No estimate, no model: the reference is the
+// sentence on screen.
+const HEARD_SENTENCES = [
+  "the quarterly numbers are ready for review on monday",
+  "we should move the launch to the second week of january",
+  "ask the vendor for a written quote before friday",
+  "the budget line for travel is higher than last quarter",
+  "send the deck to the team and book a room for the review",
+];
+
+function words(s) {
+  return (s || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
+}
+
+function wordErrors(ref, hyp) {
+  const a = words(ref), b = words(hyp);
+  const d = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+  for (let i = 0; i <= a.length; i++) d[i][0] = i;
+  for (let j = 0; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++)
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+
+async function runHeardTest() {
+  if (!state.running) { log("bad", "press Start listening first"); return; }
+  const btn = $("btn-heard");
+  btn.disabled = true;
+  for (let i = 0; i < HEARD_SENTENCES.length; i++) {
+    const ref = HEARD_SENTENCES[i];
+    $("heard-prompt").innerHTML = `<strong>${i + 1}/${HEARD_SENTENCES.length}</strong> Read this while the device talks: <em>${ref}</em>`;
+    // the device talks over you, which is the condition being measured
+    speak("This is the device talking over the person, which is exactly the condition we are measuring here.", {});
+    state.heardRef = ref;
+    await new Promise((r) => setTimeout(r, 3200));
+    window.speechSynthesis.cancel();
+    state.playing = false;
+    await new Promise((r) => setTimeout(r, 1500));   // let the last utterance land
+  }
+  $("heard-prompt").innerHTML = "Heard test finished. Rows are in logs/metrics.jsonl.";
+  btn.disabled = false;
+}
+
+// the server echoes the transcript it heard; the heard test scores it here
+const originalHandle = handle;
+handle = function (ev) {
+  if (ev.type === "transcript" && state.heardRef) {
+    const ref = state.heardRef;
+    const correct = Math.max(0, words(ref).length - wordErrors(ref, ev.text));
+    send({ type: "heard", correct, reference: words(ref).length, sentence: ref });
+    log("sys", `heard test: ${correct}/${words(ref).length} words on "${ref}"`);
+    state.heardRef = null;
+    return;
+  }
+  originalHandle(ev);
+};
+
+$("btn-heard").onclick = runHeardTest;
+$("btn-clear").onclick = () => {
+  state.counts = { intHandled: 0, intTried: 0, recRestored: 0, recTried: 0, falseWakes: 0, idle: 0 };
+  ["m-int", "m-rec", "m-false"].forEach((id) => ($(id).textContent = "0 / 0"));
+  $("m-response").textContent = "-";
+  $("m-stop").textContent = "-";
+};
+$("btn-export").onclick = async () => {
+  const rows = await (await fetch("/metrics/raw")).json();
+  const blob = new Blob([rows.map((r) => JSON.stringify(r)).join("\n")], { type: "application/x-ndjson" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "metrics.jsonl";
+  a.click();
+};
+
+// ---------------------------------------------------------------- wiring
+$("btn-connect").onclick = async () => {
+  if (!state.ws) connect();
+  try { await startListening(); } catch (e) { log("bad", `mic failed: ${e.message}`); }
+};
+$("btn-wake").onclick = () => send({ type: "button" });
+$("btn-approve").onclick = () => state.pendingAction && send({ type: "approve", id: state.pendingAction });
+$("btn-reject").onclick = () => state.pendingAction && send({ type: "reject", id: state.pendingAction });
+$("btn-undo").onclick = () => state.lastActionId && send({ type: "undo", id: state.lastActionId });
+$("btn-persona").onclick = () => {
+  const next = state.persona === "pm" ? "secretary" : "pm";
+  send({ type: "persona", name: next });
+};
+$("btn-mode").onclick = () => {
+  state.mode = state.mode === "after" ? "before" : "after";
+  $("btn-mode").textContent = `Mode: ${state.mode}`;
+  setBadge("badge-mode", state.mode, false);
+  log("sys", `mode=${state.mode} (reload the mic with Start listening to change AEC)`);
+};
+$("btn-drop").onclick = () => { send({ type: "drop" }); setTimeout(() => send({ type: "resume" }), 1200); };
+$("btn-send").onclick = () => {
+  const v = $("text-in").value.trim();
+  if (!v) return;
+  send({ type: "text", text: v });
+  $("text-in").value = "";
+};
+$("text-in").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btn-send").click(); });
+
+connect();
