@@ -14,7 +14,7 @@ A paid-trial submission in two parts, exactly as the brief splits it:
 
 ![one page diagram](docs/diagram.png)
 
-![the page, mid-demo: a proposal waiting for approval](docs/screenshot.png)
+![the page at 1920x1080, mid-demo: the log shows it ignoring room talk, waking on its name, and a proposal waiting for approval](docs/screenshot.png)
 
 ## Run it
 
