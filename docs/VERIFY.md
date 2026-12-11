@@ -1,0 +1,15 @@
+# How to verify each claim
+
+Every claim in `evidence.md` names a log. This page names the command that produces it.
+
+| Claim | Command | What failure looks like |
+| --- | --- | --- |
+| It stays quiet unless called | `python -m evals.run --offline` (`wake_precision`) | any false wake on the idle lines |
+| It stops when cut in, and carries on | `python -m redwater.replay --tries 20` | `interruptions.handled` below 20 |
+| A noisy room does not stop it | `python -m redwater.replay --mode before` vs `--mode after` (`room_noise`) | `false_stops` above 0 in `after` |
+| A dropped socket keeps the utterance | `python -m redwater.replay` (`reconnects`) | `restored` below 10 |
+| It asks before acting, and can undo | `python -m evals.run` (`permission_flow`), `python scripts/smoke_ws.py` | a task written before approval, or undo that does not restore the list |
+| The whole protocol works over a socket | `python scripts/smoke_ws.py` | any assertion in the script |
+| The repo is healthy | `make check` | any non-zero exit |
+
+Rule for adding a claim: add the command here in the same commit that adds the number to `evidence.md`.
