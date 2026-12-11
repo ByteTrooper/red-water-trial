@@ -1,0 +1,146 @@
+"""The thinking layer: a deterministic rule brain, or an LLM behind the same call.
+
+The rule brain exists so the assistant works with no keys and so every behaviour
+has a test that does not depend on a model's mood. The LLM path is what makes the
+personas worth listening to; it is selected by REDWATER_LLM and answers through the
+same `respond()` signature, so nothing else in the system changes.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import urllib.request
+from dataclasses import dataclass
+
+from redwater import personas
+from redwater.summary import Summary, Turn, summarise
+
+
+@dataclass
+class Reply:
+    text: str
+    soul: str
+    tool_call: dict | None = None
+
+
+class RulesBrain:
+    """Small, honest, no-key brain. Good enough to demo the plumbing."""
+
+    def __init__(self, router: personas.Router | None = None):
+        self.router = router or personas.Router()
+        self.turns: list[Turn] = []
+
+    def observe(self, speaker: str, text: str, t: float = 0.0) -> None:
+        self.turns.append(Turn(speaker=speaker, text=text, t=t))
+
+    def respond(self, instruction: str, summary: Summary | None = None) -> Reply:
+        route = self.router.route(instruction)
+        low = instruction.lower().strip()
+        s = summary or summarise(self.turns)
+
+        if route.soul == personas.PM:
+            return Reply(self._pm(low, s), personas.PM)
+
+        call = self._proposed_action(low)
+        if call:
+            return Reply(f"Say approve and I will create the follow-up: {call['args']['title']}.",
+                         personas.SECRETARY, tool_call=call)
+        return Reply(self._secretary(low, s), personas.SECRETARY)
+
+    @staticmethod
+    def _proposed_action(low: str) -> dict | None:
+        m = re.search(r"(?:follow[- ]?up|task|remind me|reminder)\s*(?:for|to|about)?\s*(.+)", low)
+        if not m:
+            return None
+        title = m.group(1).strip(" .")
+        if not title:
+            return None
+        owner = None
+        named = re.search(r"\bfor\s+([a-z][a-z'\-]+)\b", low)
+        if named and named.group(1) not in ("the", "a", "me", "this", "that"):
+            owner = named.group(1).capitalize()
+        return {"tool": "create_followup", "args": {"title": title, "owner": owner}}
+
+    # ---- secretary -----------------------------------------------------
+    def _secretary(self, low: str, s: Summary) -> str:
+        if any(k in low for k in ("summary", "summarise", "summarize", "recap")):
+            return s.render()
+        if "what did we decide" in low or "decision" in low:
+            return ("Decided: " + s.decisions[0]) if s.decisions else "Nothing decided yet."
+        if "next" in low or "agenda" in low:
+            return ("Next: " + s.actions[0]) if s.actions else "No actions logged yet."
+        if "who owns" in low:
+            owners = [a for a in s.actions if ":" in a]
+            return ("Owner so far: " + owners[0]) if owners else "No owner set yet."
+        if "time" in low:
+            return "I can hold a timer, but this build does not read a clock."
+        return "I heard you. Ask for the summary, a decision, or a follow-up."
+
+    # ---- pm ------------------------------------------------------------
+    def _pm(self, low: str, s: Summary) -> str:
+        risk = s.open_questions[0] if s.open_questions else "no blocking risk was said out loud"
+        decided = s.decisions[0] if s.decisions else "nothing firm was decided"
+        action = s.actions[0] if s.actions else "no owner was assigned"
+        return (
+            f"Read of the meeting: {decided}. The risk that matters: {risk}. "
+            f"Owner position: {action}. "
+            "Option A: ship the narrow slice the meeting actually agreed, this week. "
+            "Option B: hold for the wider build and re-decide once numbers exist. "
+            "Recommendation: A, because it produces the evidence B is waiting for."
+        )
+
+
+class LlmBrain(RulesBrain):
+    """Same interface, real model. Groq's free tier by default."""
+
+    ENDPOINTS = {
+        "groq": ("https://api.groq.com/openai/v1/chat/completions", "llama-3.3-70b-versatile",
+                 "GROQ_API_KEY"),
+        "sarvam": ("https://api.sarvam.ai/v1/chat/completions", "sarvam-m", "SARVAM_API_KEY"),
+    }
+
+    def __init__(self, provider: str = "groq", router: personas.Router | None = None,
+                 timeout: float = 20.0):
+        super().__init__(router)
+        self.provider = provider
+        self.timeout = timeout
+        url, model, key = self.ENDPOINTS[provider]
+        self.url, self.model, self.key_name = url, model, key
+
+    def _transcript(self) -> str:
+        return "\n".join(f"{t.speaker}: {t.text}" for t in self.turns[-40:]) or "(empty)"
+
+    def respond(self, instruction: str, summary: Summary | None = None) -> Reply:
+        route = self.router.route(instruction)
+        style = personas.style_for(route.soul)
+        key = os.environ.get(self.key_name, "")
+        if not key:
+            return super().respond(instruction, summary)
+        body = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": style["system"]},
+                {"role": "user", "content":
+                    f"Transcript so far:\n{self._transcript()}\n\nInstruction: {instruction}"},
+            ],
+            "max_tokens": 400 if route.soul == personas.PM else 120,
+            "temperature": 0.2,
+        }
+        req = urllib.request.Request(
+            self.url, data=json.dumps(body).encode(),
+            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                data = json.loads(resp.read())
+            text = data["choices"][0]["message"]["content"].strip()
+            return Reply(text, route.soul)
+        except Exception as exc:  # network, quota, shape: fall back, never crash the session
+            return Reply(f"{super().respond(instruction, summary).text} "
+                         f"(model unavailable: {type(exc).__name__})", route.soul)
+
+
+def build(kind: str, router: personas.Router | None = None):
+    if kind == "rules":
+        return RulesBrain(router)
+    return LlmBrain(kind, router)
