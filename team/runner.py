@@ -31,6 +31,13 @@ class Runner:
         self.logdir = self.repo / "logs" / f"run-{self.run_id}"
         self.logdir.mkdir(parents=True, exist_ok=True)
         self._events = self.logdir / "events.jsonl"
+        (self.logdir / "run.json").write_text(json.dumps({
+            "adapter": self.adapter.name,
+            "worker": "deterministic stub, no model" if self.adapter.name == "stub"
+                      else f"external CLI ({self.adapter.name})",
+            "parallel": self.parallel,
+            "started": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        }, indent=2) + "\n")
         self._lock = threading.Lock()
 
     # ---- logging -------------------------------------------------------

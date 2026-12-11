@@ -119,6 +119,14 @@ def cmd_run(args) -> int:
 def cmd_overnight(args) -> int:
     """Unattended pass: run the queue, then write the morning review."""
     start = time.time()
+    if args.until:
+        hour, minute = (int(x) for x in args.until.split(":"))
+        now = time.localtime(start)
+        target = time.mktime((now.tm_year, now.tm_mon, now.tm_mday, hour, minute, 0, 0, 0, -1))
+        if target <= start:                       # a time already past today means tomorrow
+            target += 24 * 3600
+        args.max_minutes = max(1, int((target - start) / 60))
+        print(f"running until {args.until} ({args.max_minutes} minutes)")
     runner = Runner(REPO, adapter=args.adapter, parallel=args.parallel,
                     adapter_kwargs={"agent": args.agent} if args.agent else None)
     (runner.logdir / "overnight-start.txt").write_text(
@@ -182,6 +190,8 @@ def main(argv=None) -> int:
             p.add_argument("--rounds", type=int, default=6)
         else:
             p.add_argument("--max-minutes", type=int, default=180)
+            p.add_argument("--until", default=None,
+                           help="stop at this local time instead, e.g. 07:00")
             p.add_argument("--cooldown", type=float, default=5.0)
 
     p = sub.add_parser("morning", help="print the morning review")

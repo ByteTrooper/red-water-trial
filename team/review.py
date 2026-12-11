@@ -31,11 +31,20 @@ def build(repo: str | Path, run_id: str | None = None) -> str:
     ok = [e for e in finishes if e.get("status") == "review"]
     bad = [e for e in finishes if e.get("status") != "review"]
 
+    meta = {}
+    if (run / "run.json").exists():
+        meta = json.loads((run / "run.json").read_text())
+    worker = meta.get("worker", "unknown")
+
     lines = [
         f"# Morning review - {time.strftime('%Y-%m-%d %H:%M')}",
         "",
-        f"Run: `{run.name}`  Tasks finished: {len(finishes)}  "
+        f"Run: `{run.name}`  Worker: **{worker}**  Tasks finished: {len(finishes)}  "
         f"ready for review: {len(ok)}  blocked: {len(bad)}",
+        "",
+        "> Read the worker line first. A run with the deterministic stub proves the",
+        "> machinery and nothing about a model's judgement; a run with an external CLI",
+        "> is the one whose work you are judging.",
         "",
         "## What the run produced",
     ]

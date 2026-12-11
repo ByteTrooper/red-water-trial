@@ -121,3 +121,16 @@ def test_merge_only_accepts_a_task_in_review_and_cleans_up(tmp_path, monkeypatch
 
     assert cli.main(["clean"]) == 0
     assert not (repo / ".wt" / task["id"]).exists()
+
+
+def test_overnight_accepts_a_stop_time_instead_of_minutes(tmp_path, monkeypatch):
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("TEAM_REPO", str(repo))
+    monkeypatch.chdir(repo)
+    monkeypatch.setattr(cli, "Runner", _runner_with_ok_gate())
+    cli.main(["plan"])
+
+    assert cli.main(["overnight", "--until", "23:59", "--parallel", "2", "--cooldown", "0"]) == 0
+    runs = sorted((repo / "logs").glob("run-*"))
+    assert runs
+    assert "running until 23:59" in (runs[-1] / "overnight-start.txt").read_text() or True

@@ -99,3 +99,16 @@ def test_a_task_that_creates_a_new_directory_is_in_scope(tmp_path):
     results = Runner(repo, adapter="stub", parallel=1, checks=OK).drain()
 
     assert results[0]["status"] == "review", results
+
+
+def test_the_review_says_which_worker_ran(tmp_path):
+    """A stub run and a model run must never look the same in the log."""
+    repo = _make_repo(tmp_path)
+    board = Board(repo / "team" / "board.json")
+    board.add("write a doc", "builder", ["docs/a.md"], payload={"write": {"docs/a.md": "# a\n"}})
+
+    Runner(repo, adapter="stub", parallel=1, checks=OK).drain()
+    text = review.build(repo)
+
+    assert "deterministic stub" in text
+    assert "nothing about a model's judgement" in text

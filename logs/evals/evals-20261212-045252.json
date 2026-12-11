@@ -1,0 +1,55 @@
+{
+  "at": "2026-12-12T04:52:52",
+  "ok": true,
+  "duration_s": 0.06,
+  "results": [
+    {
+      "name": "wake_precision",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": "== 100%",
+      "passed": true,
+      "detail": "0 false wakes on 6 idle lines, 6/6 wake lines recognised"
+    },
+    {
+      "name": "persona_routing",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": ">= 80%",
+      "passed": true,
+      "detail": "all cases routed as labelled"
+    },
+    {
+      "name": "interruptions_carry_on",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": ">= 90%",
+      "passed": true,
+      "detail": "20/20 carried on, median detect 40 ms"
+    },
+    {
+      "name": "reconnects_restored",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": "== 100%",
+      "passed": true,
+      "detail": "10/10 kept the utterance"
+    },
+    {
+      "name": "summary_extraction",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": "== 100%",
+      "passed": true,
+      "detail": "decision=ok, action=ok, question=ok"
+    },
+    {
+      "name": "permission_flow",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": "== 100%",
+      "passed": true,
+      "detail": "proposed=True wrote_on_approve=True undo_restored=True"
+    }
+  ]
+}
