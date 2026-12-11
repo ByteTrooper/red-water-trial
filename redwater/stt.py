@@ -62,6 +62,27 @@ class InjectedStt(Stt):
         return text
 
 
+MISSING_LOCAL = (
+    "local speech recognition needs the optional extra: "
+    'pip install -e ".[stt]"  (faster-whisper + numpy). '
+    "Nothing else in Red Water needs it; use REDWATER_STT=deepgram or sarvam, "
+    "or type in the page instead."
+)
+
+
+def local_available() -> tuple[bool, str]:
+    """Is the local recogniser usable in this environment, and if not, why not."""
+    try:
+        import faster_whisper  # noqa: F401
+    except Exception as exc:
+        return False, f"{type(exc).__name__}: {exc}. {MISSING_LOCAL}"
+    try:
+        import numpy  # noqa: F401
+    except Exception as exc:
+        return False, f"{type(exc).__name__}: {exc}. {MISSING_LOCAL}"
+    return True, "ready"
+
+
 class LocalWhisper(Stt):
     name = "local"
 
@@ -71,7 +92,10 @@ class LocalWhisper(Stt):
 
     def _load(self):
         if self._model is None:
-            from faster_whisper import WhisperModel  # imported lazily: optional extra
+            ok, why = local_available()
+            if not ok:
+                raise RuntimeError(why)
+            from faster_whisper import WhisperModel
 
             self._model = WhisperModel(self.model_name, device="cpu", compute_type="int8")
         return self._model
@@ -79,6 +103,7 @@ class LocalWhisper(Stt):
     def transcribe(self, pcm: bytes, sample_rate: int = 16000) -> str:
         import numpy as np
 
+        self._load()
         audio = np.frombuffer(pcm, dtype=np.int16).astype("float32") / 32768.0
         segments, _ = self._load().transcribe(audio, language="en", vad_filter=True,
                                               beam_size=1)

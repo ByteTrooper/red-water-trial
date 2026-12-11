@@ -29,8 +29,8 @@ def run(workdir: str | Path, checks=CHECKS, timeout: int = 900) -> dict:
                                   timeout=timeout, env=env)
             passed = proc.returncode == 0
             tail = (proc.stdout + proc.stderr).strip().splitlines()[-12:]
-        except FileNotFoundError as exc:
-            passed, tail = False, [str(exc)]
+        except OSError as exc:            # missing binary, not executable, bad cwd
+            passed, tail = False, [f"{type(exc).__name__}: {exc}"]
         except subprocess.TimeoutExpired:
             passed, tail = False, [f"timed out after {timeout}s"]
         ok = ok and passed

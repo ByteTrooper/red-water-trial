@@ -21,11 +21,12 @@ MAX_ATTEMPTS = 2
 
 class Runner:
     def __init__(self, repo: str | Path, adapter: str = "stub", parallel: int = 4,
-                 adapter_kwargs: dict | None = None):
+                 adapter_kwargs: dict | None = None, checks=None):
         self.repo = Path(repo).resolve()
         self.board = Board(self.repo / "team" / "board.json")
         self.adapter = get_adapter(adapter, **(adapter_kwargs or {}))
         self.parallel = parallel
+        self.checks = checks or selfcheck.CHECKS
         self.run_id = time.strftime("%Y%m%d-%H%M%S")
         self.logdir = self.repo / "logs" / f"run-{self.run_id}"
         self.logdir.mkdir(parents=True, exist_ok=True)
@@ -66,7 +67,7 @@ class Runner:
         outside = [f for f in changed
                    if not f.startswith("logs/")            # evidence is always allowed
                    and not any(f == pat or f.startswith(pat.rstrip("*")) for pat in claimed.files)]
-        check = selfcheck.run(wt)
+        check = selfcheck.run(wt, checks=self.checks)
         commit = ""
         if result.ok and check["ok"] and not outside:
             commit = worktree.commit_all(wt, f"{claimed.title}\n\nrole: {claimed.role}\ntask: {claimed.id}")

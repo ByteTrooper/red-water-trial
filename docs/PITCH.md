@@ -17,7 +17,7 @@ I had to do this every week, and then used it."
 2. **Parallel without collisions.** A task declares the files it may touch, and the
    board refuses a second claim on an overlapping scope. Each task gets its own git
    worktree, so its diff is exact and nobody corrupts anyone else's working tree.
-3. **Self-checking.** `make check` is lint, 47 tests and 6 evals with thresholds. A task
+3. **Self-checking.** `make check` is lint, 68 tests and 6 evals with thresholds. A task
    only reaches review if that passes, run by the harness, not claimed by the worker.
 4. **The overnight run.** It runs unattended and leaves `MORNING-REVIEW.md`: what it
    did, what failed, and the five minutes of decisions waiting for me.

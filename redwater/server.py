@@ -46,7 +46,13 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @app.get("/health")
     def health():
-        return {"ok": True, "stt": cfg.stt, "llm": cfg.llm, "tts": cfg.tts}
+        ready, why = True, "ready"
+        if cfg.stt == "local":
+            from redwater.stt import local_available
+
+            ready, why = local_available()
+        return {"ok": True, "stt": cfg.stt, "stt_ready": ready, "stt_note": why,
+                "llm": cfg.llm, "tts": cfg.tts}
 
     @app.get("/metrics/summary")
     def metrics_summary():
@@ -68,6 +74,15 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         session = Session(cfg, brain=build_brain(cfg.llm), metrics=app.state.metrics,
                           mode="after", source="device", scenario="live")
         stt: Stt = Stt.build(cfg.stt, cfg.stt_model)
+        if cfg.stt == "local":
+            from redwater.stt import local_available
+
+            ready, why = local_available()
+            if not ready:
+                await sock.send_text(json.dumps({
+                    "type": "error",
+                    "message": f"the microphone will not be understood: {why} "
+                               "Typing in the page still works."}))
         tts: Tts = Tts.build(cfg.tts)
         frames: list[bytes] = []
         clock0 = time.monotonic()

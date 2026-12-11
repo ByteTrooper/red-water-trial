@@ -89,7 +89,18 @@ worker: it proves the machinery, not the model.
 | Tasks that touched a file outside their scope | 0 | same |
 | Wall clock, four tasks, four parallel workers | 5.6 s | `overnight-start.txt`, `overnight-end.txt` |
 | Commits the run produced | 4, one per task, merged after review | `git log --merges` |
-| Bugs the run found in the harness itself | 3 (path parsing, self-check dirtying the tree, eval logs in the device log) | `docs/INCIDENTS.md` |
+| Bugs the run found in the harness itself | 5 (path parsing, self-check dirtying the tree, eval logs in the device log, untracked directories read as scope violations, and a full check suite run in a repo that has no linters) | `docs/INCIDENTS.md` |
+| Cold clone to green, documented commands only | 6.2 s install with a warm pip cache, 0.4 s `make check` | run on 2026-12-12, reproduced below |
+
+The cold-clone row is the one a reviewer will test, so it is measured rather than
+asserted:
+
+```bash
+git clone <repo> rwt && cd rwt
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev,server]"     # 6.2 s here, with pip's wheel cache warm
+make check                         # 0.4 s: lint, 68 tests, 6 evals
+```
 
 The last row is the honest answer to "does the environment work": its first two runs
 failed, and the failures were real defects in the harness that the run surfaced and

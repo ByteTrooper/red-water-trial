@@ -48,7 +48,9 @@ def remove(repo: str | Path, task_id: str, delete_branch: bool = False) -> None:
 def changed_files(wt: str | Path) -> list[str]:
     # strip only the trailing newline: a leading space is part of the XY status code,
     # and stripping it shifts every path by one character
-    out = _run_raw(["git", "status", "--porcelain"], wt).rstrip("\n")
+    # -uall: list files, not collapsed directories. Without it a new directory shows as
+    # "docs/" and every task that creates a file in a new folder looks out of scope.
+    out = _run_raw(["git", "status", "--porcelain", "-uall"], wt).rstrip("\n")
     files = []
     for line in out.splitlines():
         if len(line) > 3:

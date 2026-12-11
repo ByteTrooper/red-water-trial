@@ -16,7 +16,7 @@ import time
 import wave
 from pathlib import Path
 
-from redwater.stt import LocalWhisper
+from redwater.stt import LocalWhisper, local_available
 
 REFERENCE = ("and so my fellow americans ask not what your country can do for you "
              "ask what you can do for your country")
@@ -47,6 +47,14 @@ def main(argv=None) -> int:
     ap.add_argument("--reference", default=REFERENCE)
     ap.add_argument("--out", default="logs/stt-local.json")
     args = ap.parse_args(argv)
+
+    ok, why = local_available()
+    if not ok:
+        print(f"cannot measure the local recogniser here: {why}")
+        return 2
+    if not Path(args.wav).exists():
+        print(f"no such file: {args.wav}")
+        return 2
 
     w = wave.open(args.wav, "rb")
     pcm = w.readframes(w.getnframes())

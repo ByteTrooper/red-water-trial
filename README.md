@@ -19,7 +19,7 @@ A paid-trial submission in two parts, exactly as the brief splits it:
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev,server]"        # add ",stt" for local speech recognition
-make check                             # lint + tests + evals, ~5 s
+make check                             # lint + 68 tests + 6 evals, under a second
 make redwater                          # http://127.0.0.1:8765
 ```
 
@@ -30,7 +30,10 @@ works the same, which is why the offline evals can test all of it.
 
 The agent team:
 
+To watch a run happen on a fresh clone, archive the finished tasks first:
+
 ```bash
+teamctl reset                      # archive what a previous run finished
 teamctl plan                       # seed the queue from team/backlog.json
 teamctl board                      # what is queued, claimed, in review
 teamctl run --parallel 4           # work the queue now (stub adapter, no keys)

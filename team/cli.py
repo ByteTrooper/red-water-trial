@@ -36,6 +36,18 @@ def cmd_plan(args) -> int:
     return 0
 
 
+def cmd_reset(args) -> int:
+    """Archive finished tasks so a reviewer can watch a run from a clean board."""
+    board = Board(REPO / "team" / "board.json")
+    archived = 0
+    for t in board.tasks():
+        if t.status in ("review", "done", "blocked"):
+            board.update(t.id, status="archived")
+            archived += 1
+    print(f"archived {archived} finished task(s); {len(board.tasks('todo'))} still queued")
+    return 0
+
+
 def cmd_run(args) -> int:
     runner = Runner(REPO, adapter=args.adapter, parallel=args.parallel,
                     adapter_kwargs={"agent": args.agent} if args.agent else None)
@@ -97,6 +109,8 @@ def main(argv=None) -> int:
     sub.add_parser("board", help="show the queue").set_defaults(fn=cmd_board)
     sub.add_parser("plan", help="seed the queue from team/backlog.json").set_defaults(fn=cmd_plan)
     sub.add_parser("check", help="run lint+tests+evals").set_defaults(fn=cmd_check)
+    sub.add_parser("reset", help="archive finished tasks (for a clean demo run)"
+                   ).set_defaults(fn=cmd_reset)
 
     for name, fn, helptext in (("run", cmd_run, "work the queue now"),
                                ("overnight", cmd_overnight, "unattended pass + morning review")):
