@@ -26,8 +26,12 @@ stop time that appears in the panel. Then say "go on" and let it finish the rest
 counter under *Interruptions* is what the 20-trial number comes from.) "That is the resume, not a
 retry: it kept the sentence."
 
-**2:00-2:40 - the network drops.** Press *Simulate drop*, wait a second, and show it
-coming back with the utterance intact. Say what the *Reconnects* counter says.
+**2:00-2:40 - the network drops.** Press *Reconnect test (10 drops)*. It closes the socket
+ten times mid-reply and the conversation comes back each time. While it runs, say what is
+happening: "each of those is a real socket close, the page reconnects on its own, and the
+server hands back the same conversation because it kept the utterance." Then read the
+*Reconnects* counter, which should read 10 / 10. If you are short of time, *Simulate drop*
+does one, but ten is the number the brief asks for.
 
 **2:40-3:30 - it asks first.** Say "Red Water, follow up for Ana to send the deck." It
 proposes. Do not press *Approve* yet: "nothing is written yet." Then *Approve*, show the

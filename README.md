@@ -16,6 +16,16 @@ A paid-trial submission in two parts, exactly as the brief splits it:
 
 ![the page at 1920x1080, mid-demo: the log shows it ignoring room talk, waking on its name, and a proposal waiting for approval](docs/screenshot.png)
 
+## If you have five minutes
+
+1. `teamctl board`, then `teamctl morning`: the queue and the review an unattended run
+   left behind.
+2. `logs/run-*/MORNING-REVIEW.md`: what the run did, what it could not do, and the
+   decisions waiting for a person.
+3. `evidence.md`: every number, where it was measured, and the rows that are still empty.
+4. `docs/INCIDENTS.md`: the defects the environment found in itself, including one in how
+   the numbers were being measured.
+
 ## Run it
 
 ```bash
