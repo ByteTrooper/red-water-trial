@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -48,6 +49,54 @@ def cmd_reset(args) -> int:
             board.update(t.id, status="archived")
             archived += 1
     print(f"archived {archived} finished task(s); {len(board.tasks('todo'))} still queued")
+    return 0
+
+
+def cmd_merge(args) -> int:
+    """The reviewer's step: merge one finished task, but only if it still passes."""
+    board = Board(REPO / "team" / "board.json")
+    task = board.get(args.task_id)
+    if task is None:
+        print(f"no task {args.task_id}")
+        return 2
+    if task.status != "review":
+        print(f"{task.id} is {task.status}; only a task in review can be merged")
+        return 2
+    wt = REPO / ".wt" / task.id
+    if not wt.exists():
+        print(f"worktree for {task.id} is gone; nothing to merge")
+        return 2
+
+    check = selfcheck.run(wt)
+    if not check["ok"]:
+        print(f"refusing to merge {task.id}: {check['summary']}")
+        for r in check["results"]:
+            print(f"  {r['check']}: {r['passed']} {r['tail'][-1] if r['tail'] else ''}")
+        return 1
+
+    merged = subprocess.run(["git", "merge", "--no-ff", "-m",
+                             f"Merge {task.branch} (reviewed: check green)", task.branch],
+                            cwd=str(REPO), capture_output=True, text=True)
+    if merged.returncode != 0:
+        print(f"merge failed, resolve by hand:\n{merged.stdout}\n{merged.stderr}")
+        return 1
+    board.update(task.id, status="done")
+    print(f"merged {task.branch} into the current branch; {task.id} is done")
+    return 0
+
+
+def cmd_clean(args) -> int:
+    """Remove the worktrees and branches of finished tasks."""
+    from team import worktree
+
+    board = Board(REPO / "team" / "board.json")
+    removed = 0
+    for task in board.tasks():
+        if task.status in ("done", "archived", "blocked"):
+            worktree.remove(REPO, task.id, delete_branch=task.status in ("done", "archived"))
+            removed += 1
+    subprocess.run(["git", "worktree", "prune"], cwd=str(REPO), capture_output=True)
+    print(f"cleaned {removed} finished task worktree(s)")
     return 0
 
 
@@ -116,6 +165,11 @@ def main(argv=None) -> int:
     sub.add_parser("check", help="run lint+tests+evals").set_defaults(fn=cmd_check)
     sub.add_parser("reset", help="archive finished tasks (for a clean demo run)"
                    ).set_defaults(fn=cmd_reset)
+    sub.add_parser("clean", help="remove worktrees of finished tasks").set_defaults(fn=cmd_clean)
+
+    p = sub.add_parser("merge", help="merge one task that is in review")
+    p.add_argument("task_id")
+    p.set_defaults(fn=cmd_merge)
 
     for name, fn, helptext in (("run", cmd_run, "work the queue now"),
                                ("overnight", cmd_overnight, "unattended pass + morning review")):

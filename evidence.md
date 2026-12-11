@@ -99,7 +99,7 @@ asserted:
 git clone <repo> rwt && cd rwt
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev,server]"     # 6.2 s here, with pip's wheel cache warm
-make check                         # 0.4 s: lint, 75 tests, 6 evals
+make check                         # 0.4 s: lint, the test suite, 6 evals
 ```
 
 The defect count is the honest answer to "does the environment work". They were:

@@ -90,3 +90,34 @@ def _runner_with_ok_gate():
         return Runner(*args, **kwargs)
 
     return factory
+
+
+def test_merge_only_accepts_a_task_in_review_and_cleans_up(tmp_path, monkeypatch):
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("TEAM_REPO", str(repo))
+    monkeypatch.chdir(repo)
+    monkeypatch.setattr(cli, "Runner", _runner_with_ok_gate())
+    cli.main(["plan"])
+    cli.main(["run", "--parallel", "2", "--rounds", "1"])
+
+    # the throwaway repo has no linters; the gate's own behaviour is covered in
+    # test_gate.py, so here it is stubbed green and the merge mechanics are what is tested
+    monkeypatch.setattr(cli.selfcheck, "run",
+                        lambda *a, **k: {"ok": True, "summary": "stub=pass", "results": []})
+
+    board = json.loads((repo / "team" / "board.json").read_text())
+    task = next(t for t in board["tasks"] if t["status"] == "review")
+
+    assert cli.main(["merge", "no-such-task"]) == 2
+    assert cli.main(["merge", task["id"]]) == 0
+    merged = json.loads((repo / "team" / "board.json").read_text())
+    assert next(t for t in merged["tasks"] if t["id"] == task["id"])["status"] == "done"
+
+    # the merged file is on the current branch now
+    # a merge commit's diff is suppressed by default, so compare against its first parent
+    changed = subprocess.run(["git", "diff", "--name-only", "HEAD^1", "HEAD"],
+                             cwd=str(repo), capture_output=True, text=True).stdout
+    assert "docs/" in changed
+
+    assert cli.main(["clean"]) == 0
+    assert not (repo / ".wt" / task["id"]).exists()

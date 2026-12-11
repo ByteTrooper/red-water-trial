@@ -19,7 +19,7 @@ A paid-trial submission in two parts, exactly as the brief splits it:
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev,server]"        # add ",stt" for local speech recognition
-make check                             # lint + 75 tests + 6 evals, under a second
+make check                             # lint, the whole test suite, and 6 evals
 make redwater                          # http://127.0.0.1:8765
 ```
 
@@ -40,7 +40,12 @@ teamctl run --parallel 4           # work the queue now (stub adapter, no keys)
 teamctl run --adapter cli --agent claude   # same queue, Claude Code as the worker
 teamctl overnight --adapter cli --agent claude --max-minutes 240
 teamctl morning                    # print the morning review
+teamctl merge <task-id>            # reviewer's step: merge one task, re-checking first
+teamctl clean                      # remove worktrees of finished tasks
 ```
+
+The tools and plans used are listed in [`COSTS.md`](COSTS.md); this repository is
+authored by Harshith C.
 
 ## Why these tools
 

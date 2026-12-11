@@ -28,17 +28,25 @@ def collected_tests() -> int:
     return int(match.group(1))
 
 
-def test_no_document_claims_a_wrong_test_count():
-    actual = collected_tests()
-    wrong = []
+def test_no_document_hardcodes_a_test_count():
+    """A count in prose rots the moment someone adds a test, and a stale number in a
+    pitch is worse than no number. The count belongs in the check log, which is written
+    every run; the documents point at it instead."""
+    offenders = []
     for name in DOCS:
         path = REPO / name
         if not path.exists():
             continue
         for claimed in re.findall(r"(\d+)\s+tests?\b", path.read_text()):
-            if int(claimed) != actual:
-                wrong.append(f"{name} says {claimed}, the suite has {actual}")
-    assert not wrong, "; ".join(wrong)
+            offenders.append(f"{name} says {claimed}")
+    assert not offenders, (
+        "these documents hardcode a test count: " + "; ".join(offenders) +
+        ". Point at logs/checks/ instead; the suite has " + str(collected_tests()) + " tests today.")
+
+
+def test_the_readme_says_where_the_numbers_come_from():
+    readme = (REPO / "README.md").read_text().lower()
+    assert "logs/" in readme and ("evidence" in readme)
 
 
 def test_every_document_the_readme_links_to_exists():
