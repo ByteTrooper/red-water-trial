@@ -1,0 +1,47 @@
+task: t-ed569557 Write the data and privacy note
+role: builder owner: stub-688 duration: 0.0s
+files changed: ['docs/SECURITY-AND-DATA.md']
+out of scope: []
+selfcheck: lint=pass, test=pass, evals=pass
+commit: 3213aa3
+
+--- worker log ---
+[stub] role=builder task=t-ed569557 action=Say exactly what leaves the machine, what is stored, and what is never sent.
+[stub] wrote docs/SECURITY-AND-DATA.md (1614 bytes)
+
+--- selfcheck detail ---
+[
+  {
+    "check": "lint",
+    "passed": true,
+    "ms": 56,
+    "tail": [
+      "All checks passed!"
+    ]
+  },
+  {
+    "check": "test",
+    "passed": true,
+    "ms": 8127,
+    "tail": [
+      "........................................................................ [ 86%]",
+      "...........                                                              [100%]"
+    ]
+  },
+  {
+    "check": "evals",
+    "passed": true,
+    "ms": 114,
+    "tail": [
+      "eval                           value  threshold  result",
+      "wake_precision                100.0%   == 100%    pass  0 false wakes on 6 idle lines, 6/6 wake lines recognised",
+      "persona_routing               100.0%   >= 80%     pass  all cases routed as labelled",
+      "interruptions_carry_on        100.0%   >= 90%     pass  20/20 carried on, median detect 40 ms",
+      "reconnects_restored           100.0%   == 100%    pass  10/10 kept the utterance",
+      "summary_extraction            100.0%   == 100%    pass  decision=ok, action=ok, question=ok",
+      "permission_flow               100.0%   == 100%    pass  proposed=True wrote_on_approve=True undo_restored=True",
+      "",
+      "all evals pass in 0.06s -> /tmp/eval-log-eqjcpzzz/evals-20261212-050305.json"
+    ]
+  }
+]

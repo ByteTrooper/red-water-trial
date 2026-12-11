@@ -92,6 +92,71 @@
           "docs/ROADMAP.md": "# Roadmap\n\nEach item comes from a gap in `evidence.md`, in the order that buys the most.\n\n## 1. Streaming recognition\nThe measurement says transcription is the dominant term in the response budget. Sending\naudio to the recogniser while the person is still speaking leaves only the last chunk on\nthe critical path. Success: response time measured on a device drops without the model\nchanging.\n\n## 2. Own echo suppression\nToday the cancellation is the browser's. Implementing a reference-signal canceller makes\nthe before/after pair two of my own designs instead of \"off\" versus \"Chrome's\".\nSuccess: words heard while the device talks, with the device's own audio as the only\ninterference, measured in the page.\n\n## 3. A keyword spotter in front of the recogniser\nRight now every utterance in the room goes to the recogniser and the gate decides on the\ntext. That is accurate and it is a privacy decision nobody has agreed to. A small\non-device spotter that only wakes the recogniser on its name removes both the compute\nand the question. Success: same wake precision, with recogniser calls down by an order\nof magnitude.\n\n## 4. Real resume after a cut-in\nThe current behaviour answers the new instruction, and a bare \"go on\" replays the rest.\nA person would merge the two: keep the plan, fold in the interruption. Success: an eval\nwhere a cut-in mid-plan changes one step and the rest of the plan survives.\n\n## 5. The board for more than one person\nOne JSON file with a lock is honest for one person. For a team it needs a real queue\nwith leases that survive a machine dying mid-task. Say so before someone finds out.\n"
         }
       }
+    },
+    {
+      "title": "Write the architecture note",
+      "role": "builder",
+      "files": [
+        "docs/ARCHITECTURE.md"
+      ],
+      "action": "Explain how the modules fit and which boundary each one owns.",
+      "payload": {
+        "write": {
+          "docs/ARCHITECTURE.md": "# Architecture\n\nFive boundaries, each with one job. Nothing reaches across two of them.\n\n| Module | Owns | Does not own |\n| --- | --- | --- |\n| `team/board.py` | the queue, the file-scope leases, the lock | what a task means |\n| `team/runner.py` | claim, worktree, run, check, commit | whether the work is good |\n| `team/review.py` | the morning review | merging |\n| `redwater/session.py` | what the device is allowed to do, as a state machine | audio, transport |\n| `redwater/server.py` | the websocket, the session lifetime, the log | decisions |\n| `redwater/web/app.js` | microphone, speaker, and the clock that measures both | policy |\n\nTwo rules keep it that way.\n\n**The session is transport-free.** `Session` takes inputs and returns events. The\nwebsocket server and the replay harness both drive the same object, which is why a number\nmeasured headlessly means something about the device.\n\n**The measurement lives where the physics is.** Stop time and response time are measured\nin the page, because that is where the speaker and the microphone are. The server records\nwhat the page reports and never estimates in its place.\n\n## The path of one turn\n\n```\nmic -> app.js frames -> ws -> session.on_frame (barge-in)  -> stop event -> app.js clears speaker\n                          -> session.on_transcript -> wake gate -> brain -> speak event\n                                                                   -> app.js speaks -> first_audio -> response_ms\n```\n\nEvery arrow is one function call and every timing row is written at the arrow where it\nhappened, with the mode, the scenario and the commit that produced it.\n"
+        }
+      }
+    },
+    {
+      "title": "Write the data and privacy note",
+      "role": "builder",
+      "files": [
+        "docs/SECURITY-AND-DATA.md"
+      ],
+      "action": "Say exactly what leaves the machine, what is stored, and what is never sent.",
+      "payload": {
+        "write": {
+          "docs/SECURITY-AND-DATA.md": "# What leaves the machine\n\nA reviewer should be able to answer this without reading the code.\n\n| Path | Leaves the machine? | When |\n| --- | --- | --- |\n| Audio frames | no, by default | only if `REDWATER_STT` is `deepgram` or `sarvam` |\n| Transcript text | no, by default | only if `REDWATER_LLM` is `groq` or `sarvam` |\n| Reply text | no, by default | only if `REDWATER_TTS` is `sarvam` or `elevenlabs` |\n| Metrics rows | never | they are written to `logs/metrics.jsonl` |\n\nThe default stack is entirely local: the browser speaks, `faster-whisper` transcribes on\nthe CPU, and the rule brain answers. Nothing about the meeting leaves the laptop or the\nPi unless a cloud adapter is switched on deliberately.\n\n## What is stored\n\n- `logs/metrics.jsonl`: numbers, the scenario, the mode and the commit. No audio, no\n  transcript, no names.\n- `logs/run-*/`: the agent runs. Prompts and outputs, which is the point of them.\n- No audio is recorded to disk at all. The page streams frames and keeps nothing.\n\n## Secrets\n\nKeys live in `.env`, which is gitignored, or in the environment. `make check` runs with\nno network and no keys, so a clone cannot leak one. A commit that adds a key is a failed\ntask, not a small mistake: `context/RULES.md` says so and the reviewer role checks it.\n\n## The one real privacy decision\n\nThe wake gate transcribes every utterance in the room and then decides on the text. On a\nlocal model that is a compute cost. On a cloud model it would mean sending a meeting to a\nvendor. That is why the local stack is the default and why the roadmap puts a keyword\nspotter in front of the recogniser.\n"
+        }
+      }
+    },
+    {
+      "title": "Write the evals guide",
+      "role": "builder",
+      "files": [
+        "docs/EVALS.md"
+      ],
+      "action": "Say what each eval protects and what would have to break for it to fail.",
+      "payload": {
+        "write": {
+          "docs/EVALS.md": "# The evals\n\nSix checks with thresholds, in `evals/run.py`. They run offline in well under a second,\nwhich is why `make check` can afford to run them on every change.\n\n| Eval | Threshold | What breaking it would look like |\n| --- | --- | --- |\n| `wake_precision` | 100% of 12 utterances | it answers to room chatter, or misses its own name |\n| `persona_routing` | at least 80% of 10 labelled requests | the PM soul answers a question that wanted a one-liner |\n| `interruptions_carry_on` | at least 90% of 20 cut-ins | a cut-in leaves the conversation dead |\n| `reconnects_restored` | 100% of 10 drops | the user has to repeat themselves |\n| `summary_extraction` | 100% of decision, action, open question | a summary that misses the decision is worse than none |\n| `permission_flow` | 100% of propose, approve, undo | something gets written before a person says yes |\n\nEach eval writes its own log under `logs/evals/`, separate from the device log, because\ntest data must never be mistaken for a measurement.\n\n## Adding one\n\nGive it a threshold that would fail today if the behaviour regressed, then break the code\non purpose and watch it fail. An eval that cannot fail is a demo, not a check.\n"
+        }
+      }
+    },
+    {
+      "title": "Write the limits note",
+      "role": "builder",
+      "files": [
+        "docs/LIMITS.md"
+      ],
+      "action": "List what this deliberately does not do, so nobody has to find out in Q&A.",
+      "payload": {
+        "write": {
+          "docs/LIMITS.md": "# What this does not do\n\nWritten down so nobody has to discover it in Q&A.\n\n1. **One conversation at a time.** Two people talking over each other is not handled. The\n   detector picks the loudest rise and the brain answers one instruction.\n2. **No diarisation.** The transcript does not say who spoke. The meeting summary says\n   \"user\" because it cannot do better.\n3. **The board is one file with a lock.** Fine for one person; a team needs a real queue\n   with leases that survive a machine dying mid-task.\n4. **Echo cancellation is the browser's.** With it off there is none, so the before/after\n   pair compares \"nothing\" with \"Chrome's canceller\", not two of my own designs.\n5. **The stub worker is not a model.** The unattended runs in `logs/` prove the machinery.\n   The run with a real worker is the one whose judgement means anything, and it is the one\n   you start yourself.\n6. **No wake word model.** The gate transcribes first and decides on text. Accurate, and\n   the reason the roadmap puts a spotter in front of it.\n7. **Not on the Pi yet.** Everything measured here ran on a container or a laptop. The Pi\n   is MUST's device and reachable only over AnyDesk.\n"
+        }
+      }
+    },
+    {
+      "title": "Write the on-device runbook",
+      "role": "builder",
+      "files": [
+        "docs/ON-DEVICE.md"
+      ],
+      "action": "The exact steps to run and measure on a laptop or the Pi, in order.",
+      "payload": {
+        "write": {
+          "docs/ON-DEVICE.md": "# On the device\n\nThe order matters: get the loop working, then measure, then make it pretty.\n\n## 1. Bring it up\n\n```bash\npip install -e \".[dev,server,stt]\"\nmake check\nmake redwater                       # http://127.0.0.1:8765\ncurl -s localhost:8765/health       # stt_ready must be true\n```\n\nIf `stt_ready` is false, the microphone will not be understood and the page will say why.\n\n## 2. Prove the microphone reaches the server\n\n```bash\n./scripts/check_audio_path.sh       # note the frame count\n# press Start listening in the page, then run it again: the count must go up\n```\n\n## 3. Measure, in this order\n\nMode **before** first (echo cancellation off), then switch and repeat.\n\n| Measure | What to do | Where it lands |\n| --- | --- | --- |\n| Stop time | call it, let it talk, cut in. Twenty times. | one `stop_ms` row per cut-in |\n| Response time | ask a question and let it answer, ten times | one `response_ms` row per turn |\n| Words heard | press *Heard test (5 sentences)* and read each sentence aloud while it talks | one words row per sentence |\n| Reconnects | press *Reconnect test (10 drops)* | ten reconnect rows |\n\n## 4. Report\n\n```bash\npython scripts/measure_report.py     # the three rows, ready to paste into evidence.md\n```\n\n## On the Pi\n\nThe Pi is a remote desktop, so the audio devices are the Pi's. Check it has a microphone\nbefore promising a voice demo on it. If it does not, run the browser on the laptop and say\nwhich machine produced which number.\n"
+        }
+      }
     }
   ]
 }

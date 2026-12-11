@@ -1,0 +1,41 @@
+task: t-6b8aad95 Write the on-device runbook
+role: builder owner: stub-504 duration: 0.0s
+files changed: ['docs/ON-DEVICE.md']
+out of scope: []
+selfcheck: lint=pass, test=FAIL
+commit: 
+
+--- worker log ---
+[stub] role=builder task=t-6b8aad95 action=The exact steps to run and measure on a laptop or the Pi, in order.
+[stub] wrote docs/ON-DEVICE.md (1474 bytes)
+
+--- selfcheck detail ---
+[
+  {
+    "check": "lint",
+    "passed": true,
+    "ms": 56,
+    "tail": [
+      "All checks passed!"
+    ]
+  },
+  {
+    "check": "test",
+    "passed": false,
+    "ms": 12437,
+    "tail": [
+      "      await self.startup(sockets=sockets)",
+      "    File \"/home/sandbox/.local/lib/python3.10/site-packages/uvicorn/server.py\", line 192, in startup",
+      "      sys.exit(STARTUP_FAILURE)",
+      "  SystemExit: 3",
+      "  ",
+      "  Enable tracemalloc to get traceback where the object was allocated.",
+      "  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.",
+      "    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))",
+      "",
+      "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html",
+      "=========================== short test summary info ============================",
+      "FAILED tests/test_device_protocol.py::test_a_cut_in_becomes_a_stop_row_and_a_reply_becomes_a_response_row"
+    ]
+  }
+]

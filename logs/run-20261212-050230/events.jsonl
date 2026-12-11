@@ -1,0 +1,18 @@
+{"event": "claim", "id": "t-a08ee9e1", "owner": "stub-504", "files": ["docs/ARCHITECTURE.md"], "ts": 1797031950.101805}
+{"event": "claim", "id": "t-ed569557", "owner": "stub-800", "files": ["docs/SECURITY-AND-DATA.md"], "ts": 1797031950.1031046}
+{"event": "claim", "id": "t-06b28c6f", "owner": "stub-096", "files": ["docs/EVALS.md"], "ts": 1797031950.1044693}
+{"event": "claim", "id": "t-6b8aad95", "owner": "stub-688", "files": ["docs/ON-DEVICE.md"], "ts": 1797031950.1068416}
+{"event": "claim", "id": "t-60feed81", "owner": "stub-392", "files": ["docs/LIMITS.md"], "ts": 1797031950.108937}
+{"event": "finish", "id": "t-06b28c6f", "status": "review", "commit": "df2feb9", "duration_s": 0.0, "check": "lint=pass, test=pass, evals=pass", "out_of_scope": [], "ts": 1797031959.4677124}
+{"event": "finish", "id": "t-a08ee9e1", "status": "blocked", "commit": "", "duration_s": 0.0, "check": "lint=pass, test=FAIL", "out_of_scope": [], "ts": 1797031963.784736}
+{"event": "finish", "id": "t-ed569557", "status": "blocked", "commit": "", "duration_s": 0.0, "check": "lint=pass, test=FAIL", "out_of_scope": [], "ts": 1797031974.907346}
+{"event": "finish", "id": "t-60feed81", "status": "blocked", "commit": "", "duration_s": 0.0, "check": "lint=pass, test=FAIL", "out_of_scope": [], "ts": 1797031974.977226}
+{"event": "finish", "id": "t-6b8aad95", "status": "blocked", "commit": "", "duration_s": 0.0, "check": "lint=pass, test=FAIL", "out_of_scope": [], "ts": 1797031974.9799192}
+{"event": "claim", "id": "t-a08ee9e1", "owner": "stub-800", "files": ["docs/ARCHITECTURE.md"], "ts": 1797031976.9847}
+{"event": "claim", "id": "t-ed569557", "owner": "stub-688", "files": ["docs/SECURITY-AND-DATA.md"], "ts": 1797031976.9854536}
+{"event": "claim", "id": "t-60feed81", "owner": "stub-392", "files": ["docs/LIMITS.md"], "ts": 1797031976.9862897}
+{"event": "claim", "id": "t-6b8aad95", "owner": "stub-504", "files": ["docs/ON-DEVICE.md"], "ts": 1797031976.9874465}
+{"event": "finish", "id": "t-ed569557", "status": "review", "commit": "3213aa3", "duration_s": 0.0, "check": "lint=pass, test=pass, evals=pass", "out_of_scope": [], "ts": 1797031985.3163033}
+{"event": "finish", "id": "t-6b8aad95", "status": "blocked", "commit": "", "duration_s": 0.0, "check": "lint=pass, test=FAIL", "out_of_scope": [], "ts": 1797031989.506989}
+{"event": "finish", "id": "t-a08ee9e1", "status": "blocked", "commit": "", "duration_s": 0.0, "check": "lint=pass, test=FAIL", "out_of_scope": [], "ts": 1797031998.683499}
+{"event": "finish", "id": "t-60feed81", "status": "blocked", "commit": "", "duration_s": 0.0, "check": "lint=pass, test=FAIL", "out_of_scope": [], "ts": 1797031998.701498}

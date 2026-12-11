@@ -1,0 +1,6 @@
+{
+  "adapter": "stub",
+  "worker": "deterministic stub, no model",
+  "parallel": 5,
+  "started": "2026-12-12T05:04:06"
+}

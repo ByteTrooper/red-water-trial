@@ -22,12 +22,12 @@ sim = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sim)
 
 
-def test_a_cut_in_becomes_a_stop_row_and_a_reply_becomes_a_response_row(tmp_path):
+def test_a_cut_in_becomes_a_stop_row_and_a_reply_becomes_a_response_row(tmp_path, port):
     log = tmp_path / "metrics.jsonl"
     log.write_text("")
-    server = sim.boot(8811, str(log))
+    server = sim.boot(port, str(log))
     try:
-        events = asyncio.run(sim.drive(8811))
+        events = asyncio.run(sim.drive(port))
     finally:
         server.should_exit = True
 
@@ -47,7 +47,7 @@ def test_a_cut_in_becomes_a_stop_row_and_a_reply_becomes_a_response_row(tmp_path
     assert all(r["commit"] for r in by_field.values()), "every row names the code that made it"
 
 
-def test_a_dropped_socket_resumes_the_conversation_on_a_new_socket(tmp_path):
+def test_a_dropped_socket_resumes_the_conversation_on_a_new_socket(tmp_path, port):
     """The claim is that it comes back after a network drop. A new socket with the same
     client id must find the same conversation, not a fresh one."""
     import threading
@@ -63,7 +63,7 @@ def test_a_dropped_socket_resumes_the_conversation_on_a_new_socket(tmp_path):
     log.write_text("")
     cfg = Config(log_path=str(log))
     app = create_app(cfg)
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=8813, log_level="error"))
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
     threading.Thread(target=server.run, daemon=True).start()
     for _ in range(80):
         if server.started:
@@ -72,7 +72,8 @@ def test_a_dropped_socket_resumes_the_conversation_on_a_new_socket(tmp_path):
 
     async def scenario():
         cid = "client-test-1"
-        async with websockets.connect("ws://127.0.0.1:8813/ws") as ws:
+        url = f"ws://127.0.0.1:{port}/ws"
+        async with websockets.connect(url) as ws:
             await ws.send(json.dumps({"type": "hello", "mode": "after", "client_id": cid}))
             ready = json.loads(await ws.recv())
             assert ready["type"] == "ready" and ready["resumed_session"] is False
@@ -84,7 +85,7 @@ def test_a_dropped_socket_resumes_the_conversation_on_a_new_socket(tmp_path):
                     break
         await asyncio.sleep(0.3)
 
-        async with websockets.connect("ws://127.0.0.1:8813/ws") as ws:
+        async with websockets.connect(url) as ws:
             await ws.send(json.dumps({"type": "hello", "mode": "after", "client_id": cid}))
             ready = json.loads(await ws.recv())
             assert ready["resumed_session"] is True, "the same client id must find its session"

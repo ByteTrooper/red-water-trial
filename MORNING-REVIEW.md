@@ -1,25 +1,18 @@
-# Morning review - 2026-12-12 04:53
+# Morning review - 2026-12-12 05:04
 
-Run: `run-20261212-045258`  Worker: **deterministic stub, no model**  Tasks finished: 3  ready for review: 3  blocked: 0
+Run: `run-20261212-050406`  Worker: **deterministic stub, no model**  Tasks finished: 0  ready for review: 0  blocked: 0
 
 > Read the worker line first. A run with the deterministic stub proves the
 > machinery and nothing about a model's judgement; a run with an external CLI
 > is the one whose work you are judging.
 
 ## What the run produced
-- [ok  ] `t-d8cf9554` 0.0s commit `522d940` check: lint=pass, test=pass, evals=pass
-- [ok  ] `t-97405b59` 0.0s commit `d40c01d` check: lint=pass, test=pass, evals=pass
-- [ok  ] `t-d57b975d` 0.0s commit `b20788f` check: lint=pass, test=pass, evals=pass
 
 ## Commits on agent branches
 
-- `+ agent/t-57a2eeb2`
-- `+ agent/t-931bf055`
-- `+ agent/t-97405b59`
-- `+ agent/t-aed29e60`
-- `+ agent/t-d57b975d`
-- `+ agent/t-d8cf9554`
-- `+ agent/t-f3d0d2e6`
+- `agent/t-60feed81`
+- `agent/t-6b8aad95`
+- `agent/t-a08ee9e1`
 
 ## Board now
 
@@ -30,9 +23,14 @@ t-aed29e60   archived builder   stub-528     Add ADR for stop-time measurement p
 t-57a2eeb2   archived builder   stub-824     Document the metrics schema
 t-931bf055   archived builder   stub-120     Write the tester's verification guide
 t-f3d0d2e6   archived builder   stub-416     Write the incident note for the stuck-speaking bug
-t-d8cf9554   review   builder   stub-144     Write the testing playbook
-t-d57b975d   review   builder   stub-440     Write the operations note
-t-97405b59   review   builder   stub-736     Write the roadmap from the evidence gaps
+t-d8cf9554   archived builder   stub-144     Write the testing playbook
+t-d57b975d   archived builder   stub-440     Write the operations note
+t-97405b59   archived builder   stub-736     Write the roadmap from the evidence gaps
+t-a08ee9e1   blocked  builder   stub-800     Write the architecture note
+t-ed569557   done     builder   stub-688     Write the data and privacy note
+t-06b28c6f   done     builder   stub-096     Write the evals guide
+t-60feed81   blocked  builder   stub-392     Write the limits note
+t-6b8aad95   blocked  builder   stub-504     Write the on-device runbook
 ```
 
 ## Do this next (5 minutes)

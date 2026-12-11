@@ -1,0 +1,41 @@
+task: t-a08ee9e1 Write the architecture note
+role: builder owner: stub-800 duration: 0.0s
+files changed: ['docs/ARCHITECTURE.md']
+out of scope: []
+selfcheck: lint=pass, test=FAIL
+commit: 
+
+--- worker log ---
+[stub] role=builder task=t-a08ee9e1 action=Explain how the modules fit and which boundary each one owns.
+[stub] wrote docs/ARCHITECTURE.md (1625 bytes)
+
+--- selfcheck detail ---
+[
+  {
+    "check": "lint",
+    "passed": true,
+    "ms": 61,
+    "tail": [
+      "All checks passed!"
+    ]
+  },
+  {
+    "check": "test",
+    "passed": false,
+    "ms": 21613,
+    "tail": [
+      "    File \"/home/sandbox/.local/lib/python3.10/site-packages/uvicorn/server.py\", line 192, in startup",
+      "      sys.exit(STARTUP_FAILURE)",
+      "  SystemExit: 3",
+      "  ",
+      "  Enable tracemalloc to get traceback where the object was allocated.",
+      "  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.",
+      "    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))",
+      "",
+      "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html",
+      "=========================== short test summary info ============================",
+      "FAILED tests/test_device_protocol.py::test_a_cut_in_becomes_a_stop_row_and_a_reply_becomes_a_response_row",
+      "FAILED tests/test_device_protocol.py::test_a_dropped_socket_resumes_the_conversation_on_a_new_socket"
+    ]
+  }
+]
