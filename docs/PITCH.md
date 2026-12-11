@@ -22,7 +22,7 @@ I had to do this every week, and then used it."
    only reaches review if that passes, run by the harness, not claimed by the worker.
 4. **The overnight run.** It runs unattended and leaves `MORNING-REVIEW.md`: what it
    did, what failed, and the five minutes of decisions waiting for me.
-**On screen:** `teamctl board`, then `logs/run-20261211-170851/MORNING-REVIEW.md`.
+**On screen:** `teamctl board`, then `teamctl morning` (or the file in `logs/run-*/`).
 
 ## 3. Why that is a week in a day (3:30-5:00)
 **Say:** "A legacy team loses its week in handoffs and waiting, not in typing. The four
@@ -39,7 +39,7 @@ actually show a sceptic: the environment found defects in itself."
 engineering is everything it has to do to stay quiet, stop, and come back."
 Demo, in this order, and say what you are doing as you do it:
 1. It ignores the meeting, then answers when called by name.
-2. Cut in on it. Show the stop time on screen. Then "go on" and let it finish.
+2. Cut in on it. Point at the stop time in the panel. Then "go on" and let it finish.
 3. Simulated drop, and it comes back with the sentence it was on.
 4. Ask for a follow-up: it proposes, you approve, then you undo, and the mock list is
    exactly as it was.

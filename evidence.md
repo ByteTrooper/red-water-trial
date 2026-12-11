@@ -1,17 +1,37 @@
 # Evidence
 
-Everything here is measured, or explicitly marked as not measured yet. No number is
-estimated. Each row names the log it came from, and every log is in `logs/`.
+This file is the record, not the pitch. Everything in it is either measured or marked
+as not measured yet; nothing is estimated, and every number names the log it came from.
+If a row says "not measured yet", that is the truth and the procedure to fill it is
+two sections down.
 
-Two places measurements happen, and they are not interchangeable:
+## What I chose to measure, and why
 
-- **harness** - a 1 vCPU Linux container, no microphone and no speaker. It drives the
-  real `Session` and the real detector with real audio frames on a real clock. It can
-  measure detection, thinking, resuming and reconnect. It **cannot** measure anything
-  that happens at a speaker or a microphone.
-- **device** - the browser client on a laptop or the Pi 5. That is where response time,
-  stop time and words-heard are measured, because that is where the speaker and the
-  microphone are. Rows from there carry `"source":"device"`.
+The brief offers five measures. I took the two that a user actually feels, plus the
+one that is hardest to fake:
+
+- **Response time** - from the person stopping to the first reply sound. This is the
+  number that decides whether a device feels like a participant or a search box.
+- **Stop time** - from the person cutting in to the device going quiet. This is the
+  number that decides whether it feels rude. It is measured at the speaker, because a
+  server-side number would measure the wrong thing.
+- **Interruptions handled** - whether the conversation carries on correctly after a
+  cut-in, over 20 tries, because one good demo is not a result.
+
+Two more came along because they were nearly free once the harness existed: reconnects
+restored over 10 tries, and wake precision (does it stay quiet when nobody called it).
+Words heard over its own voice is wired and logged, but it needs a microphone, so it is
+the one row still honestly empty.
+
+## Two places measurements happen, and they are not interchangeable
+
+- **harness** - a 1 vCPU Linux container with no microphone and no speaker. It drives
+  the real `Session` and the real detector with real audio frames on a real clock. It
+  can measure detection, thinking, resuming and reconnect. It cannot measure anything
+  that happens at a speaker or a microphone, and it does not pretend to.
+- **device** - the browser client on a laptop or the Pi 5. Response time, stop time and
+  words heard are measured there, because that is where the speaker and the microphone
+  are. Rows from there carry `"source":"device"`.
 
 ## The table
 
@@ -197,6 +217,18 @@ make redwater                     # then open http://127.0.0.1:8765
    no model CLI is installed in the container. The run with a real model is the one you
    start on your own machine with `teamctl overnight --adapter cli --agent claude`, and
    its log lands in the same place.
+
+## What I would measure next, and what it would prove
+
+| Next measurement | What it would settle |
+| --- | --- |
+| Words heard while the device talks, AEC off then on | whether the echo path or the recogniser is the real limit. Today the page can tell them apart and nothing has been run |
+| Stop time with my own canceller instead of the browser's | whether the 40 ms detection cost can be bought back without the false stops |
+| Response time with streaming recognition | how much of the 589 ms of transcription can be taken off the critical path |
+| The same five measures on the Pi 5 | whether a 1 vCPU container is a fair proxy for the device they will actually ship |
+
+Each of these has a harness that already records the row. None of them needs new code
+to be measured, which is the point of building the harness before the feature.
 
 ## Where the AI was wrong, and how it was caught
 
