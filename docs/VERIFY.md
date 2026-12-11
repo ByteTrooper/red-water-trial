@@ -7,7 +7,7 @@ Every claim in `evidence.md` names a log. This page names the command that produ
 | It stays quiet unless called | `python -m evals.run --offline` (`wake_precision`) | any false wake on the idle lines |
 | It stops when cut in, and carries on | `python -m redwater.replay --tries 20` | `interruptions.handled` below 20 |
 | A noisy room does not stop it | `python -m redwater.replay --mode before` vs `--mode after` (`room_noise`) | `false_stops` above 0 in `after` |
-| A dropped socket keeps the utterance | `python -m redwater.replay` (`reconnects`), or *Reconnect test* in the page (real socket closes) | `restored` below 10 |
+| A dropped socket keeps the utterance | *Reconnect test (10 drops)* in the page, then `curl -s localhost:8765/metrics/summary` | fewer than 10 of 10 restored |
 | It asks before acting, and can undo | `python -m evals.run` (`permission_flow`), `python scripts/smoke_ws.py` | a task written before approval, or undo that does not restore the list |
 | The whole protocol works over a socket | `python scripts/smoke_ws.py` | any assertion in the script |
 | A cut-in becomes a stop row and a reply becomes a response row | `python scripts/simulate_device.py` | no rows in the log it prints |

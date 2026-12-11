@@ -38,7 +38,8 @@ the one row still honestly empty.
 | Measure (brief) | Unit | Before | After | Where | Log |
 | --- | --- | --- | --- | --- | --- |
 | Interruptions handled | % of 20 tries | 100% (20/20) | 100% (20/20) | harness | `logs/replay-before.json`, `logs/replay-after.json` |
-| Reconnects restored | % of 10 tries | 100% (10/10) | 100% (10/10) | harness, and the page can drop its own socket 10 times | same |
+| Reconnects restored | % of 10 tries | 100% (10/10) | 100% (10/10) | harness | `logs/replay-*.json` |
+| Reconnects restored on the device | % of 10 tries | - | **100% (10/10)** | device, real Chrome | `logs/metrics.jsonl`, `scenario: reconnect` |
 | Cut-in detection latency | ms | 20 (1 frame) | 40 (2 frames) | harness | same |
 | False stops from a noisy room | count of 5 | **5/5** | **0/5** | harness | same |
 | Voice still detected in that room | count of 5 | 5/5 | 5/5 | harness | same |
@@ -51,6 +52,12 @@ the one row still honestly empty.
 | Response time (user stops -> first reply sound) | ms | **not measured yet** | **not measured yet** | device | fill with the client |
 | Stop time (cut-in -> speaker quiet) | ms | **not measured yet** | **not measured yet** | device | fill with the client |
 | Heard correctly while it talks | % of words | **not measured yet** | **not measured yet** | device | fill with the heard test |
+
+The reconnect row now has a device number. Ten times, the page closed its own socket in
+the middle of a reply and the conversation came back on a new socket with the utterance
+intact, counted by the page and written to the log by the server. The honest caveat: the
+drop is a transport close initiated by the page, which is what a network drop looks like
+to the client, not a pulled cable.
 
 The three "not measured yet" rows are the ones the brief asks for that need a speaker
 and a microphone. They are wired, logged and displayed; they have not been run on a

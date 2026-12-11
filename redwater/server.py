@@ -55,7 +55,8 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
             ready, why = local_available()
         return {"ok": True, "stt": cfg.stt, "stt_ready": ready, "stt_note": why,
-                "llm": cfg.llm, "tts": cfg.tts}
+                "llm": cfg.llm, "tts": cfg.tts,
+                "sessions_held": len(app.state.sessions)}
 
     @app.get("/metrics/summary")
     def metrics_summary():
@@ -176,6 +177,14 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                     await emit(session.on_reject(msg.get("id", ""), now_ms()))
                 elif kind == "undo":
                     await emit(session.on_undo(msg.get("id", ""), now_ms()))
+                elif kind == "reconnect":
+                    from redwater.metrics import Row
+
+                    app.state.metrics.write(Row(
+                        scenario="reconnect", mode=session.mode, source="device",
+                        reconnects_restored=1 if msg.get("restored") else 0, reconnects_tried=1,
+                        note="socket closed by the page, conversation resumed on a new socket"))
+                    await sock.send_text(json.dumps({"type": "reconnect_recorded"}))
                 elif kind == "heard":
                     from redwater.metrics import Row
 

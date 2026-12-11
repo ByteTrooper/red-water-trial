@@ -34,6 +34,7 @@ function connect() {
   const ws = new WebSocket(`${proto}://${location.host}/ws`);
   state.ws = ws;
   ws.onopen = () => {
+    state.consecutiveFails = 0;               // backoff is per outage, not per session
     ws.send(JSON.stringify({ type: "hello", mode: state.mode, persona: state.persona,
                              client_id: state.clientId }));
     if (state.reconnects > 0) log("sys", `reconnected (attempt ${state.reconnects})`);
@@ -43,7 +44,8 @@ function connect() {
     // a real drop reconnects and asks the server to resume the conversation it was in
     if (state.running) {
       state.reconnects += 1;
-      const wait = Math.min(5000, 400 * state.reconnects);
+      state.consecutiveFails = (state.consecutiveFails || 0) + 1;
+      const wait = Math.min(2000, 300 * state.consecutiveFails);
       log("bad", `connection lost, retrying in ${wait} ms`);
       setTimeout(connect, wait);
     }
@@ -118,9 +120,12 @@ function handle(ev) {
       log("bad", "transport dropped, holding the conversation");
       break;
     case "resumed":
+      state.counts.recTried += 1;
       state.counts.recRestored += ev.restored ? 1 : 0;
       $("m-rec").textContent = `${state.counts.recRestored} / ${state.counts.recTried}`;
       log("sys", `resumed (restored=${ev.restored})`);
+      // the server keeps the conversation; this row is what makes the number evidence
+      send({ type: "reconnect", restored: !!ev.restored });
       break;
     case "error":
       log("bad", `error: ${ev.message}`);
@@ -336,14 +341,27 @@ $("btn-mode").onclick = () => {
 };
 $("btn-drop").onclick = () => { send({ type: "drop" }); setTimeout(() => send({ type: "resume" }), 1200); };
 
+const openAgain = async (timeoutMs = 6000) => {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    if (state.ws && state.ws.readyState === 1) return true;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return false;
+};
+
 $("btn-reconnect-test").onclick = async () => {
   const btn = $("btn-reconnect-test");
   btn.disabled = true;
   for (let i = 0; i < 10; i++) {
-    log("sys", `reconnect trial ${i + 1}/10: dropping the socket`);
+    log("sys", `reconnect trial ${i + 1}/10: dropping the socket mid-reply`);
+    // a drop only means something if there was a conversation to lose, so start one
+    send({ type: "text", text: "Red Water, summarise the meeting" });
+    await new Promise((r) => setTimeout(r, 250));
     state.ws.close();                       // a real close, not a message
-    await new Promise((r) => setTimeout(r, 1200));
-    await new Promise((r) => setTimeout(r, 800));
+    const back = await openAgain();
+    if (!back) log("bad", `trial ${i + 1}: the socket did not come back within 6 s`);
+    await new Promise((r) => setTimeout(r, 600));   // let the resume land
   }
   btn.disabled = false;
   log("sys", "reconnect trials finished; the Reconnects counter is what counts");
