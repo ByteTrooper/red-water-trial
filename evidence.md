@@ -53,6 +53,12 @@ the one row still honestly empty.
 | Stop time (cut-in -> speaker quiet) | ms | **not measured yet** | **not measured yet** | device | fill with the client |
 | Heard correctly while it talks | % of words | **not measured yet** | **not measured yet** | device | fill with the heard test |
 
+The microphone path itself was checked in a real browser with a synthetic audio device:
+the page opened the microphone, the track reported echo cancellation and noise
+suppression on, and the server counted 155 audio frames in five seconds, which is the
+expected rate for its buffer size. That is the one part of the loop that unit tests
+cannot reach, and it is the part that would fail silently in a demo.
+
 The reconnect row now has a device number. Ten times, the page closed its own socket in
 the middle of a reply and the conversation came back on a new socket with the utterance
 intact, counted by the page and written to the log by the server. The honest caveat: the

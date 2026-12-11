@@ -46,6 +46,9 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     # A conversation outlives a socket. Sessions are kept by client id for a short
     # window, so a dropped connection resumes the utterance instead of starting over.
     app.state.sessions: dict[str, tuple[Session, float]] = {}
+    # a live count of audio frames, so "is the microphone actually reaching me?" has an
+    # answer that does not require reading the browser console
+    app.state.frames = 0
 
     @app.get("/health")
     def health():
@@ -56,7 +59,8 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             ready, why = local_available()
         return {"ok": True, "stt": cfg.stt, "stt_ready": ready, "stt_note": why,
                 "llm": cfg.llm, "tts": cfg.tts,
-                "sessions_held": len(app.state.sessions)}
+                "sessions_held": len(app.state.sessions),
+                "audio_frames": app.state.frames}
 
     @app.get("/metrics/summary")
     def metrics_summary():
@@ -145,6 +149,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                         await emit(session.on_resume())
                 elif kind == "audio":
                     pcm = base64.b64decode(msg.get("pcm", ""))
+                    app.state.frames += 1
                     frames.append(pcm)
                     await emit(session.on_frame(pcm, bool(msg.get("playing")),
                                                 now_ms(msg.get("t"))))
