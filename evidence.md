@@ -22,6 +22,8 @@ Two places measurements happen, and they are not interchangeable:
 | Cut-in detection latency | ms | 20 (1 frame) | 40 (2 frames) | harness | same |
 | False stops from a noisy room | count of 5 | **5/5** | **0/5** | harness | same |
 | Voice still detected in that room | count of 5 | 5/5 | 5/5 | harness | same |
+| Local speech recognition latency | ms for 11.0 s of speech | - | 589 warm (1216 cold, model load) | harness | `logs/stt-local.json` |
+| Local speech recognition accuracy on a clean recording | % of words | - | 100% | harness | same |
 | Wake precision (called vs not called) | % of 12 utterances | - | 100% (0 false wakes, 6/6 recognised) | harness | `logs/evals/evals-*.json` |
 | Persona routing accuracy | % of 10 cases | - | 100% | harness | same |
 | Summary extraction (decision, action, open question) | % of 3 | - | 100% | harness | same |
@@ -33,6 +35,22 @@ Two places measurements happen, and they are not interchangeable:
 The three "not measured yet" rows are the ones the brief asks for that need a speaker
 and a microphone. They are wired, logged and displayed; they have not been run on a
 device yet. Section *How to fill the device rows* below is the exact procedure.
+
+## Where the latency actually goes
+
+The response-time budget, measured on this machine rather than guessed:
+
+| Stage | Measured | Note |
+| --- | --- | --- |
+| Speech recognition, 11.0 s utterance, `tiny.en`, CPU int8 | 589 ms | 53.5 ms per second of audio; cold start adds 1216 ms once per process |
+| Reply decided, rule brain | 1.0 ms | this is not the cost; the model would be, and that is why it is swappable |
+| Text to speech, browser | not measured yet | first sound out is measured on the device |
+
+So on this 1 vCPU container, transcription is the dominant term: roughly 0.6 s of
+response time for an 11 s question, before the model or the voice starts. That is the
+honest reason response time is not yet a headline number, and it is the argument for
+streaming recognition (transcribe while the user is still speaking, so the last chunk
+is the only thing on the critical path) rather than for a faster model.
 
 ## The one result worth reading
 
@@ -112,7 +130,7 @@ make redwater                     # then open http://127.0.0.1:8765
 2. **Heard test** (5 sentences). Read each sentence on screen out loud while the device
    talks; the page scores what the microphone heard against the sentence it showed you
    and writes `words_heard_correct` / `words_reference`.
-3. **Reconnect**: press *Simulate drop* 10 times; each one that comes back with the
+9. **Reconnect**: press *Simulate drop* 10 times; each one that comes back with the
    utterance intact writes a reconnect row.
 4. Switch to **Mode: after** (AEC on), press *Start listening* again to re-open the
    microphone with echo cancellation, and repeat steps 1-3.
@@ -125,30 +143,33 @@ make redwater                     # then open http://127.0.0.1:8765
    the clock and the log exist; the run has not happened. Until it does, the two most
    important numbers in the brief are missing, and this file says so rather than
    guessing.
-2. **Words-heard depends on the local ASR.** `faster-whisper tiny.en` is fast and
+2. **The 100% recognition figure is a clean studio recording**, not a meeting. It
+   proves the adapter and the model work end to end; it says nothing about a room with
+   echo. That is what the heard test on the device is for.
+3. **Words-heard depends on the local ASR.** `faster-whisper tiny.en` is fast and
    small, and it will mishear Indian English more than `nova-3` or Sarvam would. The
    heard test will show that, which is the point, but a low number here is partly the
    model, not only the echo cancellation.
-3. **Echo cancellation is the browser's, not mine.** With AEC on, Chrome's canceller
+4. **Echo cancellation is the browser's, not mine.** With AEC on, Chrome's canceller
    does the work; with it off there is none. I have not implemented my own AEC, so the
    `before`/`after` pair measures "no AEC" against "browser AEC", not two of my own
    designs. That is a fair demo of the problem and an honest limit of the fix.
-4. **The wake gate transcribes everything, then gates on text.** It is not a keyword
+5. **The wake gate transcribes everything, then gates on text.** It is not a keyword
    spotter. That is simple and accurate on hard phrases, and it means the device sends
    every utterance in the room to the ASR. On a local model that is a compute cost; on
    a cloud model it would be a privacy decision that a product would have to make
    deliberately. Not acceptable to ship as-is without that conversation.
-5. **Interruption "carries on" is a resume, not a re-plan.** After a cut-in it answers
+6. **Interruption "carries on" is a resume, not a re-plan.** After a cut-in it answers
    the new instruction, and a bare "go on" replays the rest of the sentence. It does not
    merge the new instruction with the old plan, which a human assistant would.
-6. **The rule brain is deliberately dumb.** With no key, the PM soul produces a
+7. **The rule brain is deliberately dumb.** With no key, the PM soul produces a
    template with the meeting's real content in the slots. It is honest and testable; it
    is not what a reviewer should judge the product's intelligence on. Set
    `REDWATER_LLM=groq` for that.
-7. **The Pi 5 has not been touched.** Everything above ran on a container or is wired
+8. **The Pi 5 has not been touched.** Everything above ran on a container or is wired
    for a browser on a laptop. The Pi is MUST's device and reachable only over AnyDesk;
    until that session happens, "runs on the Pi" is unproven, and the README says so.
-8. **One agent run is a stub run.** The overnight machinery, the leases and the review
+9. **One agent run is a stub run.** The overnight machinery, the leases and the review
    are real and ran; the worker in the container run was the deterministic stub, because
    no model CLI is installed in the container. The run with a real model is the one you
    start on your own machine with `teamctl overnight --adapter cli --agent claude`, and

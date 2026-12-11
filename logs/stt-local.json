@@ -1,0 +1,10 @@
+{
+  "model": "tiny.en",
+  "audio_s": 11.0,
+  "cold_ms": 1215.9,
+  "warm_ms": 588.8,
+  "ms_per_audio_second": 53.5,
+  "transcript": "And so my fellow Americans ask not what your country can do for you ask what you can do for your country",
+  "stable_across_runs": true,
+  "word_accuracy_pct": 100.0
+}
