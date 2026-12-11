@@ -1,0 +1,6 @@
+{"event": "claim", "id": "t-d8cf9554", "owner": "stub-144", "files": ["docs/TESTING-PLAYBOOK.md"], "ts": 1797031378.6702826}
+{"event": "claim", "id": "t-d57b975d", "owner": "stub-440", "files": ["docs/OPERATIONS.md"], "ts": 1797031378.671058}
+{"event": "claim", "id": "t-97405b59", "owner": "stub-736", "files": ["docs/ROADMAP.md"], "ts": 1797031378.6728017}
+{"event": "finish", "id": "t-d8cf9554", "status": "review", "commit": "522d940", "duration_s": 0.0, "check": "lint=pass, test=pass, evals=pass", "out_of_scope": [], "ts": 1797031385.0766523}
+{"event": "finish", "id": "t-97405b59", "status": "review", "commit": "d40c01d", "duration_s": 0.0, "check": "lint=pass, test=pass, evals=pass", "out_of_scope": [], "ts": 1797031385.2432613}
+{"event": "finish", "id": "t-d57b975d", "status": "review", "commit": "b20788f", "duration_s": 0.0, "check": "lint=pass, test=pass, evals=pass", "out_of_scope": [], "ts": 1797031385.2436874}

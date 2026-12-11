@@ -13,7 +13,7 @@
           "context/DECISIONS.md": "\n## 2026-12-12 - Reconnect keeps the utterance, not just the socket\n**What:** on a transport drop the server keeps the in-flight user utterance and the pending reply for 30 s and replays it when the socket returns.\n**Why:** \"resumes the conversation\" fails if the user has to repeat themselves. Keeping the utterance is what makes it a resume instead of a retry.\n**Cost:** a small server-side session buffer, and a rule that a resumed session may not change persona mid-utterance.\n"
         }
       },
-      "status": "review",
+      "status": "archived",
       "owner": "stub-528",
       "branch": "agent/t-aed29e60",
       "attempts": 1,
@@ -37,7 +37,7 @@
           "docs/METRICS.md": "# Metrics schema\n\nEvery metric lands as one JSON line in `logs/metrics.jsonl`, written by `redwater.metrics`.\n\n| field | unit | measured where |\n| --- | --- | --- |\n| `response_ms` | ms | client: end of user speech -> first audio frame played |\n| `stop_ms` | ms | client: speech-over-device detected -> output buffer cleared |\n| `interruptions_handled` | count | harness: cut-in where the reply resumed correctly |\n| `reconnects_restored` | count | harness: transport drop where the utterance survived |\n| `words_heard_correct` | count | harness: reference words matched in the transcript |\n| `words_reference` | count | harness: reference word count for the same utterance |\n\nEvery row also carries `mode` (`before` or `after`), `scenario`, `ts` and `commit`, so a\nnumber can always be traced back to the code that produced it.\n"
         }
       },
-      "status": "review",
+      "status": "archived",
       "owner": "stub-824",
       "branch": "agent/t-57a2eeb2",
       "attempts": 1,
@@ -61,7 +61,7 @@
           "docs/VERIFY.md": "# How to verify each claim\n\nEvery claim in `evidence.md` names a log. This page names the command that produces it.\n\n| Claim | Command | What failure looks like |\n| --- | --- | --- |\n| It stays quiet unless called | `python -m evals.run --offline` (`wake_precision`) | any false wake on the idle lines |\n| It stops when cut in, and carries on | `python -m redwater.replay --tries 20` | `interruptions.handled` below 20 |\n| A noisy room does not stop it | `python -m redwater.replay --mode before` vs `--mode after` (`room_noise`) | `false_stops` above 0 in `after` |\n| A dropped socket keeps the utterance | `python -m redwater.replay` (`reconnects`) | `restored` below 10 |\n| It asks before acting, and can undo | `python -m evals.run` (`permission_flow`), `python scripts/smoke_ws.py` | a task written before approval, or undo that does not restore the list |\n| The whole protocol works over a socket | `python scripts/smoke_ws.py` | any assertion in the script |\n| The repo is healthy | `make check` | any non-zero exit |\n\nRule for adding a claim: add the command here in the same commit that adds the number to `evidence.md`.\n"
         }
       },
-      "status": "review",
+      "status": "archived",
       "owner": "stub-120",
       "branch": "agent/t-931bf055",
       "attempts": 1,
@@ -85,7 +85,7 @@
           "docs/INCIDENTS.md": "# Incidents\n\n## 2026-12-11 - the device that never listened again\n\n**Symptom.** After the first answer, the session stayed in `SPEAKING` forever. The next\npress of the button was read as \"stop\" instead of \"wake\".\n\n**Why unit tests missed it.** Each test set up the state it needed. Nothing exercised the\n*end* of a reply, so no test ever asked what happens after the device finishes talking.\n\n**How it was found.** `scripts/smoke_ws.py` drives the real protocol in order: wake, answer,\nbutton, permission, drop. It failed on the second step, which is the first step that needs\nthe previous reply to have finished.\n\n**Fix.** `Session.on_speech_done()` returns the device to `LISTENING`, and\n`on_idle_timeout()` puts it back to sleep so it is quiet unless called.\n\n**What would have caught it earlier.** One end-to-end test that runs two turns in a row.\nThat is now the shape of the smoke test, and the rule for new features: if it has a state,\nsomething must drive it twice.\n"
         }
       },
-      "status": "review",
+      "status": "archived",
       "owner": "stub-416",
       "branch": "agent/t-f3d0d2e6",
       "attempts": 1,
@@ -95,6 +95,78 @@
       "claimed_at": 1796989131.77379,
       "finished_at": null,
       "commit": "d92058b"
+    },
+    {
+      "id": "t-d8cf9554",
+      "title": "Write the testing playbook",
+      "role": "builder",
+      "files": [
+        "docs/TESTING-PLAYBOOK.md"
+      ],
+      "action": "Say how to add a test that would actually catch a regression here.",
+      "payload": {
+        "write": {
+          "docs/TESTING-PLAYBOOK.md": "# Testing playbook\n\nThe rule in this repo: a test exists because a plausible implementation gets it wrong.\nIf you cannot name the wrong version it catches, delete it.\n\n## The four shapes of test here\n\n| Shape | When | Example |\n| --- | --- | --- |\n| Behaviour | the product promises something a user would notice | `test_stays_quiet_until_called` |\n| Contract | two parts must agree | `test_web_ids.py` (page and script) |\n| Machinery | a mechanism the team depends on | `test_two_processes_cannot_claim_the_same_files` |\n| Gate | the check that gates everything must itself fail | `test_a_failing_check_fails_and_stops_the_run` |\n\n## Writing one\n\n1. Write the wrong version first, in your head or in the file: what would a rushed\n   implementation do? For barge-in that was \"any energy counts\".\n2. Assert the behaviour that version breaks, not the internals.\n3. Run it against the current code and watch it pass for the right reason.\n4. Break the code on purpose and confirm the test fails. If it does not, the test is\n   decoration.\n5. If the test needs a clock, a network or a model, pass it in. That is why `Session`\n   takes a clock and the evals run offline.\n\n## What not to test\n\n- Private helpers, unless a bug lived there.\n- Exact strings in replies. Assert the fact the reply carries.\n- Numbers that change per run. Assert the bound, and let the harness record the number.\n"
+        }
+      },
+      "status": "done",
+      "owner": "stub-144",
+      "branch": "agent/t-d8cf9554",
+      "attempts": 1,
+      "notes": [
+        "04:53:05 stub completed 1 file write(s); check: lint=pass, test=pass, evals=pass; 0.0s"
+      ],
+      "claimed_at": 1797031378.669061,
+      "finished_at": 1797031388.8204021,
+      "commit": "522d940"
+    },
+    {
+      "id": "t-d57b975d",
+      "title": "Write the operations note",
+      "role": "builder",
+      "files": [
+        "docs/OPERATIONS.md"
+      ],
+      "action": "Write down how to run this on a device, the ports and environment variables, and what to check when the microphone is silent.",
+      "payload": {
+        "write": {
+          "docs/OPERATIONS.md": "# Operations\n\n## Run it\n\n```bash\nmake redwater                      # http://127.0.0.1:8765\npython -m redwater --port 9000     # another port\ncurl -s localhost:8765/health      # is the stack ready, and can it hear?\n```\n\n`/health` reports `stt_ready`. If it is false, the microphone will not be understood and\nthe page will say why: usually the `stt` extra is not installed.\n\n## Environment\n\n| Variable | Default | What it changes |\n| --- | --- | --- |\n| `REDWATER_STT` | `local` | `local`, `deepgram`, `sarvam`, or `injected` (tests only) |\n| `REDWATER_STT_MODEL` | `tiny.en` | local model size; `base.en` is slower and better |\n| `REDWATER_LLM` | `rules` | `rules`, `groq`, `sarvam` |\n| `REDWATER_TTS` | `browser` | `browser`, `sarvam`, `elevenlabs` |\n| `REDWATER_PORT` | `8765` | server port |\n| `TEAM_AGENT` / `TEAM_AGENT_CMD` | `claude` | which worker the agent team drives |\n| `TEAM_REPO` | the checkout | point `teamctl` at another repo |\n\nKeys go in `.env`, which is gitignored, never in the repo and never in a commit.\n\n## When the microphone is silent\n\n1. `curl -s localhost:8765/health` and read `stt_note`.\n2. Chrome asks once for microphone permission; a denied prompt needs the site setting\n   reset, not a reload.\n3. On Linux, the browser needs the `input` group to read a device at all:\n   `sudo usermod -aG input \"$(id -un)\"`, then log out and back in.\n4. If the page loads but nothing transcribes, type in the box: the session path is the\n   same, so you can still show the product and fix the microphone separately.\n\n## On the Pi over AnyDesk\n\nThe Pi is a remote desktop, so the audio devices are the Pi's, not yours: check that it\nhas a microphone before promising a voice demo on it. If it does not, run the browser on\nthe laptop and say plainly which machine produced which number.\n"
+        }
+      },
+      "status": "done",
+      "owner": "stub-440",
+      "branch": "agent/t-d57b975d",
+      "attempts": 1,
+      "notes": [
+        "04:53:05 stub completed 1 file write(s); check: lint=pass, test=pass, evals=pass; 0.0s"
+      ],
+      "claimed_at": 1797031378.6700137,
+      "finished_at": 1797031390.7316167,
+      "commit": "b20788f"
+    },
+    {
+      "id": "t-97405b59",
+      "title": "Write the roadmap from the evidence gaps",
+      "role": "builder",
+      "files": [
+        "docs/ROADMAP.md"
+      ],
+      "action": "Turn each gap in evidence.md into the next concrete piece of work.",
+      "payload": {
+        "write": {
+          "docs/ROADMAP.md": "# Roadmap\n\nEach item comes from a gap in `evidence.md`, in the order that buys the most.\n\n## 1. Streaming recognition\nThe measurement says transcription is the dominant term in the response budget. Sending\naudio to the recogniser while the person is still speaking leaves only the last chunk on\nthe critical path. Success: response time measured on a device drops without the model\nchanging.\n\n## 2. Own echo suppression\nToday the cancellation is the browser's. Implementing a reference-signal canceller makes\nthe before/after pair two of my own designs instead of \"off\" versus \"Chrome's\".\nSuccess: words heard while the device talks, with the device's own audio as the only\ninterference, measured in the page.\n\n## 3. A keyword spotter in front of the recogniser\nRight now every utterance in the room goes to the recogniser and the gate decides on the\ntext. That is accurate and it is a privacy decision nobody has agreed to. A small\non-device spotter that only wakes the recogniser on its name removes both the compute\nand the question. Success: same wake precision, with recogniser calls down by an order\nof magnitude.\n\n## 4. Real resume after a cut-in\nThe current behaviour answers the new instruction, and a bare \"go on\" replays the rest.\nA person would merge the two: keep the plan, fold in the interruption. Success: an eval\nwhere a cut-in mid-plan changes one step and the rest of the plan survives.\n\n## 5. The board for more than one person\nOne JSON file with a lock is honest for one person. For a team it needs a real queue\nwith leases that survive a machine dying mid-task. Say so before someone finds out.\n"
+        }
+      },
+      "status": "done",
+      "owner": "stub-736",
+      "branch": "agent/t-97405b59",
+      "attempts": 1,
+      "notes": [
+        "04:53:05 stub completed 1 file write(s); check: lint=pass, test=pass, evals=pass; 0.0s"
+      ],
+      "claimed_at": 1797031378.6724632,
+      "finished_at": 1797031392.6931362,
+      "commit": "d40c01d"
     }
   ],
   "version": 1

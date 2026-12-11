@@ -1,0 +1,47 @@
+task: t-d57b975d Write the operations note
+role: builder owner: stub-440 duration: 0.0s
+files changed: ['docs/OPERATIONS.md']
+out of scope: []
+selfcheck: lint=pass, test=pass, evals=pass
+commit: b20788f
+
+--- worker log ---
+[stub] role=builder task=t-d57b975d action=Write down how to run this on a device, the ports and environment variables, and what to check when the microphone is silent.
+[stub] wrote docs/OPERATIONS.md (1804 bytes)
+
+--- selfcheck detail ---
+[
+  {
+    "check": "lint",
+    "passed": true,
+    "ms": 76,
+    "tail": [
+      "All checks passed!"
+    ]
+  },
+  {
+    "check": "test",
+    "passed": true,
+    "ms": 6181,
+    "tail": [
+      "........................................................................ [ 91%]",
+      ".......                                                                  [100%]"
+    ]
+  },
+  {
+    "check": "evals",
+    "passed": true,
+    "ms": 243,
+    "tail": [
+      "eval                           value  threshold  result",
+      "wake_precision                100.0%   == 100%    pass  0 false wakes on 6 idle lines, 6/6 wake lines recognised",
+      "persona_routing               100.0%   >= 80%     pass  all cases routed as labelled",
+      "interruptions_carry_on        100.0%   >= 90%     pass  20/20 carried on, median detect 40 ms",
+      "reconnects_restored           100.0%   == 100%    pass  10/10 kept the utterance",
+      "summary_extraction            100.0%   == 100%    pass  decision=ok, action=ok, question=ok",
+      "permission_flow               100.0%   == 100%    pass  proposed=True wrote_on_approve=True undo_restored=True",
+      "",
+      "all evals pass in 0.11s -> /tmp/eval-log-6bmu9f4h/evals-20261212-045305.json"
+    ]
+  }
+]
