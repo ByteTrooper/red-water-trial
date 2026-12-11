@@ -1,0 +1,82 @@
+# Red Water - one person working like a team
+
+A paid-trial submission in two parts, exactly as the brief splits it:
+
+- **Part 1 (60%) - the environment.** `team/` is a small, real agent-team harness:
+  a queue whose tasks carry file-scope leases, one git worktree per task, four roles
+  (planner, builder, tester, reviewer), a self-check that gates every task, an
+  unattended overnight run, and a morning review it writes for you.
+- **Part 2 (40%) - the product.** `redwater/` is Red Water: a meeting speaker that
+  speaks only when called, stops when you cut in, survives a dropped network, asks
+  before it acts, and routes two souls (a fast secretary and a PM) inside one
+  assistant. Numbers for it are in [`evidence.md`](evidence.md), and every one of
+  them has a log behind it.
+
+![one page diagram](docs/diagram.png)
+
+## Run it
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev,server]"        # add ",stt" for local speech recognition
+make check                             # lint + tests + evals, ~5 s
+make redwater                          # http://127.0.0.1:8765
+```
+
+Open the page, press **Start listening**, then say *"Red Water, what did we decide?"*
+Voice input needs the `stt` extra (local `faster-whisper`, no key) or a Deepgram/Sarvam
+key in `.env`. Without either, type in the box: every behaviour except the microphone
+works the same, which is why the offline evals can test all of it.
+
+The agent team:
+
+```bash
+teamctl plan                       # seed the queue from team/backlog.json
+teamctl board                      # what is queued, claimed, in review
+teamctl run --parallel 4           # work the queue now (stub adapter, no keys)
+teamctl run --adapter cli --agent claude   # same queue, Claude Code as the worker
+teamctl overnight --adapter cli --agent claude --max-minutes 240
+teamctl morning                    # print the morning review
+```
+
+## Why these tools
+
+| Choice | Why | What it costs |
+| --- | --- | --- |
+| Python, stdlib-first | The device, the harness and the evals are one language, so the evals can import the exact code the device runs | Nothing; no framework in the critical path |
+| git worktrees | Parallel agents need separate filesystems or they corrupt each other's `git status` | Disk per task, one merge step |
+| JSON board + `flock` | Concurrency control you can read and diff, no service to run | A single file; fine for one person, not for ten |
+| fastapi + uvicorn | The one place a framework earns its keep: a websocket with reconnects | One dependency |
+| Browser `speechSynthesis` + local `faster-whisper` | No keys in the repo, the Pi can run the same code, a reviewer can reproduce the numbers | A less beautiful voice than a paid TTS |
+| pytest + ruff + evals | "Did this make it worse?" has to be one command or nobody runs it | ~5 s per check |
+| Any agent CLI behind an adapter | The harness is not married to one vendor; the same queue runs with Claude Code, Codex or aider | The prompt is the interface, so it must stay disciplined |
+
+## What runs where
+
+| Thing | Where it runs | What that means for the numbers |
+| --- | --- | --- |
+| Offline evals, replay harness, agent team | anywhere, including a 1 vCPU container | the harness numbers in `evidence.md` are from a container with no microphone |
+| Red Water voice loop | your laptop or the Raspberry Pi 5, in a browser | response time, stop time and words-heard are measured **there**, by the page, and logged to `logs/metrics.jsonl` |
+
+The Raspberry Pi 5 is MUST's device, reached over AnyDesk. Nothing in this repo
+assumes it is reachable.
+
+## Layout
+
+```
+context/     rules, plan, decisions, handoff, glossary - the shared brain
+team/        board (file-scope leases), worktrees, roles, adapters, runner, review
+redwater/    wake gate, barge-in, souls, permissioned mock tool, summary, metrics
+redwater/web the browser client: mic in, speaker out, and the clock that measures both
+evals/       threshold-gated offline checks that `make check` runs
+logs/        every run: evals, replays, agent runs, overnight runs, device metrics
+evidence.md  before/after numbers, how they were measured, what still fails
+COSTS.md     the "what you used" table
+```
+
+## The rules this repo holds itself to
+
+No secrets in the repo (`make check` has no network). Nothing from an employer or
+non-public material. No invented numbers: `evidence.md` quotes `logs/`, and where a
+number was not measured yet it says so instead of estimating. Details in
+[`context/RULES.md`](context/RULES.md).

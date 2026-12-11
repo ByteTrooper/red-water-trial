@@ -1,0 +1,59 @@
+digraph redwater {
+  graph [rankdir=TB, splines=spline, nodesep=0.35, ranksep=0.55, fontname="Helvetica", fontsize=11,
+         bgcolor="white", pad=0.25, size="11,7.8", ratio=compress, label=<<B>Red Water - one person working like a team</B><BR/><FONT POINT-SIZE="9">Part 1 is the environment that builds the thing; Part 2 is the thing. Every number in evidence.md comes from logs/.</FONT>>,
+         labelloc=t, fontsize=13];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#f7f7fa", color="#8b8ba0"];
+  edge  [color="#6b6b80", fontname="Helvetica", fontsize=9];
+
+  subgraph cluster_team {
+    label=<<B>Part 1 - agent team environment (60%)</B>>; style="rounded,dashed"; color="#5b7cfa"; fontsize=11;
+    backlog [label="team/backlog.json\nplanner output", fillcolor="#eef2ff"];
+    board   [label="board: queue + file-scope leases\n(flock, no two agents on one file)", fillcolor="#eef2ff"];
+    wt      [label="git worktree per task\nagent/<id> branch", fillcolor="#eef2ff"];
+    roles   [label="roles: planner / builder\ntester / reviewer", fillcolor="#eef2ff"];
+    adapter [label="adapter: stub (CI, no keys)\nor any agent CLI (claude, codex, aider)", fillcolor="#eef2ff"];
+    check   [label="self-check: make check\nlint + tests + evals (thresholds)", fillcolor="#eef2ff"];
+    night   [label="overnight run\nunattended", fillcolor="#eef2ff"];
+    review  [label="MORNING-REVIEW.md\nwhat it did, what failed, next", fillcolor="#eef2ff"];
+    ctx     [label="context/\nrules - plan - decisions - handoff", fillcolor="#fff8e1"];
+
+    backlog -> board -> wt -> adapter;
+    roles -> adapter [style=dashed];
+    adapter -> check -> review;
+    night -> board [style=dashed, label="loops"];
+    night -> review;
+    ctx -> adapter [style=dotted, label="read by every task"];
+    ctx -> roles  [style=dotted];
+  }
+
+  subgraph cluster_device {
+    label=<<B>Part 2 - Red Water, on a laptop or the Pi 5 (40%)</B>>; style="rounded"; color="#e4572e"; fontsize=11;
+    person [label="person in the meeting", shape=oval, fillcolor="#fdece7"];
+    client [label=<<B>browser client</B><BR/>mic in - speaker out<BR/><FONT POINT-SIZE="8">measures response_ms and stop_ms<BR/>because this is where the speaker is</FONT>>, fillcolor="#fdece7"];
+    wake   [label="wake gate\nname or button, else silent", fillcolor="#fdece7"];
+    det    [label="barge-in detector\nroom baseline + rising edge", fillcolor="#fdece7"];
+    sm     [label=<<B>session state machine</B><BR/>idle - listening - thinking<BR/>speaking - interrupted - reconnecting>, fillcolor="#fdece7"];
+    souls  [label="souls\nsecretary | pm", fillcolor="#fdece7"];
+    tool   [label="mock tool\npropose - approve - undo", fillcolor="#fdece7"];
+    sum    [label="meeting summary", fillcolor="#fdece7"];
+
+    person -> client [label="speech"];
+    client -> wake -> sm;
+    client -> det -> sm [label="cut-in"];
+    sm -> souls -> sm;
+    sm -> tool [label="proposes"];
+    tool -> sm [label="needs a yes"];
+    sm -> sum;
+    sm -> client [label="speak / stop"];
+  }
+
+  adapter -> client [style=invis, label="the same team built this"];
+  logs [label=<<B>logs/</B><BR/>evals - replays - agent runs<BR/>device metrics.jsonl>, shape=cylinder, fillcolor="#e8f5e9"];
+  ev   [label=<<B>evidence.md</B><BR/>quotes logs/, marks what is<BR/>not measured yet>, fillcolor="#e8f5e9", shape=note];
+
+  check -> logs [style=dashed];
+  sm    -> logs [label="metrics rows"];
+  client-> logs [style=dashed, label="device rows"];
+  logs  -> ev;
+  review-> ev [style=dotted];
+}

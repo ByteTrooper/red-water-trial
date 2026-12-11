@@ -22,6 +22,7 @@ import json
 import math
 import struct
 import sys
+import time
 import wave
 from pathlib import Path
 
@@ -87,9 +88,9 @@ class Replay:
             self.now += 20
             out += self.session.on_frame(chunk, playing=False, t_ms=self.now)
         out += self.session.on_speech_end(self.now)
-        t0 = self.now
+        t0 = time.perf_counter()
         out += self.session.on_transcript(text, t_ms=self.now)
-        brain_ms = round(self.now - t0, 1)
+        brain_ms = round((time.perf_counter() - t0) * 1000, 2)
         spoke = [e for e in out if e.get("type") == "speak"]
         return {"woke": any(e.get("type") == "wake" for e in out),
                 "spoke": bool(spoke), "reply": spoke[0]["text"] if spoke else "",
@@ -146,6 +147,43 @@ class Replay:
         self.session.finalise(reconnects=(restored, tries))
         return {"restored": restored, "tries": tries}
 
+    def room_noise(self, tries: int = 5) -> dict:
+        """Two questions at once: does a noisy room stop it, and does a voice still reach it."""
+        false_stops = 0
+        detected = 0
+        silence = b"\x00\x00" * int(self.rate * 0.02)
+        for _ in range(tries):
+            for _ in range(8):
+                self.now += 20
+                self.session.on_frame(silence, playing=False, t_ms=self.now)
+            room = make_room(self.rate, 1500, 0.06)
+            chunks = list(frames(room, self.rate))
+            for chunk in chunks[:25]:          # 500 ms of room before the device speaks
+                self.now += 20
+                self.session.on_frame(chunk, playing=False, t_ms=self.now)
+            for chunk in chunks[25:]:          # same room, device now talking
+                self.now += 20
+                if any(e.get("type") == "stop" for e in
+                       self.session.on_frame(chunk, playing=True, t_ms=self.now)):
+                    false_stops += 1
+                    break
+            for _ in range(8):
+                self.now += 20
+                self.session.on_frame(silence, playing=False, t_ms=self.now)
+            mixed = make_room(self.rate, 800, 0.06)
+            voice = speech_burst(self.rate, 400, amplitude=0.25)
+            chunks = list(frames(mixed + voice, self.rate))
+            for chunk in chunks[:25]:
+                self.now += 20
+                self.session.on_frame(chunk, playing=False, t_ms=self.now)
+            for chunk in chunks[25:]:
+                self.now += 20
+                if any(e.get("type") == "stop" for e in
+                       self.session.on_frame(chunk, playing=True, t_ms=self.now)):
+                    detected += 1
+                    break
+        return {"false_stops": false_stops, "voice_detected": detected, "tries": tries}
+
     def idle(self, texts: list[str]) -> dict:
         """Ambient meeting talk must not wake the device."""
         wakes = 0
@@ -156,6 +194,18 @@ class Replay:
         self.session._idle_utterances += len(texts)
         self.session._false_wakes += wakes
         return {"false_wakes": wakes, "utterances": len(texts)}
+
+
+def make_room(rate: int, ms: int, amplitude: float, seed: int = 7) -> bytes:
+    """Steady room noise: the thing that makes a naive detector stop at the wrong time."""
+    import random
+
+    rnd = random.Random(seed)
+    n = int(rate * ms / 1000)
+    out = bytearray()
+    for _ in range(n):
+        out += struct.pack("<h", int(rnd.uniform(-amplitude, amplitude) * 32767))
+    return bytes(out)
 
 
 IDLE_TALK = [
@@ -191,6 +241,7 @@ def main(argv=None) -> int:
         rp.rate = rate
         turn = rp.wake_and_ask(pcm, args.text)
         report["turn"] = {k: v for k, v in turn.items() if k != "events"}
+    report["room_noise"] = rp.room_noise(5)
     report["idle"] = rp.idle(IDLE_TALK)
     report["interruptions"] = rp.interruption(args.tries)
     report["reconnects"] = rp.reconnect(10)
@@ -208,6 +259,9 @@ def main(argv=None) -> int:
         i = report["interruptions"]
         print(f"  interruptions: {i['handled']}/{i['tries']} carried on, "
               f"median detect {i['median_detect_ms']} ms")
+        rn = report["room_noise"]
+        print(f"  room noise: {rn['false_stops']}/{rn['tries']} false stops, "
+              f"{rn['voice_detected']}/{rn['tries']} voices still detected")
         r = report["reconnects"]
         print(f"  reconnects: {r['restored']}/{r['tries']} restored")
     return 0

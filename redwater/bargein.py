@@ -40,6 +40,7 @@ class Detector:
     floor_percentile: float = 0.2
     noise_floor: float = 0.004
     _history: deque = field(default_factory=lambda: deque(maxlen=50))
+    _was_playing: bool = False
     _over: int = 0
     _quiet: int = 0
     _speaking: bool = False
@@ -47,6 +48,12 @@ class Detector:
 
     def observe(self, rms: float, playing: bool, t_ms: float) -> dict | None:
         """Feed one frame. Returns an event dict when a cut-in is detected."""
+        if playing and not self._was_playing:
+            # rising edge: keep the last 200 ms (the room as it was) and forget the rest
+            self._history = deque(list(self._history)[-10:], maxlen=50)
+            self._over = 0
+            self._speaking = False
+        self._was_playing = playing
         # The baseline is the median of the frames *before* the last two, so the
         # thing being measured cannot hide itself by being loud. With no history yet
         # (the very start of a session) only a genuinely loud event can fire.

@@ -40,11 +40,16 @@ def remove(repo: str | Path, task_id: str, delete_branch: bool = False) -> None:
 
 
 def changed_files(wt: str | Path) -> list[str]:
-    out = _run(["git", "status", "--porcelain"], wt)
+    # strip only the trailing newline: a leading space is part of the XY status code,
+    # and stripping it shifts every path by one character
+    out = _run(["git", "status", "--porcelain"], wt).rstrip("\n")
     files = []
     for line in out.splitlines():
         if len(line) > 3:
-            files.append(line[3:].strip().strip('"'))
+            path = line[3:].strip().strip('"')
+            if " -> " in path:            # renames: take the destination
+                path = path.split(" -> ", 1)[1].strip().strip('"')
+            files.append(path)
     return files
 
 

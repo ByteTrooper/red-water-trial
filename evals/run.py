@@ -15,6 +15,11 @@ from pathlib import Path
 
 from redwater.brain import RulesBrain
 from redwater.config import Config
+from redwater.metrics import Metrics
+from redwater.personas import PM, SECRETARY, Router
+from redwater.replay import IDLE_TALK, Replay
+from redwater.session import Session
+from redwater.summary import Turn, summarise
 
 EVAL_METRICS = "logs/evals/metrics.jsonl"
 
@@ -22,11 +27,6 @@ EVAL_METRICS = "logs/evals/metrics.jsonl"
 def eval_cfg() -> Config:
     """Evals write their own log: the device log must stay a record of real runs."""
     return Config(log_path=EVAL_METRICS)
-from redwater.metrics import Metrics
-from redwater.personas import PM, SECRETARY, Router
-from redwater.replay import IDLE_TALK, Replay
-from redwater.session import Session
-from redwater.summary import Turn, summarise
 
 WAKE_UTTERANCES = [
     "Red Water, what did we decide?",

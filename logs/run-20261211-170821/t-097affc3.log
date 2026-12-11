@@ -1,0 +1,33 @@
+task: t-097affc3 Document the metrics schema
+role: builder owner: stub-704 duration: 0.0s
+files changed: ['docs/']
+out of scope: ['docs/']
+selfcheck: lint=FAIL
+commit: 
+
+--- worker log ---
+[stub] role=builder task=t-097affc3 action=Document every metric the harness records, its unit and its measurement point.
+[stub] wrote docs/METRICS.md (829 bytes)
+
+--- selfcheck detail ---
+[
+  {
+    "check": "lint",
+    "passed": false,
+    "ms": 43,
+    "tail": [
+      "  --> evals/run.py:29:1",
+      "   |",
+      "27 | from redwater.replay import IDLE_TALK, Replay",
+      "28 | from redwater.session import Session",
+      "29 | from redwater.summary import Turn, summarise",
+      "   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+      "30 |",
+      "31 | WAKE_UTTERANCES = [",
+      "   |",
+      "help: Move module level imports to top of file",
+      "",
+      "Found 5 errors."
+    ]
+  }
+]

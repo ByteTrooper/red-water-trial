@@ -1,0 +1,8 @@
+{"event": "claim", "id": "t-b2ac467f", "owner": "stub-704", "files": ["context/DECISIONS.md"], "ts": 1796989101.4849598}
+{"event": "claim", "id": "t-097affc3", "owner": "stub-000", "files": ["docs/METRICS.md"], "ts": 1796989101.4855258}
+{"event": "finish", "id": "t-b2ac467f", "status": "blocked", "commit": "", "duration_s": 0.0, "check": "lint=FAIL", "out_of_scope": ["ontext/DECISIONS.md"], "ts": 1796989101.5684688}
+{"event": "finish", "id": "t-097affc3", "status": "blocked", "commit": "", "duration_s": 0.0, "check": "lint=FAIL", "out_of_scope": ["docs/"], "ts": 1796989101.5702238}
+{"event": "claim", "id": "t-b2ac467f", "owner": "stub-000", "files": ["context/DECISIONS.md"], "ts": 1796989101.5720344}
+{"event": "claim", "id": "t-097affc3", "owner": "stub-704", "files": ["docs/METRICS.md"], "ts": 1796989101.5723765}
+{"event": "finish", "id": "t-097affc3", "status": "blocked", "commit": "", "duration_s": 0.0, "check": "lint=FAIL", "out_of_scope": ["docs/"], "ts": 1796989101.6234765}
+{"event": "finish", "id": "t-b2ac467f", "status": "blocked", "commit": "", "duration_s": 0.0, "check": "lint=FAIL", "out_of_scope": ["ontext/DECISIONS.md"], "ts": 1796989101.6248615}

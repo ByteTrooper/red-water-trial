@@ -5,7 +5,9 @@
     {
       "title": "Add ADR for stop-time measurement point",
       "role": "builder",
-      "files": ["context/DECISIONS.md"],
+      "files": [
+        "context/DECISIONS.md"
+      ],
       "action": "Record why stop time is measured in the client at the speaker buffer, not on the server.",
       "payload": {
         "append": {
@@ -16,11 +18,39 @@
     {
       "title": "Document the metrics schema",
       "role": "builder",
-      "files": ["docs/METRICS.md"],
+      "files": [
+        "docs/METRICS.md"
+      ],
       "action": "Document every metric the harness records, its unit and its measurement point.",
       "payload": {
         "write": {
           "docs/METRICS.md": "# Metrics schema\n\nEvery metric lands as one JSON line in `logs/metrics.jsonl`, written by `redwater.metrics`.\n\n| field | unit | measured where |\n| --- | --- | --- |\n| `response_ms` | ms | client: end of user speech -> first audio frame played |\n| `stop_ms` | ms | client: speech-over-device detected -> output buffer cleared |\n| `interruptions_handled` | count | harness: cut-in where the reply resumed correctly |\n| `reconnects_restored` | count | harness: transport drop where the utterance survived |\n| `words_heard_correct` | count | harness: reference words matched in the transcript |\n| `words_reference` | count | harness: reference word count for the same utterance |\n\nEvery row also carries `mode` (`before` or `after`), `scenario`, `ts` and `commit`, so a\nnumber can always be traced back to the code that produced it.\n"
+        }
+      }
+    },
+    {
+      "title": "Write the tester's verification guide",
+      "role": "builder",
+      "files": [
+        "docs/VERIFY.md"
+      ],
+      "action": "Explain how each claim in evidence.md is reproduced, and which test would fail if the behaviour regressed.",
+      "payload": {
+        "write": {
+          "docs/VERIFY.md": "# How to verify each claim\n\nEvery claim in `evidence.md` names a log. This page names the command that produces it.\n\n| Claim | Command | What failure looks like |\n| --- | --- | --- |\n| It stays quiet unless called | `python -m evals.run --offline` (`wake_precision`) | any false wake on the idle lines |\n| It stops when cut in, and carries on | `python -m redwater.replay --tries 20` | `interruptions.handled` below 20 |\n| A noisy room does not stop it | `python -m redwater.replay --mode before` vs `--mode after` (`room_noise`) | `false_stops` above 0 in `after` |\n| A dropped socket keeps the utterance | `python -m redwater.replay` (`reconnects`) | `restored` below 10 |\n| It asks before acting, and can undo | `python -m evals.run` (`permission_flow`), `python scripts/smoke_ws.py` | a task written before approval, or undo that does not restore the list |\n| The whole protocol works over a socket | `python scripts/smoke_ws.py` | any assertion in the script |\n| The repo is healthy | `make check` | any non-zero exit |\n\nRule for adding a claim: add the command here in the same commit that adds the number to `evidence.md`.\n"
+        }
+      }
+    },
+    {
+      "title": "Write the incident note for the stuck-speaking bug",
+      "role": "builder",
+      "files": [
+        "docs/INCIDENTS.md"
+      ],
+      "action": "Record the bug where the session never left SPEAKING, how it was found, and what would have caught it earlier.",
+      "payload": {
+        "write": {
+          "docs/INCIDENTS.md": "# Incidents\n\n## 2026-12-11 - the device that never listened again\n\n**Symptom.** After the first answer, the session stayed in `SPEAKING` forever. The next\npress of the button was read as \"stop\" instead of \"wake\".\n\n**Why unit tests missed it.** Each test set up the state it needed. Nothing exercised the\n*end* of a reply, so no test ever asked what happens after the device finishes talking.\n\n**How it was found.** `scripts/smoke_ws.py` drives the real protocol in order: wake, answer,\nbutton, permission, drop. It failed on the second step, which is the first step that needs\nthe previous reply to have finished.\n\n**Fix.** `Session.on_speech_done()` returns the device to `LISTENING`, and\n`on_idle_timeout()` puts it back to sleep so it is quiet unless called.\n\n**What would have caught it earlier.** One end-to-end test that runs two turns in a row.\nThat is now the shape of the smoke test, and the rule for new features: if it has a state,\nsomething must drive it twice.\n"
         }
       }
     }

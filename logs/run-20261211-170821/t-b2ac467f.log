@@ -1,0 +1,33 @@
+task: t-b2ac467f Add ADR for stop-time measurement point
+role: builder owner: stub-000 duration: 0.0s
+files changed: ['ontext/DECISIONS.md']
+out of scope: ['ontext/DECISIONS.md']
+selfcheck: lint=FAIL
+commit: 
+
+--- worker log ---
+[stub] role=builder task=t-b2ac467f action=Record why stop time is measured in the client at the speaker buffer, not on the server.
+[stub] appended to context/DECISIONS.md
+
+--- selfcheck detail ---
+[
+  {
+    "check": "lint",
+    "passed": false,
+    "ms": 45,
+    "tail": [
+      "  --> evals/run.py:29:1",
+      "   |",
+      "27 | from redwater.replay import IDLE_TALK, Replay",
+      "28 | from redwater.session import Session",
+      "29 | from redwater.summary import Turn, summarise",
+      "   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+      "30 |",
+      "31 | WAKE_UTTERANCES = [",
+      "   |",
+      "help: Move module level imports to top of file",
+      "",
+      "Found 5 errors."
+    ]
+  }
+]

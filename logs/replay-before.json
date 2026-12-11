@@ -1,0 +1,105 @@
+{
+  "mode": "before",
+  "scenario": "replay",
+  "turn": {
+    "woke": true,
+    "spoke": true,
+    "reply": "Nothing decided yet.",
+    "brain_ms": 1.0
+  },
+  "room_noise": {
+    "false_stops": 5,
+    "voice_detected": 5,
+    "tries": 5
+  },
+  "idle": {
+    "false_wakes": 0,
+    "utterances": 6
+  },
+  "interruptions": {
+    "handled": 20,
+    "tries": 20,
+    "detect_frames": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "detect_ms": [
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20
+    ],
+    "median_detect_ms": 20
+  },
+  "reconnects": {
+    "restored": 10,
+    "tries": 10
+  },
+  "metrics_summary": {
+    "replay|before": {
+      "scenario": "replay",
+      "mode": "before",
+      "rows": 4,
+      "interruptions": [
+        40,
+        40
+      ],
+      "reconnects": [
+        20,
+        20
+      ],
+      "words": [
+        0,
+        0
+      ],
+      "false_wakes": [
+        0,
+        24
+      ],
+      "response": null,
+      "stop": null,
+      "interruptions_pct": 100.0,
+      "interruptions_n": "40/40",
+      "reconnects_pct": 100.0,
+      "reconnects_n": "20/20",
+      "words_pct": null,
+      "words_n": "0/0",
+      "false_wake_rate_pct": 0.0,
+      "false_wakes_n": "0/24"
+    }
+  }
+}

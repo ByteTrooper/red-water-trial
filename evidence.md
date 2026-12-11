@@ -1,0 +1,161 @@
+# Evidence
+
+Everything here is measured, or explicitly marked as not measured yet. No number is
+estimated. Each row names the log it came from, and every log is in `logs/`.
+
+Two places measurements happen, and they are not interchangeable:
+
+- **harness** - a 1 vCPU Linux container, no microphone and no speaker. It drives the
+  real `Session` and the real detector with real audio frames on a real clock. It can
+  measure detection, thinking, resuming and reconnect. It **cannot** measure anything
+  that happens at a speaker or a microphone.
+- **device** - the browser client on a laptop or the Pi 5. That is where response time,
+  stop time and words-heard are measured, because that is where the speaker and the
+  microphone are. Rows from there carry `"source":"device"`.
+
+## The table
+
+| Measure (brief) | Unit | Before | After | Where | Log |
+| --- | --- | --- | --- | --- | --- |
+| Interruptions handled | % of 20 tries | 100% (20/20) | 100% (20/20) | harness | `logs/replay-before.json`, `logs/replay-after.json` |
+| Reconnects restored | % of 10 tries | 100% (10/10) | 100% (10/10) | harness | same |
+| Cut-in detection latency | ms | 20 (1 frame) | 40 (2 frames) | harness | same |
+| False stops from a noisy room | count of 5 | **5/5** | **0/5** | harness | same |
+| Voice still detected in that room | count of 5 | 5/5 | 5/5 | harness | same |
+| Wake precision (called vs not called) | % of 12 utterances | - | 100% (0 false wakes, 6/6 recognised) | harness | `logs/evals/evals-*.json` |
+| Persona routing accuracy | % of 10 cases | - | 100% | harness | same |
+| Summary extraction (decision, action, open question) | % of 3 | - | 100% | harness | same |
+| Permission flow (propose, approve, undo restores) | % of 3 steps | - | 100% | harness | same |
+| Response time (user stops -> first reply sound) | ms | **not measured yet** | **not measured yet** | device | fill with the client |
+| Stop time (cut-in -> speaker quiet) | ms | **not measured yet** | **not measured yet** | device | fill with the client |
+| Heard correctly while it talks | % of words | **not measured yet** | **not measured yet** | device | fill with the heard test |
+
+The three "not measured yet" rows are the ones the brief asks for that need a speaker
+and a microphone. They are wired, logged and displayed; they have not been run on a
+device yet. Section *How to fill the device rows* below is the exact procedure.
+
+## The one result worth reading
+
+A naive barge-in detector - "any energy over a fixed floor means the user cut in" -
+stops the device at the wrong time. In a room with steady noise it stops 5 times out
+of 5 when nobody said anything.
+
+```
+before:  room noise, device talking -> 5/5 false stops      voice -> 5/5 detected
+after :  room noise, device talking -> 0/5 false stops      voice -> 5/5 detected
+```
+
+The fix is two changes in `redwater/bargein.py`:
+
+1. **The baseline is the room, measured, not a constant.** It is the median of the
+   frames *before the last two*, so the loud thing being tested cannot hide itself by
+   being loud.
+2. **A cut-in is a rise, not a level.** It must clear the room baseline by 1.6x and
+   hold for two frames. Steady noise never clears its own baseline; a voice in a noisy
+   room does, because it arrives 4-10x above it.
+
+What it costs: detection goes from 1 frame to 2, so the fastest possible reaction moves
+from 20 ms to 40 ms at 20 ms frames. That is the tradeoff, measured, and it is the
+number that decides how the rest of the latency budget can be spent.
+
+## How each number was produced
+
+```bash
+# the before/after pair, both modes, 20 cut-in trials and 10 reconnects each
+python scripts/make_test_audio.py
+python -m redwater.replay --user evals/audio/utterance.wav \
+    --text "red water what did we decide" --mode before --tries 20 \
+    --log logs/replay/before.jsonl --json > logs/replay-before.json
+python -m redwater.replay --user evals/audio/utterance.wav \
+    --text "red water what did we decide" --mode after  --tries 20 \
+    --log logs/replay/after.jsonl  --json > logs/replay-after.json
+
+# wake precision, routing, interruptions, reconnects, summary, permissions
+python -m evals.run --offline          # thresholds; exits non-zero on a regression
+
+# the whole protocol over a real websocket, no mic, no keys
+python scripts/smoke_ws.py
+```
+
+`before` and `after` are not two versions of the code. They are the same code with the
+detector's mode switched: `before` is the naive path the tests pin down, `after` is the
+shipped path. That is why the comparison is reproducible by anyone who clones this.
+
+### How to fill the device rows (about 10 minutes, on the machine with a mic)
+
+```bash
+make redwater                     # then open http://127.0.0.1:8765
+```
+
+1. **Mode: before** (AEC off). Press *Start listening*, call it, let it answer, then cut
+   in on it 20 times. Each cut-in writes a `stop_ms` row. The page shows the running
+   count and the last stop time.
+2. **Heard test** (5 sentences). Read each sentence on screen out loud while the device
+   talks; the page scores what the microphone heard against the sentence it showed you
+   and writes `words_heard_correct` / `words_reference`.
+3. **Reconnect**: press *Simulate drop* 10 times; each one that comes back with the
+   utterance intact writes a reconnect row.
+4. Switch to **Mode: after** (AEC on), press *Start listening* again to re-open the
+   microphone with echo cancellation, and repeat steps 1-3.
+5. `curl -s localhost:8765/metrics/summary | python -m json.tool` and copy the two
+   blocks into the table above. Every row carries the commit it came from.
+
+## What still fails, honestly
+
+1. **No response time or stop time measured on a real speaker yet.** The code path,
+   the clock and the log exist; the run has not happened. Until it does, the two most
+   important numbers in the brief are missing, and this file says so rather than
+   guessing.
+2. **Words-heard depends on the local ASR.** `faster-whisper tiny.en` is fast and
+   small, and it will mishear Indian English more than `nova-3` or Sarvam would. The
+   heard test will show that, which is the point, but a low number here is partly the
+   model, not only the echo cancellation.
+3. **Echo cancellation is the browser's, not mine.** With AEC on, Chrome's canceller
+   does the work; with it off there is none. I have not implemented my own AEC, so the
+   `before`/`after` pair measures "no AEC" against "browser AEC", not two of my own
+   designs. That is a fair demo of the problem and an honest limit of the fix.
+4. **The wake gate transcribes everything, then gates on text.** It is not a keyword
+   spotter. That is simple and accurate on hard phrases, and it means the device sends
+   every utterance in the room to the ASR. On a local model that is a compute cost; on
+   a cloud model it would be a privacy decision that a product would have to make
+   deliberately. Not acceptable to ship as-is without that conversation.
+5. **Interruption "carries on" is a resume, not a re-plan.** After a cut-in it answers
+   the new instruction, and a bare "go on" replays the rest of the sentence. It does not
+   merge the new instruction with the old plan, which a human assistant would.
+6. **The rule brain is deliberately dumb.** With no key, the PM soul produces a
+   template with the meeting's real content in the slots. It is honest and testable; it
+   is not what a reviewer should judge the product's intelligence on. Set
+   `REDWATER_LLM=groq` for that.
+7. **The Pi 5 has not been touched.** Everything above ran on a container or is wired
+   for a browser on a laptop. The Pi is MUST's device and reachable only over AnyDesk;
+   until that session happens, "runs on the Pi" is unproven, and the README says so.
+8. **One agent run is a stub run.** The overnight machinery, the leases and the review
+   are real and ran; the worker in the container run was the deterministic stub, because
+   no model CLI is installed in the container. The run with a real model is the one you
+   start on your own machine with `teamctl overnight --adapter cli --agent claude`, and
+   its log lands in the same place.
+
+## Where the AI was wrong, and how it was caught
+
+This is the honest list the second Loom asks for. Each one was a plausible answer that
+survived until a check killed it.
+
+1. **The noise-floor fix that did not fix the noise.** The first version of the detector
+   tracked a percentile floor and "passed" a hand run. The test
+   `test_before_mode_fires_on_noise_that_after_ignores` failed: the floor needed ten
+   frames to learn the room, and the detector fired at frame two. The real fix was to
+   make a cut-in a *rise* against the pre-event median. The measured result is the
+   5/5 -> 0/5 above.
+2. **A device that never listened again.** The state machine had no "the reply finished"
+   input, so after one answer the session stayed in `SPEAKING` forever and the next
+   press of the button was interpreted as "stop". Unit tests were green; the websocket
+   smoke test caught it on the second step. Fixed with `on_speech_done` and an idle
+   timeout back to sleep.
+3. **The evals were writing into the device's evidence log.** `/metrics/summary` showed
+   eval scenarios mixed with the replay numbers. That would have quietly turned test
+   data into "measurements". Caught by reading the endpoint's own output, fixed by
+   giving evals their own log file.
+4. **A type confusion that would have crashed the first tool call.** The rule brain's
+   secretary path returned a `Reply` where the caller expected text. Caught by reading
+   the function before running it, not by a test - which is exactly why the permission
+   flow now has an eval with a threshold instead of a happy-path demo.
