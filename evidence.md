@@ -44,6 +44,7 @@ the one row still honestly empty.
 | False stops from a noisy room | count of 5 | **5/5** | **0/5** | harness | same |
 | Voice still detected in that room | count of 5 | 5/5 | 5/5 | harness | same |
 | Local speech recognition latency | ms for 11.0 s of speech | - | 589 warm (1216 cold, model load) | harness | `logs/stt-local.json` |
+| Time to first playable reply audio (Sarvam `bulbul:v3`, one sentence) | s | 2.67 REST, whole clip in hand | 0.97 streaming, first chunk | API, 3 runs each | `logs/tts-streaming.json` |
 | Local speech recognition accuracy on a clean recording | % of words | - | 100% | harness | same |
 | Wake precision (called vs not called) | % of 12 utterances | - | 100% (0 false wakes, 6/6 recognised) | harness | `logs/evals/evals-*.json` |
 | Persona routing accuracy | % of 10 cases | - | 100% | harness | same |

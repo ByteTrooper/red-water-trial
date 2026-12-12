@@ -30,6 +30,8 @@ class Tts:
             return BrowserTts()
         if kind == "sarvam":
             return SarvamTts()
+        if kind == "sarvam_stream":
+            return SarvamStreamTts()
         if kind == "elevenlabs":
             return ElevenLabsTts()
         raise ValueError(f"unknown tts backend {kind!r}")
@@ -66,6 +68,44 @@ class SarvamTts(Tts):
             data = json.loads(resp.read())
         audio = base64.b64decode(data["audios"][0])
         return audio, "audio/wav"
+
+
+class SarvamStreamTts(SarvamTts):
+    """Sarvam's streaming endpoint: audio starts arriving while the clip is still being made.
+
+    The REST endpoint answers only once the whole clip exists, so the page waits for all of
+    it. This one hands back the first chunk in about half the time, and the server forwards
+    each chunk as it lands. Same request fields, different endpoint and a chunked response.
+    """
+    name = "sarvam_stream"
+    url = "https://api.sarvam.ai/text-to-speech/stream"
+    streaming = True
+
+    def _open(self, text: str):
+        key = os.environ.get("SARVAM_API_KEY", "")
+        if not key:
+            raise RuntimeError("SARVAM_API_KEY is not set; cannot use Sarvam TTS")
+        body = json.dumps({"text": text[:480], "target_language_code": self.language,
+                           "speaker": self.speaker, "model": self.model}).encode()
+        req = urllib.request.Request(self.url, data=body,
+                                     headers={"api-subscription-key": key,
+                                              "Content-Type": "application/json",
+                                              "User-Agent": UA})
+        return urllib.request.urlopen(req, timeout=30)
+
+    def synthesize_stream(self, text: str, chunk_size: int = 8192):
+        """Yield (bytes, mime) as the audio arrives."""
+        with self._open(text) as resp:
+            mime = (resp.headers.get("Content-Type") or "audio/mpeg").split(";")[0]
+            while True:
+                chunk = resp.read(chunk_size)
+                if not chunk:
+                    break
+                yield chunk, mime
+
+    def synthesize(self, text: str):
+        blob = b"".join(chunk for chunk, _ in self.synthesize_stream(text))
+        return (blob, "audio/mpeg") if blob else None
 
 
 class ElevenLabsTts(Tts):
