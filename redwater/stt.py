@@ -110,10 +110,6 @@ class LocalWhisper(Stt):
         return " ".join(s.text.strip() for s in segments).strip()
 
 
-# Some providers sit behind a CDN that refuses Python's default user agent outright.
-UA = "redwater/0.1 (+https://github.com/ByteTrooper/red-water-trial)"
-
-
 class _HttpStt(Stt):
     url = ""
     key_env = ""
@@ -149,7 +145,8 @@ class DeepgramStt(_HttpStt):
         req = urllib.request.Request(
             self.url, data=pcm_to_wav(pcm, sample_rate), method="POST",
             headers={"Authorization": f"Token {self._key()}",
-                     "Content-Type": "audio/wav", "User-Agent": UA})
+                     "Content-Type": "audio/wav",
+                     "User-Agent": "redwater/0.1 (+https://github.com/ByteTrooper/red-water-trial)"})
         with urllib.request.urlopen(req, timeout=30) as resp:
             data = json.loads(resp.read())
         try:

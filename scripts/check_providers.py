@@ -29,8 +29,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from redwater.brain import LlmBrain  # noqa: E402
 from redwater.config import _load_dotenv  # noqa: E402
-from redwater.stt import UA, DeepgramStt, SarvamStt  # noqa: E402
-from redwater.tts import ElevenLabsTts, SarvamTts  # noqa: E402
+from redwater.stt import DeepgramStt, SarvamStt  # noqa: E402
+from redwater.tts import (  # noqa: E402
+    UA,  # noqa: E402
+    ElevenLabsTts,
+    SarvamTts,
+)
 
 PASS, FAIL, SKIP = "pass", "fail", "skip"
 TIMEOUT = 25
