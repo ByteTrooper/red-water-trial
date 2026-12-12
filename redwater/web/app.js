@@ -62,6 +62,7 @@ function handle(ev) {
     case "ready":
       setBadge("badge-stack", `${ev.stt} / ${ev.llm} / ${ev.tts}`, true);
       if (ev.resumed_session) log("sys", "conversation resumed on the server");
+      state.serverEndpoint = ev.endpoint === "server"; // the server then decides when a turn ends
       setBadge("badge-mode", ev.mode, false);
       log("sys", `ready: stt=${ev.stt} llm=${ev.llm} tts=${ev.tts} wake="${ev.wake_phrase}"`);
       // a missing recogniser is a note, not a dead session: typing still works
@@ -231,7 +232,7 @@ async function startListening() {
     if (voiced) { speaking = true; quiet = 0; }
     else if (speaking) {
       quiet += 1;
-      if (quiet > 25) {           // ~800 ms of quiet closes the utterance
+      if (quiet > 25 && !state.serverEndpoint) {  // ~800 ms of quiet closes the utterance
         speaking = false; quiet = 0;
         send({ type: "speech_end", t: performance.now() });
       }

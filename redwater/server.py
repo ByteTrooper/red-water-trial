@@ -19,6 +19,7 @@ server -> client
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import os
@@ -115,6 +116,13 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         tts: Tts = Tts.build(cfg.tts)
         frames: list[bytes] = []
         clock0 = time.monotonic()
+        ep = None
+        if cfg.endpoint == "server":
+            from .endpoint import Endpointer
+
+            ep = Endpointer(wake_phrase=cfg.wake_phrase, punctuated=cfg.stt in ("local", "deepgram"))
+        spec = None      # speculative transcription task started at a pause
+        spec_text = ""   # its result, still valid until speech resumes
 
         def now_ms(t_client: float | None = None) -> float:
             # trust the client's clock when it sends one: the client is where the
@@ -141,6 +149,36 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                 await sock.send_text(json.dumps(ev))
             return tts_ms
 
+        async def finish_turn(t_client, t_speech_end, text=None):
+            t_start = time.perf_counter()
+            await emit(session.on_speech_end(now_ms(t_speech_end)))
+            pcm = b"".join(frames)
+            frames.clear()
+            try:
+                t0 = time.perf_counter()
+                if text is None:
+                    text = stt.transcribe(pcm)
+                stt_ms = (time.perf_counter() - t0) * 1000
+            except Exception as exc:
+                await emit([{"type": "error",
+                             "message": f"stt {cfg.stt} failed: {type(exc).__name__}: {exc}"}])
+                return
+            if text:
+                await sock.send_text(json.dumps({"type": "transcript", "text": text}))
+                t0 = time.perf_counter()
+                events = session.on_transcript(text, now_ms(t_client))
+                reply_ms = (time.perf_counter() - t0) * 1000
+                tts_ms = await emit(events)
+                if tts_ms is not None:  # only turns that produced a spoken reply
+                    app.state.metrics.write(Row(
+                        scenario="stage_timing", mode=session.mode, source="device",
+                        stt_ms=round(stt_ms, 1), reply_ms=round(reply_ms, 1),
+                        tts_ms=round(tts_ms, 1),
+                        total_ms=round((time.perf_counter() - t_start) * 1000, 1),
+                        note="server-side stages, speech_end received -> reply audio ready"))
+            else:
+                await emit(session.on_no_speech(now_ms(t_client)))
+
         try:
             while True:
                 msg = json.loads(await sock.receive_text())
@@ -160,7 +198,8 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                     await sock.send_text(json.dumps({
                         "type": "ready", "mode": session.mode, "stt": cfg.stt,
                         "llm": cfg.llm, "tts": cfg.tts, "wake_phrase": cfg.wake_phrase,
-                        "stt_note": stt_note, "resumed_session": resumed}))
+                        "stt_note": stt_note, "resumed_session": resumed,
+                        "endpoint": cfg.endpoint}))
                     if resumed:
                         await emit(session.on_resume())
                 elif kind == "audio":
@@ -170,34 +209,27 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                     await emit(session.on_frame(pcm, bool(msg.get("playing")),
                                                 now_ms(msg.get("t")),
                                                 base64.b64decode(msg.get("ref", ""))))
+                    if ep is not None:
+                        if msg.get("playing"):
+                            ep.reset()  # the speaker's own audio is not the user finishing a sentence
+                            continue
+                        evs = ep.feed(pcm)
+                        if not ep.paused:
+                            spec = None  # speaking again: the speculative transcript is stale
+                        if "pause" in evs:
+                            # transcribe off the loop so frames keep flowing and can cancel it
+                            spec = asyncio.create_task(asyncio.to_thread(stt.transcribe, b"".join(frames)))
+                        end = "end" in evs
+                        if spec is not None and spec.done():
+                            spec_text, spec = spec.result(), None
+                            end = end or ep.judge(spec_text) == "end"
+                        if end:
+                            t_end = now_ms(msg.get("t")) - ep.quiet_ms  # when the words stopped
+                            await finish_turn(msg.get("t"), t_end, spec_text or None)
+                            ep.reset()
+                            spec, spec_text = None, ""
                 elif kind == "speech_end":
-                    t_start = time.perf_counter()
-                    await emit(session.on_speech_end(now_ms(msg.get("t"))))
-                    pcm = b"".join(frames)
-                    frames.clear()
-                    try:
-                        t0 = time.perf_counter()
-                        text = stt.transcribe(pcm)
-                        stt_ms = (time.perf_counter() - t0) * 1000
-                    except Exception as exc:
-                        await emit([{"type": "error",
-                                     "message": f"stt {cfg.stt} failed: {type(exc).__name__}: {exc}"}])
-                        continue
-                    if text:
-                        await sock.send_text(json.dumps({"type": "transcript", "text": text}))
-                        t0 = time.perf_counter()
-                        events = session.on_transcript(text, now_ms(msg.get("t")))
-                        reply_ms = (time.perf_counter() - t0) * 1000
-                        tts_ms = await emit(events)
-                        if tts_ms is not None:  # only turns that produced a spoken reply
-                            app.state.metrics.write(Row(
-                                scenario="stage_timing", mode=session.mode, source="device",
-                                stt_ms=round(stt_ms, 1), reply_ms=round(reply_ms, 1),
-                                tts_ms=round(tts_ms, 1),
-                                total_ms=round((time.perf_counter() - t_start) * 1000, 1),
-                                note="server-side stages, speech_end received -> reply audio ready"))
-                    else:
-                        await emit(session.on_no_speech(now_ms(msg.get("t"))))
+                    await finish_turn(msg.get("t"), msg.get("t"))
                 elif kind == "first_audio":
                     await emit(session.on_first_audio(now_ms(msg.get("t"))))
                 elif kind == "stop_ack":

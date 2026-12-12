@@ -24,6 +24,7 @@ class Config:
     llm: str = "rules"          # rules | groq | sarvam
     tts: str = "browser"        # browser | piper | sarvam | elevenlabs
     stt_model: str = "tiny.en"
+    endpoint: str = "browser"   # browser (fixed 800 ms of quiet) | server (Silero + adaptive hangover)
     wake_phrase: str = "red water"
     vad_threshold: float = 0.020      # RMS, adaptive floor sits below this
     vad_hangover_frames: int = 3      # frames of quiet before "speech ended"
@@ -41,6 +42,7 @@ class Config:
             llm=os.environ.get("REDWATER_LLM", "rules"),
             tts=os.environ.get("REDWATER_TTS", "browser"),
             stt_model=os.environ.get("REDWATER_STT_MODEL", "tiny.en"),
+            endpoint=os.environ.get("REDWATER_ENDPOINT", "browser"),
             port=int(os.environ.get("REDWATER_PORT", "8765")),
             db_path=os.environ.get("REDWATER_DB", ""),
         )
