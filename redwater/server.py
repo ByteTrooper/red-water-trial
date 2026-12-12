@@ -30,9 +30,9 @@ from fastapi.staticfiles import StaticFiles
 
 from redwater.brain import build as build_brain
 from redwater.config import Config
-from redwater.metrics import Metrics
+from redwater.metrics import Metrics, Row
 from redwater.session import Session
-from redwater.stt import Stt
+from redwater.stt import Stt, local_available
 from redwater.tts import Tts
 
 WEB = Path(__file__).parent / "web"
@@ -43,6 +43,8 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     app = FastAPI(title="Red Water")
     app.state.cfg = cfg
     app.state.metrics = Metrics(cfg.log_path)
+    # one recogniser for every socket, so a preloaded model is shared
+    app.state.stt = Stt.build(cfg.stt, cfg.stt_model)
     # A conversation outlives a socket. Sessions are kept by client id for a short
     # window, so a dropped connection resumes the utterance instead of starting over.
     app.state.sessions: dict[str, tuple[Session, float]] = {}
@@ -54,8 +56,6 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     def health():
         ready, why = True, "ready"
         if cfg.stt == "local":
-            from redwater.stt import local_available
-
             ready, why = local_available()
         return {"ok": True, "stt": cfg.stt, "stt_ready": ready, "stt_note": why,
                 "llm": cfg.llm, "tts": cfg.tts,
@@ -94,13 +94,11 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         client_id = ""
         session = None
         resumed = False
-        stt: Stt = Stt.build(cfg.stt, cfg.stt_model)
+        stt: Stt = app.state.stt
         # A missing recogniser must not stop the session: the page can still be typed
         # into, and refusing the handshake first made every message after it look broken.
         stt_note = ""
         if cfg.stt == "local":
-            from redwater.stt import local_available
-
             ready, why = local_available()
             if not ready:
                 stt_note = f"the microphone will not be understood: {why} Typing in the page still works."
@@ -113,19 +111,25 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             # speaker and the microphone are, and both numbers are measured there
             return float(t_client) if t_client is not None else (time.monotonic() - clock0) * 1000
 
-        async def emit(events: list[dict]) -> None:
+        async def emit(events: list[dict]) -> float | None:
+            """Send events; return how long the first reply took to synthesise."""
+            tts_ms = None
             for ev in events:
                 if ev.get("type") == "speak":
                     audio = None
+                    t0 = time.perf_counter()
                     try:
                         audio = tts.synthesize(ev["text"])
                     except Exception as exc:  # cloud TTS missing: fall back to the browser
                         ev["tts_error"] = f"{type(exc).__name__}: {exc}"
+                    if tts_ms is None:
+                        tts_ms = (time.perf_counter() - t0) * 1000
                     if audio:
                         blob, mime = audio
                         ev["audio"] = base64.b64encode(blob).decode()
                         ev["mime"] = mime
                 await sock.send_text(json.dumps(ev))
+            return tts_ms
 
         try:
             while True:
@@ -154,18 +158,33 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                     await emit(session.on_frame(pcm, bool(msg.get("playing")),
                                                 now_ms(msg.get("t"))))
                 elif kind == "speech_end":
+                    t_start = time.perf_counter()
                     await emit(session.on_speech_end(now_ms(msg.get("t"))))
                     pcm = b"".join(frames)
                     frames.clear()
                     try:
+                        t0 = time.perf_counter()
                         text = stt.transcribe(pcm)
+                        stt_ms = (time.perf_counter() - t0) * 1000
                     except Exception as exc:
                         await emit([{"type": "error",
                                      "message": f"stt {cfg.stt} failed: {type(exc).__name__}: {exc}"}])
                         continue
                     if text:
                         await sock.send_text(json.dumps({"type": "transcript", "text": text}))
-                        await emit(session.on_transcript(text, now_ms(msg.get("t"))))
+                        t0 = time.perf_counter()
+                        events = session.on_transcript(text, now_ms(msg.get("t")))
+                        reply_ms = (time.perf_counter() - t0) * 1000
+                        tts_ms = await emit(events)
+                        if tts_ms is not None:  # only turns that produced a spoken reply
+                            app.state.metrics.write(Row(
+                                scenario="stage_timing", mode=session.mode, source="device",
+                                stt_ms=round(stt_ms, 1), reply_ms=round(reply_ms, 1),
+                                tts_ms=round(tts_ms, 1),
+                                total_ms=round((time.perf_counter() - t_start) * 1000, 1),
+                                note="server-side stages, speech_end received -> reply audio ready"))
+                    else:
+                        await emit(session.on_no_speech(now_ms(msg.get("t"))))
                 elif kind == "first_audio":
                     await emit(session.on_first_audio(now_ms(msg.get("t"))))
                 elif kind == "stop_ack":
@@ -183,16 +202,12 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                 elif kind == "undo":
                     await emit(session.on_undo(msg.get("id", ""), now_ms()))
                 elif kind == "reconnect":
-                    from redwater.metrics import Row
-
                     app.state.metrics.write(Row(
                         scenario="reconnect", mode=session.mode, source="device",
                         reconnects_restored=1 if msg.get("restored") else 0, reconnects_tried=1,
                         note="socket closed by the page, conversation resumed on a new socket"))
                     await sock.send_text(json.dumps({"type": "reconnect_recorded"}))
                 elif kind == "heard":
-                    from redwater.metrics import Row
-
                     app.state.metrics.write(Row(
                         scenario="heard", mode=session.mode, source="device",
                         words_heard_correct=int(msg.get("correct", 0)),
@@ -229,4 +244,6 @@ def main(port: int | None = None) -> None:
 
     cfg = Config.load()
     app = create_app(cfg)
+    if cfg.stt == "local" and local_available()[0]:
+        app.state.stt.preload()  # first turn must not pay the model load
     uvicorn.run(app, host="127.0.0.1", port=port or cfg.port, log_level="info")

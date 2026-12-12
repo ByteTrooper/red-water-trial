@@ -131,6 +131,13 @@ class Session:
         return [self._ev("stop", reason="barge_in", t_ms=t_ms,
                          detail={"rms": ev["rms"], "floor": ev["floor"], "mode": self.mode})]
 
+    def on_no_speech(self, t_ms: float) -> list[dict]:
+        """Cut in on, but nobody said anything (a false stop): pick the reply back up."""
+        if self.state != INTERRUPTED or not self.pending.remaining:
+            return []
+        self.state = LISTENING
+        return self._resume_reply(t_ms)
+
     def on_stop_ack(self, t_ms: float) -> list[dict]:
         """The client says the speaker is actually quiet. This is the stop time."""
         if self._t_cut_in is None:

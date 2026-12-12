@@ -70,3 +70,17 @@ def test_stop_clock_starts_when_the_user_started_not_when_we_noticed():
     detected = events[0]["detected_ms"]
     assert onset < detected, "the onset must be earlier than the detection"
     assert detected - onset >= 20, "with two frames of hysteresis that is at least one frame"
+
+
+def test_echo_at_playback_start_is_not_a_cut_in():
+    det = Detector(mode="after", threshold=0.02, rise_frames=2)
+    _feed(det, speech_burst(16000, 400, amplitude=0.003), playing=False)
+    echo = speech_burst(16000, 1000, amplitude=0.06)       # our own voice leaking back
+    assert _feed(det, echo, playing=True, t0=400.0) == []
+
+
+def test_voice_over_steady_echo_still_cuts_in():
+    det = Detector(mode="after", threshold=0.02, rise_frames=2)
+    _feed(det, speech_burst(16000, 400, amplitude=0.003), playing=False)
+    _feed(det, speech_burst(16000, 800, amplitude=0.06), playing=True, t0=400.0)
+    assert _feed(det, speech_burst(16000, 300, amplitude=0.4), playing=True, t0=1200.0)

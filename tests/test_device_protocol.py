@@ -82,3 +82,30 @@ def test_a_dropped_socket_resumes_the_conversation_on_a_new_socket(tmp_path, ser
             assert resumed["type"] == "resumed" and resumed["restored"] is True
 
     asyncio.run(scenario())
+
+
+def test_a_spoken_turn_logs_the_stage_split(tmp_path, served_app):
+    import websockets
+
+    from redwater.config import Config
+    from redwater.server import create_app
+
+    log = tmp_path / "metrics.jsonl"
+    log.write_text("")
+    app = create_app(Config(stt="injected", log_path=str(log)))
+    server, port = served_app(app)
+
+    async def turn():
+        async with websockets.connect(f"ws://127.0.0.1:{port}/ws") as ws:
+            await ws.send(json.dumps({"type": "hello", "mode": "after"}))
+            await ws.recv()
+            app.state.stt.feed("Red Water, summarise the meeting")
+            await ws.send(json.dumps({"type": "speech_end", "t": 0}))
+            for _ in range(10):
+                if json.loads(await ws.recv())["type"] == "speak":
+                    break
+
+    asyncio.run(turn())
+    row = next(json.loads(x) for x in log.read_text().splitlines() if "stage_timing" in x)
+    assert all(row[k] >= 0 for k in ("stt_ms", "reply_ms", "tts_ms", "total_ms"))
+    assert row["total_ms"] >= row["stt_ms"]

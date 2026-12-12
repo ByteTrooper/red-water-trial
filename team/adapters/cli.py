@@ -49,16 +49,19 @@ class CliAdapter(Adapter):
         with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as fh:
             fh.write(prompt)
             prompt_file = fh.name
-        cmd = self.cmd.format(prompt_file=prompt_file, workdir=workdir)
+        # Quoted and run through bash: the default templates use $(cat ...), which
+        # needs a shell to expand. Without one the worker got the literal text.
+        cmd = self.cmd.format(prompt_file=shlex.quote(prompt_file), workdir=shlex.quote(str(workdir)))
         try:
-            proc = subprocess.run(shlex.split(cmd), cwd=str(workdir), capture_output=True,
+            proc = subprocess.run(["bash", "-c", cmd], cwd=str(workdir), capture_output=True,
                                   text=True, timeout=timeout)
         except subprocess.TimeoutExpired:
             return Result(False, f"agent timed out after {timeout}s", "")
         except OSError as exc:
-            binary = shlex.split(cmd)[0]
-            return Result(False, f"could not run {binary!r} ({exc.strerror}): install it, or "
-                                 "point TEAM_AGENT_CMD at the command that runs your worker", "")
+            return Result(False, f"could not run bash ({exc.strerror})", "")
         log = f"$ {cmd}\n--- stdout ---\n{proc.stdout}\n--- stderr ---\n{proc.stderr}"
+        if proc.returncode == 127:
+            return Result(False, f"could not run {self.binary()!r}: install it, or point "
+                                 "TEAM_AGENT_CMD at the command that runs your worker", log)
         ok = proc.returncode == 0
         return Result(ok, f"agent exit {proc.returncode}", log)

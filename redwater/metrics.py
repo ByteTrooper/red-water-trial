@@ -43,6 +43,10 @@ class Row:
     words_reference: int | None = None
     false_wakes: int | None = None
     idle_utterances: int | None = None
+    stt_ms: float | None = None    # per-stage split of one server turn
+    reply_ms: float | None = None
+    tts_ms: float | None = None
+    total_ms: float | None = None
     note: str = ""
 
     def as_dict(self) -> dict:

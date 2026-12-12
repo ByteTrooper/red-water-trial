@@ -39,6 +39,9 @@ class Detector:
     floor_window: int = 50                  # frames used to estimate the room
     floor_percentile: float = 0.2
     noise_floor: float = 0.004
+    warmup_frames: int = 14                 # echo of our own onset looks like a rise
+    warmup_boost: float = 3.0               # so early in playback only a loud voice counts
+    _play_frames: int = 0
     _history: deque = field(default_factory=lambda: deque(maxlen=50))
     _was_playing: bool = False
     _rise_start_ms: float | None = None
@@ -54,7 +57,10 @@ class Detector:
             self._history = deque(list(self._history)[-10:], maxlen=50)
             self._over = 0
             self._speaking = False
+            self._play_frames = 0
         self._was_playing = playing
+        if playing:
+            self._play_frames += 1
         # The baseline is the median of the frames *before* the last two, so the
         # thing being measured cannot hide itself by being loud. With no history yet
         # (the very start of a session) only a genuinely loud event can fire.
@@ -67,6 +73,8 @@ class Detector:
             effective = self.threshold if self.mode == "before" else max(
                 self.threshold, 1.6 * self.noise_floor)
 
+        if self.mode == "after" and playing and self._play_frames <= self.warmup_frames:
+            effective = max(effective, self.threshold * self.warmup_boost)
         if rms > effective:
             if self._over == 0:
                 # the moment the user actually started, not the moment we noticed:

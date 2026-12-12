@@ -34,6 +34,9 @@ class Stt:
     def transcribe(self, pcm: bytes, sample_rate: int = 16000) -> str:
         raise NotImplementedError
 
+    def preload(self) -> None:
+        """Pay any model-load cost now, not on the first turn."""
+
     @classmethod
     def build(cls, kind: str, model: str = "tiny.en") -> Stt:
         if kind == "injected":
@@ -99,6 +102,9 @@ class LocalWhisper(Stt):
 
             self._model = WhisperModel(self.model_name, device="cpu", compute_type="int8")
         return self._model
+
+    def preload(self) -> None:
+        self._load()
 
     def transcribe(self, pcm: bytes, sample_rate: int = 16000) -> str:
         import numpy as np

@@ -77,3 +77,22 @@ def test_a_worker_that_writes_nothing_does_not_merge(tmp_path, fake_agent):
 
     assert results[0]["status"] == "blocked", "a worker that changed nothing has not done the task"
     assert results[0]["commit"] == "", "and it must not create an empty commit"
+
+
+def test_a_shell_substitution_in_the_command_reaches_the_worker_expanded(tmp_path):
+    repo = _repo(tmp_path)
+    script = tmp_path / "echo_prompt.py"
+    script.write_text("import pathlib, sys\n"
+                      "pathlib.Path('docs').mkdir(exist_ok=True)\n"
+                      "pathlib.Path('docs/echo.md').write_text(sys.argv[1])\n")
+    os.environ["TEAM_AGENT_CMD"] = f'{sys.executable} {script} "$(cat {{prompt_file}})"'
+    try:
+        board = Board(repo / "team" / "board.json")
+        board.add("echo the prompt", "builder", ["docs/echo.md"])
+        results = Runner(repo, adapter="cli", parallel=1, checks=OK).drain()
+    finally:
+        os.environ.pop("TEAM_AGENT_CMD", None)
+
+    assert results[0]["status"] == "review", results
+    written = (repo / ".wt" / results[0]["id"] / "docs" / "echo.md").read_text()
+    assert "$(cat" not in written and "echo the prompt" in written

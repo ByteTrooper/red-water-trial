@@ -91,3 +91,13 @@ def test_stop_time_is_recorded_once(session, tmp_path):
     rows = session.metrics.rows()
     assert any("stop_ms" in r for r in rows)
     assert session.on_stop_ack(400) == [], "no second measurement without a second cut-in"
+
+
+def test_false_stop_with_no_speech_picks_the_reply_back_up():
+    from redwater.session import Session
+    s = Session()
+    s.state = "interrupted"
+    s.pending.remaining = ["Second sentence."]
+    ev = s.on_no_speech(0.0)
+    assert s.state == "speaking" and any(e["type"] == "speak" for e in ev)
+    assert s.on_no_speech(0.0) == []
