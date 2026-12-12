@@ -33,8 +33,7 @@ class Runner:
         self._events = self.logdir / "events.jsonl"
         (self.logdir / "run.json").write_text(json.dumps({
             "adapter": self.adapter.name,
-            "worker": "deterministic stub, no model" if self.adapter.name == "stub"
-                      else f"external CLI ({self.adapter.name})",
+            "worker": self.adapter.worker,
             "parallel": self.parallel,
             "started": time.strftime("%Y-%m-%dT%H:%M:%S"),
         }, indent=2) + "\n")

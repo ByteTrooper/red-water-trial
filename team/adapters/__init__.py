@@ -11,4 +11,8 @@ def get_adapter(name: str, **kw):
         from .cli import CliAdapter
 
         return CliAdapter(**kw)
-    raise ValueError(f"unknown adapter {name!r}: use 'stub' or 'cli'")
+    if name == "openai":
+        from .openai import OpenAiAdapter
+
+        return OpenAiAdapter(**kw)
+    raise ValueError(f"unknown adapter {name!r}: use 'stub', 'cli' or 'openai'")

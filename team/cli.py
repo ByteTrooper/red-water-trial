@@ -100,9 +100,19 @@ def cmd_clean(args) -> int:
     return 0
 
 
+def _adapter_kwargs(args) -> dict | None:
+    """Only pass what the chosen adapter understands."""
+    kw = {}
+    if getattr(args, "agent", None) and args.adapter == "cli":
+        kw["agent"] = args.agent
+    if getattr(args, "model", None) and args.adapter == "openai":
+        kw["model"] = args.model
+    return kw or None
+
+
 def cmd_run(args) -> int:
     runner = Runner(REPO, adapter=args.adapter, parallel=args.parallel,
-                    adapter_kwargs={"agent": args.agent} if args.agent else None)
+                    adapter_kwargs=_adapter_kwargs(args))
     print(f"run {runner.run_id} adapter={args.adapter} parallel={args.parallel}")
     for _ in range(args.rounds):
         res = runner.drain()
@@ -131,7 +141,7 @@ def cmd_overnight(args) -> int:
         args.max_minutes = max(1, int((target - start) / 60))
         print(f"running until {args.until} ({args.max_minutes} minutes)")
     runner = Runner(REPO, adapter=args.adapter, parallel=args.parallel,
-                    adapter_kwargs={"agent": args.agent} if args.agent else None)
+                    adapter_kwargs=_adapter_kwargs(args))
     (runner.logdir / "overnight-start.txt").write_text(
         f"started {time.strftime('%Y-%m-%d %H:%M:%S')} adapter={args.adapter} "
         f"parallel={args.parallel}\n")
@@ -185,8 +195,9 @@ def main(argv=None) -> int:
     for name, fn, helptext in (("run", cmd_run, "work the queue now"),
                                ("overnight", cmd_overnight, "unattended pass + morning review")):
         p = sub.add_parser(name, help=helptext)
-        p.add_argument("--adapter", default="stub", choices=["stub", "cli"])
+        p.add_argument("--adapter", default="stub", choices=["stub", "cli", "openai"])
         p.add_argument("--agent", default=None, help="claude|codex|aider (cli adapter)")
+        p.add_argument("--model", default=None, help="model id (openai adapter; else TEAM_MODEL)")
         p.add_argument("--parallel", type=int, default=4)
         p.set_defaults(fn=fn)
         if name == "run":

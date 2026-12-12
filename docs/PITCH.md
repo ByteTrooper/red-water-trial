@@ -94,6 +94,14 @@ consequences:
   sentence is the reason the rest of the numbers are believed.
 
 ## Q&A ammunition
+- "Which model runs the agents, and what does a task cost?" The harness does not know:
+  the worker is one adapter behind an interface, `stub` for the tests, `cli` for any agent
+  CLI, `openai` for any OpenAI-compatible endpoint. In this trial it ran on a Max plan I
+  already pay for, so the marginal cost of a task was zero. If you pay per token, the same
+  queue runs a cheap model: Muse Ember 1.1 is free until 15 December, then $0.07 and $0.35
+  per million tokens in and out. I did not measure a per-task cost here because I had no
+  key and no budget, and quoting someone else's benchmark as mine is the one thing this
+  submission refuses to do.
 - "Is this just prompting?" No: the leases, worktrees, thresholds and the review are code
   that fails a build. The model is one adapter behind an interface.
 - "What did the agents get wrong?" Nine defects, seven in the harness and two in the

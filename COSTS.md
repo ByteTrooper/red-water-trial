@@ -31,6 +31,22 @@ at the time of the trial; nothing here was bought for the trial.
 | graphviz | the one-page diagram | $0 |
 | git worktrees | isolation between parallel agents | $0 |
 
+## What one task costs
+
+The worker sits behind one interface (`team/adapters/`), so the price of a task is
+whatever the model behind it charges. Three options, at the published prices on 12 Dec
+2026:
+
+| Worker | How it plugs in | List price | One task |
+| --- | --- | --- | --- |
+| Claude Code, Max plan | `--adapter cli --agent claude` | subscription already paid | no extra charge; no per-task price to report |
+| Muse Ember 1.1 | `--adapter openai` with `TEAM_API_BASE`, `TEAM_MODEL`, `TEAM_API_KEY` | free to 15 Dec 2026, then $0.07 per M input, $0.35 per M output, $0.002 cached input | **not measured here.** No key for this trial, so I am not quoting a number. Meta's own benchmark puts it near $0.077 per task; that is their figure on their suite, not a measurement of this repo |
+| Any other OpenAI-compatible endpoint | same adapter, different base URL | whatever that endpoint charges | not measured here |
+
+The trial itself spent nothing: every run in `logs/` used the stub or an existing plan.
+The adapter is tested against a local server that speaks the same JSON, so the wiring is
+verified even though no key was used.
+
 ## Not used, and why
 
 - **A hosted agent framework** (LangGraph, CrewAI): the trial scores whether the

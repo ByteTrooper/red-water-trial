@@ -29,6 +29,7 @@ DEFAULT_CMDS = {
 
 class CliAdapter(Adapter):
     name = "cli"
+    worker = "external CLI (cli adapter)"
 
     def __init__(self, cmd: str | None = None, agent: str | None = None):
         self.agent = agent or os.environ.get("TEAM_AGENT", "claude")

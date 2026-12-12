@@ -17,6 +17,7 @@ from .base import Adapter, Result
 
 class StubAdapter(Adapter):
     name = "stub"
+    worker = "deterministic stub, no model"
 
     def run(self, role: str, task: dict, prompt: str, workdir: Path, timeout: int = 1800) -> Result:
         payload = task.get("payload", {}) or {}

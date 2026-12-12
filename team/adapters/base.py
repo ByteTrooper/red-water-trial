@@ -15,6 +15,7 @@ class Result:
 
 class Adapter:
     name = "base"
+    worker = "worker"
 
     def run(self, role: str, task: dict, prompt: str, workdir: Path, timeout: int = 1800) -> Result:
         raise NotImplementedError
