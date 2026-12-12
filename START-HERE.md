@@ -13,7 +13,13 @@ screen. Everything else is linked from the bottom.
 3. **Onboarding call.** The two things to get: the Pi's AnyDesk ID (take theirs, connect
    out; do not send your own), and whether the repo link and the Looms go before or after
    the pitch.
-4. **Prove the loop on your laptop before anything else.**
+4. **See the loop work, in twelve seconds, without touching anything.**
+   ```bash
+   teamctl demo
+   ```
+   Three throwaway tasks in a scratch clone: one lands, one is stopped by the gate, one
+   by its file scope. If any of them misbehaves the command says so and exits non-zero.
+5. **Prove the loop on your laptop before anything else.**
    ```bash
    pip install -e ".[dev,server,stt]"
    make check                      # green means the repo is healthy before you change it

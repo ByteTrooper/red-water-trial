@@ -9,13 +9,18 @@ import sys
 import time
 from pathlib import Path
 
-from team import review, selfcheck, stats
+from team import demo, review, selfcheck, stats
 from team.board import Board
 from team.runner import Runner
 
 # TEAM_REPO lets you point the CLI at another checkout (and lets the tests use a
 # throwaway repo instead of the one they are running in)
 REPO = Path(os.environ.get("TEAM_REPO") or Path(__file__).resolve().parent.parent)
+
+
+def cmd_demo(args) -> int:
+    """Three tasks in a scratch clone: one lands, one is stopped by the gate, one by its scope."""
+    return demo.run(REPO, keep=args.keep)
 
 
 def cmd_stats(args) -> int:
@@ -203,6 +208,10 @@ def main(argv=None) -> int:
     REPO = Path(os.environ.get("TEAM_REPO") or Path(__file__).resolve().parent.parent)
     ap = argparse.ArgumentParser(prog="teamctl", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
+
+    demo_p = sub.add_parser("demo", help="three tasks in a scratch clone: one lands, two are refused")
+    demo_p.add_argument("--keep", action="store_true", help="keep the scratch clone and print its path")
+    demo_p.set_defaults(fn=cmd_demo)
 
     stats_p = sub.add_parser("stats", help="the environment's numbers, read from logs/")
     stats_p.add_argument("--json", action="store_true", help="machine-readable")
