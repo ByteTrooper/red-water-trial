@@ -84,7 +84,7 @@ async def drive(port: int) -> dict:
         for i in range(8):
             await ws.send(json.dumps({"type": "audio", "pcm": burst(32), "playing": True,
                                       "t": t_cut + i * 32}))
-            stopped += [e for e in await drain(ws, 0.12) if e["type"] == "stop"]
+            stopped += [e for e in await drain(ws, 0.5) if e["type"] == "stop"]
         await ws.send(json.dumps({"type": "stop_ack", "t": t_cut + 45}))
         await drain(ws, 0.4)
 
