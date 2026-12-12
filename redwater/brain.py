@@ -172,7 +172,8 @@ class ChatBrain(RulesBrain):
 
     def _post(self, url: str, body: dict, headers: dict) -> dict:
         req = urllib.request.Request(url, data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json", **headers})
+                                     headers={"Content-Type": "application/json",
+                                              "User-Agent": "redwater/1.0", **headers})
         with urllib.request.urlopen(req, timeout=self.timeout) as resp:
             return json.loads(resp.read(1_000_000))
 
@@ -217,7 +218,7 @@ class HostedBrain(ChatBrain):
     ENDPOINTS = {
         "groq": ("https://api.groq.com/openai/v1/chat/completions", "openai/gpt-oss-120b",
                  "GROQ_API_KEY"),
-        "sarvam": ("https://api.sarvam.ai/v1/chat/completions", "sarvam-m", "SARVAM_API_KEY"),
+        "sarvam": ("https://api.sarvam.ai/v1/chat/completions", "sarvam-105b", "SARVAM_API_KEY"),
     }
 
     def __init__(self, router=None, provider: str | None = None, timeout: float = 8.0):
@@ -235,11 +236,12 @@ class HostedBrain(ChatBrain):
         key = os.environ.get(self.key_name, "")
         if not key:
             raise _Failure("no_key")
-        data = self._post(self.url, {
-            "model": self.model, "max_tokens": max_tokens, "temperature": 0.2,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]},
-            {"Authorization": f"Bearer {key}"})
-        return data["choices"][0]["message"]["content"].strip()
+        body = {"model": self.model, "max_tokens": max_tokens + 600, "temperature": 0.2,  # reasoning headroom
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+        if self.provider == "groq":
+            body["reasoning_effort"] = "low"
+        data = self._post(self.url, body, {"Authorization": f"Bearer {key}"})
+        return (data["choices"][0]["message"].get("content") or "").strip()
 
     def status(self) -> dict:
         ok = self.configured()
