@@ -86,10 +86,11 @@ def run_gate(limit: int) -> tuple[int, str]:
 
 
 def clean_tree() -> bool:
-    # untracked files are the run logs; only a modified tracked file would be overwritten
+    # the run logs are the script's own output; anything else modified is somebody's work
     proc = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"],
                           cwd=str(REPO), capture_output=True, text=True)
-    return not proc.stdout.strip()
+    dirty = [ln for ln in proc.stdout.splitlines() if " logs/" not in ln]
+    return not dirty
 
 
 def _write(rows: list[dict], chosen) -> None:

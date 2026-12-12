@@ -1,11 +1,32 @@
 {
-  "at": "2026-12-13T00:35:06",
+  "at": "2026-12-13T00:37:57",
   "rows": [
     {
       "n": 1,
       "defect": "lease scope check disabled",
       "file": "team/board.py",
       "result": "caught",
+      "note": "",
+      "exit": 1,
+      "summary": "F",
+      "seconds": 12.2
+    },
+    {
+      "n": 2,
+      "defect": "wake gate never matches",
+      "file": "redwater/wake.py",
+      "result": "caught",
+      "note": "check timed out, which is not green",
+      "exit": 124,
+      "summary": "check did not finish in 30s",
+      "seconds": 30.0
+    },
+    {
+      "n": 3,
+      "defect": "barge-in comparison inverted",
+      "file": "redwater/bargein.py",
+      "result": "caught",
+      "note": "",
       "exit": 1,
       "summary": "F",
       "seconds": 12.1
