@@ -18,6 +18,11 @@ from pathlib import Path
 TODO, DOING, REVIEW, DONE, BLOCKED = "todo", "doing", "review", "done", "blocked"
 LIVE = (DOING, REVIEW)
 
+# A worker refreshes its claim while it works. If it stops refreshing - the run was
+# killed, the machine slept, the worker hung - the claim goes stale and the task goes
+# back on the queue instead of holding its file scope forever.
+LEASE_TTL_SECONDS = float(os.environ.get("TEAM_LEASE_TTL_MIN", "60")) * 60
+
 
 @dataclass
 class Task:
@@ -172,6 +177,34 @@ class Board:
                 target.notes.append(f"{time.strftime('%H:%M:%S')} {text}")
             self._write({"tasks": [asdict(t) for t in tasks], "version": data.get("version", 1)})
 
+    def touch(self, task_id: str) -> bool:
+        """Heartbeat: say the worker holding this task is still alive."""
+        with self._locked():
+            data = self._read()
+            tasks = [Task.from_dict(d) for d in data["tasks"]]
+            target = next((t for t in tasks if t.id == task_id), None)
+            if target is None or target.status != DOING:
+                return False
+            target.claimed_at = time.time()
+            self._write({"tasks": [asdict(t) for t in tasks], "version": data.get("version", 1)})
+            return True
+
+    def stale(self, ttl_seconds: float | None = None) -> list[Task]:
+        """Claims nobody is refreshing any more."""
+        ttl = LEASE_TTL_SECONDS if ttl_seconds is None else ttl_seconds
+        cutoff = time.time() - ttl
+        return [t for t in self.tasks(DOING) if (t.claimed_at or 0) < cutoff]
+
+    def reclaim_stale(self, ttl_seconds: float | None = None) -> list[str]:
+        """Put stale claims back on the queue, with the reason written on the task."""
+        ids = []
+        for task in self.stale(ttl_seconds):
+            self.update(task.id, status=TODO, owner=None)
+            self.note(task.id, f"lease reclaimed after {int((time.time() - (task.claimed_at or 0)) / 60)} "
+                               "min without a heartbeat: the worker holding it is gone")
+            ids.append(task.id)
+        return ids
+
     def claimable(self) -> list[Task]:
         """Tasks that could be claimed right now (no live scope overlap)."""
         live = self.live_leases()
@@ -192,4 +225,10 @@ class Board:
         for t in self.tasks():
             rows.append(f"{t.id:<12} {t.status:<8} {t.role:<9} {t.owner or '-':<12} {t.title}")
         head = f"{'id':<12} {'status':<8} {'role':<9} {'owner':<12} title"
-        return "\n".join([head, "-" * len(head), *rows]) if rows else "board is empty"
+        body = "\n".join([head, "-" * len(head), *rows]) if rows else "board is empty"
+        stale = self.stale()
+        if stale:
+            body += (f"\n\n{len(stale)} claim(s) look abandoned (no heartbeat for "
+                     f"{int(LEASE_TTL_SECONDS / 60)} min): {', '.join(t.id for t in stale)}."
+                     " `teamctl run` puts them back on the queue.")
+        return body

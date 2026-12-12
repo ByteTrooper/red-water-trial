@@ -25,8 +25,10 @@ A paid-trial submission in two parts, exactly as the brief splits it:
    left behind.
 2. `logs/run-*/MORNING-REVIEW.md`: what the run did, what it could not do, and the
    decisions waiting for a person.
-3. `evidence.md`: every number, where it was measured, and the rows that are still empty.
-4. `docs/INCIDENTS.md`: the defects the environment found in itself, including one in how
+3. `teamctl stats`: runs, tasks, what the gate stopped, and how long a check takes, all
+   read out of `logs/` rather than remembered.
+4. `evidence.md`: every number, where it was measured, and the rows that are still empty.
+5. `docs/INCIDENTS.md`: the defects the environment found in itself, including one in how
    the numbers were being measured.
 
 ## Run it
@@ -57,6 +59,7 @@ teamctl run --adapter openai --model meta/muse-ember-1.1:free   # or any OpenAI-
 teamctl overnight --adapter cli --agent claude --max-minutes 240
 teamctl morning                    # print the morning review
 teamctl merge <task-id>            # reviewer's step: merge one task, re-checking first
+teamctl stats                      # the environment's own numbers, read from logs/
 teamctl clean                      # remove worktrees of finished tasks
 ```
 

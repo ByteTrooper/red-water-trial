@@ -14,7 +14,7 @@ from pathlib import Path
 from team import selfcheck, worktree
 from team.adapters import get_adapter
 from team.agents import build_prompt
-from team.board import REVIEW, Board
+from team.board import LEASE_TTL_SECONDS, REVIEW, Board
 
 MAX_ATTEMPTS = 2
 
@@ -38,6 +38,23 @@ class Runner:
             "started": time.strftime("%Y-%m-%dT%H:%M:%S"),
         }, indent=2) + "\n")
         self._lock = threading.Lock()
+
+    def _start_heartbeat(self, task_id: str):
+        """Refresh the claim while the worker runs, so a slow task is not mistaken for
+        a dead one. A worker that dies stops refreshing and its lease goes stale."""
+        stop = threading.Event()
+
+        def beat():
+            interval = max(5.0, LEASE_TTL_SECONDS / 3)
+            while not stop.wait(interval):
+                try:
+                    if not self.board.touch(task_id):
+                        return
+                except OSError:
+                    return
+
+        threading.Thread(target=beat, daemon=True, name=f"heartbeat-{task_id}").start()
+        return stop
 
     # ---- logging -------------------------------------------------------
     def event(self, **kw) -> None:
@@ -63,10 +80,12 @@ class Runner:
         (self.logdir / f"{task.id}.prompt.md").write_text(prompt)
 
         t0 = time.time()
+        heartbeat = self._start_heartbeat(claimed.id)
         result = self.adapter.run(claimed.role, {
             "id": claimed.id, "title": claimed.title, "action": claimed.action,
             "files": claimed.files, "payload": claimed.payload,
         }, prompt, wt)
+        heartbeat.set()
         dur = round(time.time() - t0, 1)
 
         changed = worktree.changed_files(wt)

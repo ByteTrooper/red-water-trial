@@ -21,6 +21,12 @@ measured headlessly means something about the device.
 in the page, because that is where the speaker and the microphone are. The server records
 what the page reports and never estimates in its place.
 
+**A claim is a lease with a heartbeat.** A worker refreshes its claim while it runs. If it
+stops refreshing, the claim is stale after `TEAM_LEASE_TTL_MIN` minutes (60 by default),
+and the next `teamctl run` puts the task back on the queue with the reason written on it.
+That is what makes "start a run, kill it, start again" work: the second run is not stuck
+behind a worker that no longer exists, and its file scope is not held hostage.
+
 ## The path of one turn
 
 ```

@@ -22,6 +22,19 @@ screen. Everything else is linked from the bottom.
    Press *Start listening*, call it by name, cut in on it once. If the microphone is
    silent, type in the box and keep moving; the voice path is a fix, not a blocker.
 
+## If something looks broken while you are on the call
+
+`main` is where I keep working, so its head can be mid-change. The last commit that
+passed `make check` is tagged:
+
+```bash
+git checkout known-good      # the green snapshot
+make check && make redwater  # still green, still demoable
+git checkout main            # back to the live branch afterwards
+```
+
+Nothing you need for the demo lives only in an uncommitted file.
+
 ## The five commands for the measurements
 
 ```bash
@@ -42,6 +55,8 @@ turns, read five sentences aloud, press the reconnect test, in `before` mode and
   four roles, a gate that fails, an unattended run with a morning review, merge and clean.
 - `redwater/` - wake gating, barge-in, real reconnects, permissioned mock tool, meeting
   summary, two souls, and a browser client that measures its own numbers.
+- `teamctl stats` - the environment's own numbers (runs, tasks, what the gate stopped,
+  how long a check takes), read out of `logs/` instead of remembered.
 - `evidence.md` - every number with its log, and the rows still empty marked as empty.
 - `docs/PITCH.md`, `docs/LOOM-SCRIPTS.md` - what to say, in what order, with the artefact
   on screen for each section.

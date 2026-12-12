@@ -9,13 +9,23 @@ import sys
 import time
 from pathlib import Path
 
-from team import review, selfcheck
+from team import review, selfcheck, stats
 from team.board import Board
 from team.runner import Runner
 
 # TEAM_REPO lets you point the CLI at another checkout (and lets the tests use a
 # throwaway repo instead of the one they are running in)
 REPO = Path(os.environ.get("TEAM_REPO") or Path(__file__).resolve().parent.parent)
+
+
+def cmd_stats(args) -> int:
+    """The environment's own numbers, from the logs on disk."""
+    data = stats.collect(REPO)
+    if args.json:
+        print(json.dumps(data, indent=2))
+    else:
+        print(stats.render(data))
+    return 0
 
 
 def cmd_board(args) -> int:
@@ -113,6 +123,9 @@ def _adapter_kwargs(args) -> dict | None:
 def cmd_run(args) -> int:
     runner = Runner(REPO, adapter=args.adapter, parallel=args.parallel,
                     adapter_kwargs=_adapter_kwargs(args))
+    reclaimed = runner.board.reclaim_stale()
+    if reclaimed:
+        print(f"reclaimed {len(reclaimed)} abandoned claim(s): {', '.join(reclaimed)}")
     print(f"run {runner.run_id} adapter={args.adapter} parallel={args.parallel}")
     for _ in range(args.rounds):
         res = runner.drain()
@@ -149,6 +162,9 @@ def cmd_overnight(args) -> int:
     rounds = 0
     while time.time() < deadline:
         rounds += 1
+        reclaimed = runner.board.reclaim_stale()
+        if reclaimed:
+            print(f"reclaimed {len(reclaimed)} abandoned claim(s): {', '.join(reclaimed)}")
         res = runner.drain()
         if not res and runner.retry_blocked() == 0:
             break
@@ -181,6 +197,9 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="teamctl", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
+    stats_p = sub.add_parser("stats", help="the environment's numbers, read from logs/")
+    stats_p.add_argument("--json", action="store_true", help="machine-readable")
+    stats_p.set_defaults(fn=cmd_stats)
     sub.add_parser("board", help="show the queue").set_defaults(fn=cmd_board)
     sub.add_parser("plan", help="seed the queue from team/backlog.json").set_defaults(fn=cmd_plan)
     sub.add_parser("check", help="run lint+tests+evals").set_defaults(fn=cmd_check)

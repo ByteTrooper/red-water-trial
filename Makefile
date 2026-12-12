@@ -1,4 +1,4 @@
-.PHONY: check lint test evals redwater replay diagram clean
+.PHONY: check lint test evals redwater replay diagram stats clean
 
 # one command, and it leaves a record: the report lands in logs/checks/
 check:
@@ -12,6 +12,9 @@ test:
 
 evals:
 	python -m evals.run --offline
+
+stats:
+	python -m team.cli stats
 
 redwater:
 	python -m redwater --port 8765
