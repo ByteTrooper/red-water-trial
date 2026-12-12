@@ -22,7 +22,7 @@ def _load_dotenv(path: str | Path = ".env") -> None:
 class Config:
     stt: str = "local"          # local | deepgram | sarvam | injected
     llm: str = "rules"          # rules | groq | sarvam
-    tts: str = "browser"        # browser | piper | sarvam | elevenlabs
+    tts: str = "browser"        # browser | piper | sarvam | sarvam_stream | elevenlabs
     stt_model: str = "tiny.en"
     wake_phrase: str = "red water"
     vad_threshold: float = 0.020      # RMS, adaptive floor sits below this

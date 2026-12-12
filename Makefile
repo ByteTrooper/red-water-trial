@@ -1,4 +1,4 @@
-.PHONY: check lint test evals redwater replay diagram stats clean
+.PHONY: check lint test evals redwater replay diagram stats providers clean
 
 # one command, and it leaves a record: the report lands in logs/checks/
 check:
@@ -15,6 +15,14 @@ evals:
 
 stats:
 	python -m team.cli stats
+
+# not part of `check`: it needs keys, and a clone with no keys must stay green
+providers:
+	python scripts/check_providers.py
+
+# break the repo ten ways and require the gate to notice; ~2 minutes
+gate-selftest:
+	python scripts/gate_selftest.py
 
 redwater:
 	python -m redwater --port 8765

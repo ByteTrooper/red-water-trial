@@ -1,0 +1,26 @@
+{
+  "ok": false,
+  "summary": "lint=FAIL",
+  "results": [
+    {
+      "check": "lint",
+      "passed": false,
+      "ms": 32,
+      "tail": [
+        "14 |",
+        "15 | from redwater import brain, tts",
+        "   |",
+        "help: Remove unused import: `pytest`",
+        "   |",
+        "12 |",
+        "   - import pytest",
+        "13 |",
+        "   |",
+        "",
+        "Found 1 error.",
+        "[*] 1 fixable with `--fix`."
+      ]
+    }
+  ],
+  "at": 1797096989.357697
+}

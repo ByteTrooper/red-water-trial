@@ -44,6 +44,8 @@ the one row still honestly empty.
 | False stops from a noisy room | count of 5 | **5/5** | **0/5** | harness | same |
 | Voice still detected in that room | count of 5 | 5/5 | 5/5 | harness | same |
 | Local speech recognition latency | ms for 11.0 s of speech | - | 589 warm (1216 cold, model load) | harness | `logs/stt-local.json` |
+| Time to first playable reply audio (Sarvam `bulbul:v3`, one sentence) | s | 2.67 REST, whole clip in hand | 0.97 streaming, first chunk | API, 3 runs each | `logs/tts-streaming.json` |
+| Same, on `bulbul:v4-flash` with a voice it accepts | s | 2.43 REST | 0.82 streaming | API, 3 runs each | `logs/tts-streaming-v4flash.json` |
 | Local speech recognition accuracy on a clean recording | % of words | - | 100% | harness | same |
 | Wake precision (called vs not called) | % of 12 utterances | - | 100% (0 false wakes, 6/6 recognised) | harness | `logs/evals/evals-*.json` |
 | Persona routing accuracy | % of 10 cases | - | 100% | harness | same |
@@ -182,6 +184,54 @@ The defect count is the honest answer to "does the environment work". They were:
 | 9 | the stop clock started when the detector fired, not when the user started speaking, which under-reported every stop by the detection window | the device-protocol script |: its first two runs
 failed, and the failures were real defects in the harness that the run surfaced and
 that are now fixed and committed.
+
+## Does the gate catch anything? Ten defects, injected one at a time
+
+`python scripts/gate_selftest.py` breaks the repository on purpose, ten ways, runs the same
+check a human runs, and requires it to go red before restoring the file. Results are in
+`logs/gate-selftest.json`.
+
+**10 injected, 10 caught, 0 false greens.**
+
+| # | Seeded defect | Result |
+| --- | --- | --- |
+| 1 | lease scope check disabled, so two tasks could hold one file | caught, 12.1 s |
+| 2 | wake gate never matches | caught by the check hanging, not by failing fast (30 s limit) |
+| 3 | barge-in comparison inverted, so it stops on silence | caught, 12.1 s |
+| 4 | persona router always answers as the secretary | caught, 12.1 s |
+| 5 | summary loses every decision | caught, 12.1 s |
+| 6 | approving an action no longer executes it | caught, 12.2 s |
+| 7 | reconnect loses the conversation | caught, 12.1 s |
+| 8 | merge path skips the gate | **missed on the first run**, caught after a test was added |
+| 9 | stop clock reports zero | caught, 12.2 s |
+| 10 | an unused import, so lint fails | caught, 0.1 s |
+
+Two findings worth keeping. Defect 8 was a real hole: every merge test stubbed the gate
+green, so deleting the check at merge time changed nothing, and the one place a failing
+task is stopped for good had no test. `tests/test_merge_gate.py` closes it and the defect is
+now caught. Defect 2 is caught by a check that hangs rather than fails: with the wake gate
+dead, the suite waits on a wake that never comes. That is still not green, but a slow
+failure is worth knowing about before a demo.
+
+## The hosted backends, and what had rotted under them
+
+The defaults need no key, so none of this blocks a run. But a reviewer who turns on a
+hosted backend should not meet a retired model id, and four of them had retired without
+any test noticing, because the suite must run with no keys:
+
+| What was pinned | What happens now | Fixed in |
+| --- | --- | --- |
+| Groq `llama-3.3-70b-versatile` | 404 `model_not_found`; the turn silently fell back to the rules brain | `f7fced2`, now `openai/gpt-oss-120b` |
+| Sarvam LLM `sarvam-m` | 400, model retired; now `sarvam-105b` | `f7fced2` |
+| Sarvam TTS `bulbul:v2` | 400, model retired; `bulbul:v3` rejects the old speaker name, so the default speaker is `priya` | `f7fced2` |
+| ElevenLabs voice `21m00Tcm4TlvDq8ikWAM` | 402 `paid_plan_required`: a free key may not use library voices; now a premade voice | `f7fced2` |
+| Deepgram `/v1/listen` called with a multipart file | 400 "corrupt or unsupported data", which reads like a bad recording; the audio goes in the body | this commit |
+| every hosted call made with urllib's default user agent | Groq answers 403 `error code: 1010` from its CDN; every call now names itself | this commit |
+
+Each id is now overridable (`REDWATER_LLM_MODEL`, `SARVAM_TTS_MODEL`, `SARVAM_TTS_SPEAKER`,
+`ELEVENLABS_VOICE`), and `make providers` makes one small call per configured provider and
+prints pass, fail or skipped. All six pass with real keys. That command is deliberately not
+part of `make check`: a clone with no keys has to stay green.
 
 ## How each number was produced
 

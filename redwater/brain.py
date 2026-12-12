@@ -101,10 +101,12 @@ class RulesBrain:
 class LlmBrain(RulesBrain):
     """Same interface, real model. Groq's free tier by default."""
 
+    # Model ids retire. These are the ones that answered on 2026-12-12; override either
+    # with REDWATER_LLM_MODEL without touching the code.
     ENDPOINTS = {
-        "groq": ("https://api.groq.com/openai/v1/chat/completions", "llama-3.3-70b-versatile",
+        "groq": ("https://api.groq.com/openai/v1/chat/completions", "openai/gpt-oss-120b",
                  "GROQ_API_KEY"),
-        "sarvam": ("https://api.sarvam.ai/v1/chat/completions", "sarvam-m", "SARVAM_API_KEY"),
+        "sarvam": ("https://api.sarvam.ai/v1/chat/completions", "sarvam-105b", "SARVAM_API_KEY"),
     }
 
     def __init__(self, provider: str = "groq", router: personas.Router | None = None,
@@ -113,7 +115,7 @@ class LlmBrain(RulesBrain):
         self.provider = provider
         self.timeout = timeout
         url, model, key = self.ENDPOINTS[provider]
-        self.url, self.model, self.key_name = url, model, key
+        self.url, self.model, self.key_name = url, os.environ.get("REDWATER_LLM_MODEL", model), key
 
     def _transcript(self) -> str:
         return "\n".join(f"{t.speaker}: {t.text}" for t in self.turns[-40:]) or "(empty)"
@@ -136,11 +138,16 @@ class LlmBrain(RulesBrain):
         }
         req = urllib.request.Request(
             self.url, data=json.dumps(body).encode(),
-            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
+                     "User-Agent": "redwater/0.1 (+https://github.com/ByteTrooper/red-water-trial)"})
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 data = json.loads(resp.read())
-            text = data["choices"][0]["message"]["content"].strip()
+            message = data["choices"][0]["message"]
+            # a reasoning model can spend the whole budget before it writes an answer
+            text = (message.get("content") or message.get("reasoning_content") or "").strip()
+            if not text:
+                raise ValueError("empty completion")
             return Reply(text, route.soul)
         except Exception as exc:  # network, quota, shape: fall back, never crash the session
             return Reply(f"{super().respond(instruction, summary).text} "

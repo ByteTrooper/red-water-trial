@@ -15,6 +15,9 @@ import os
 import urllib.request
 import wave
 
+# CDNs in front of these APIs refuse Python's default user agent.
+UA = "redwater/0.1 (+https://github.com/ByteTrooper/red-water-trial)"
+
 
 class Tts:
     name = "base"
@@ -31,6 +34,8 @@ class Tts:
             return PiperTts()
         if kind == "sarvam":
             return SarvamTts()
+        if kind == "sarvam_stream":
+            return SarvamStreamTts()
         if kind == "elevenlabs":
             return ElevenLabsTts()
         raise ValueError(f"unknown tts backend {kind!r}")
@@ -64,30 +69,73 @@ class SarvamTts(Tts):
     name = "sarvam"
     url = "https://api.sarvam.ai/text-to-speech"
 
-    def __init__(self, speaker: str = "anushka", language: str = "en-IN"):
-        self.speaker, self.language = speaker, language
+    def __init__(self, speaker: str | None = None, language: str = "en-IN"):
+        # bulbul:v3 does not accept the old speaker names; both are overridable
+        self.speaker = speaker or os.environ.get("SARVAM_TTS_SPEAKER", "priya")
+        self.language = language
+        self.model = os.environ.get("SARVAM_TTS_MODEL", "bulbul:v3")
 
     def synthesize(self, text: str):
         key = os.environ.get("SARVAM_API_KEY", "")
         if not key:
             raise RuntimeError("SARVAM_API_KEY is not set; cannot use Sarvam TTS")
         body = json.dumps({"text": text[:480], "target_language_code": self.language,
-                           "speaker": self.speaker, "model": "bulbul:v2"}).encode()
+                           "speaker": self.speaker, "model": self.model}).encode()
         req = urllib.request.Request(self.url, data=body,
                                      headers={"api-subscription-key": key,
-                                              "Content-Type": "application/json"})
+                                              "Content-Type": "application/json",
+                                              "User-Agent": UA})
         with urllib.request.urlopen(req, timeout=30) as resp:
             data = json.loads(resp.read())
         audio = base64.b64decode(data["audios"][0])
         return audio, "audio/wav"
 
 
+class SarvamStreamTts(SarvamTts):
+    """Sarvam's streaming endpoint: audio starts arriving while the clip is still being made.
+
+    The REST endpoint answers only once the whole clip exists, so the page waits for all of
+    it. This one hands back the first chunk in about half the time, and the server forwards
+    each chunk as it lands. Same request fields, different endpoint and a chunked response.
+    """
+    name = "sarvam_stream"
+    url = "https://api.sarvam.ai/text-to-speech/stream"
+    streaming = True
+
+    def _open(self, text: str):
+        key = os.environ.get("SARVAM_API_KEY", "")
+        if not key:
+            raise RuntimeError("SARVAM_API_KEY is not set; cannot use Sarvam TTS")
+        body = json.dumps({"text": text[:480], "target_language_code": self.language,
+                           "speaker": self.speaker, "model": self.model}).encode()
+        req = urllib.request.Request(self.url, data=body,
+                                     headers={"api-subscription-key": key,
+                                              "Content-Type": "application/json",
+                                              "User-Agent": UA})
+        return urllib.request.urlopen(req, timeout=30)
+
+    def synthesize_stream(self, text: str, chunk_size: int = 8192):
+        """Yield (bytes, mime) as the audio arrives."""
+        with self._open(text) as resp:
+            mime = (resp.headers.get("Content-Type") or "audio/mpeg").split(";")[0]
+            while True:
+                chunk = resp.read(chunk_size)
+                if not chunk:
+                    break
+                yield chunk, mime
+
+    def synthesize(self, text: str):
+        blob = b"".join(chunk for chunk, _ in self.synthesize_stream(text))
+        return (blob, "audio/mpeg") if blob else None
+
+
 class ElevenLabsTts(Tts):
     name = "elevenlabs"
     url = "https://api.elevenlabs.io/v1/text-to-speech/{voice}?output_format=mp3_22050_32"
 
-    def __init__(self, voice: str = "21m00Tcm4TlvDq8ikWAM"):
-        self.voice = voice
+    def __init__(self, voice: str | None = None):
+        # a premade voice: the library voices are refused on a free key
+        self.voice = voice or os.environ.get("ELEVENLABS_VOICE", "EXAVITQu4vr4xnSDxMaL")
 
     def synthesize(self, text: str):
         key = os.environ.get("ELEVENLABS_API_KEY", "")
@@ -96,6 +144,7 @@ class ElevenLabsTts(Tts):
         body = json.dumps({"text": text, "model_id": "eleven_turbo_v2_5"}).encode()
         req = urllib.request.Request(self.url.format(voice=self.voice), data=body,
                                      headers={"xi-api-key": key,
-                                              "Content-Type": "application/json"})
+                                              "Content-Type": "application/json",
+                                              "User-Agent": UA})
         with urllib.request.urlopen(req, timeout=30) as resp:
             return resp.read(), "audio/mpeg"
