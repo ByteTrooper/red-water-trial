@@ -166,3 +166,12 @@ def test_server_brain_endpoint_and_switch(tmp_path, served_app, monkeypatch):
     bad, ok, timing, seen = asyncio.run(go())
     assert bad["ready"] is False and ok["ready"] is True
     assert timing and timing["brain"]["used"] == "rules" and "brain_ms" in timing
+
+
+def test_direct_question_skips_pm_style(fake):
+    b = B.build("ollama")
+    b.observe("a", "Dana owns the pricing page.")
+    seen = {}
+    b._call = lambda system, user, n: seen.update(system=system, n=n) or "Dana."
+    b.respond("who owns the pricing page and what is the risk")
+    assert "PM mode" not in seen["system"] and "direct question" in seen["system"] and seen["n"] == 120

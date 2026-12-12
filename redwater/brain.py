@@ -113,7 +113,9 @@ MAX_TURNS, MAX_CHARS = 12, 2000
 MODEL_NAME = re.compile(r"^[A-Za-z0-9._:/-]{1,80}$")
 GROUND = (" Answer only from the transcript below. If it does not say, answer that it was not said. "
           "Quote a short phrase when you state a decision or an owner, and mark anything you "
-          "infer with '(inferred)'. Keep it brief and spoken-friendly.")
+          "infer with '(inferred)'. Keep it brief and spoken-friendly. If the instruction is a direct "
+          "question, answer it in the first sentence.")
+DIRECT = re.compile(r"^\s*(who|what|when|where|which|how many|how much|is|are|did|does|do)\b", re.I)
 
 
 class _Failure(Exception):
@@ -155,12 +157,13 @@ class ChatBrain(RulesBrain):
         if base.tool_call:  # a proposal always comes from rules, so approval is unchanged
             return base
         route = self.router.route(instruction)
-        style = personas.style_for(route.soul)
+        pm = route.soul == personas.PM and not DIRECT.match(instruction)  # a plain question gets a plain answer
+        style = personas.style_for(personas.PM if pm else personas.SECRETARY)
         s = summary or summarise(self.turns)
         user = (f"Transcript (most recent last):\n{self._transcript()}\n\n"
                 f"Rule-extracted notes: {s.render()}\n\nInstruction: {instruction}")
         try:
-            text = self._call(style["system"] + GROUND, user, 400 if route.soul == personas.PM else 120)
+            text = self._call(style["system"] + GROUND, user, 400 if pm else 120)
             if not text:
                 raise _Failure("error")
             return Reply(text, route.soul, engine=self.engine, used=self.engine)
