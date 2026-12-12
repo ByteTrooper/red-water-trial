@@ -215,7 +215,7 @@ class HostedBrain(ChatBrain):
 
     engine = "hosted"
     ENDPOINTS = {
-        "groq": ("https://api.groq.com/openai/v1/chat/completions", "llama-3.3-70b-versatile",
+        "groq": ("https://api.groq.com/openai/v1/chat/completions", "openai/gpt-oss-120b",
                  "GROQ_API_KEY"),
         "sarvam": ("https://api.sarvam.ai/v1/chat/completions", "sarvam-m", "SARVAM_API_KEY"),
     }
@@ -226,6 +226,7 @@ class HostedBrain(ChatBrain):
         if self.provider not in self.ENDPOINTS:
             self.provider = "groq"
         self.url, self.model, self.key_name = self.ENDPOINTS[self.provider]
+        self.model = os.environ.get("REDWATER_HOSTED_MODEL") or self.model
 
     def configured(self) -> bool:
         return bool(os.environ.get(self.key_name))
