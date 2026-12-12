@@ -20,6 +20,10 @@ stats:
 providers:
 	python scripts/check_providers.py
 
+# break the repo ten ways and require the gate to notice; ~2 minutes
+gate-selftest:
+	python scripts/gate_selftest.py
+
 redwater:
 	python -m redwater --port 8765
 

@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-13T00:39:29",
+  "at": "2026-12-13T00:40:03",
   "rows": [
     {
       "n": 1,
@@ -75,11 +75,11 @@
       "n": 8,
       "defect": "merge path skips the gate",
       "file": "team/cli.py",
-      "result": "MISSED",
+      "result": "caught",
       "note": "",
-      "exit": 0,
-      "summary": "p",
-      "seconds": 12.3
+      "exit": 1,
+      "summary": "F",
+      "seconds": 12.2
     },
     {
       "n": 9,

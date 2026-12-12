@@ -161,6 +161,34 @@ The defect count is the honest answer to "does the environment work". They were:
 failed, and the failures were real defects in the harness that the run surfaced and
 that are now fixed and committed.
 
+## Does the gate catch anything? Ten defects, injected one at a time
+
+`python scripts/gate_selftest.py` breaks the repository on purpose, ten ways, runs the same
+check a human runs, and requires it to go red before restoring the file. Results are in
+`logs/gate-selftest.json`.
+
+**10 injected, 10 caught, 0 false greens.**
+
+| # | Seeded defect | Result |
+| --- | --- | --- |
+| 1 | lease scope check disabled, so two tasks could hold one file | caught, 12.1 s |
+| 2 | wake gate never matches | caught by the check hanging, not by failing fast (30 s limit) |
+| 3 | barge-in comparison inverted, so it stops on silence | caught, 12.1 s |
+| 4 | persona router always answers as the secretary | caught, 12.1 s |
+| 5 | summary loses every decision | caught, 12.1 s |
+| 6 | approving an action no longer executes it | caught, 12.2 s |
+| 7 | reconnect loses the conversation | caught, 12.1 s |
+| 8 | merge path skips the gate | **missed on the first run**, caught after a test was added |
+| 9 | stop clock reports zero | caught, 12.2 s |
+| 10 | an unused import, so lint fails | caught, 0.1 s |
+
+Two findings worth keeping. Defect 8 was a real hole: every merge test stubbed the gate
+green, so deleting the check at merge time changed nothing, and the one place a failing
+task is stopped for good had no test. `tests/test_merge_gate.py` closes it and the defect is
+now caught. Defect 2 is caught by a check that hangs rather than fails: with the wake gate
+dead, the suite waits on a wake that never comes. That is still not green, but a slow
+failure is worth knowing about before a demo.
+
 ## The hosted backends, and what had rotted under them
 
 The defaults need no key, so none of this blocks a run. But a reviewer who turns on a
