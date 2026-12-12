@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import signal
 import subprocess
 import sys
 import time
@@ -80,9 +81,26 @@ def run_gate() -> tuple[int, str]:
 
 
 def clean_tree() -> bool:
-    proc = subprocess.run(["git", "status", "--porcelain"], cwd=str(REPO),
-                          capture_output=True, text=True)
+    # untracked files are the run logs; only a modified tracked file would be overwritten
+    proc = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"],
+                          cwd=str(REPO), capture_output=True, text=True)
     return not proc.stdout.strip()
+
+
+def _write(rows: list[dict], chosen) -> None:
+    """Write as we go, so a run that is cut short still leaves its evidence."""
+    RESULTS.parent.mkdir(exist_ok=True)
+    previous = []
+    if RESULTS.exists():
+        try:
+            done = {r["n"] for r in rows}
+            previous = [r for r in json.loads(RESULTS.read_text()).get("rows", [])
+                        if r["n"] not in done]
+        except json.JSONDecodeError:
+            previous = []
+    payload = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+               "rows": sorted(previous + rows, key=lambda r: r["n"])}
+    RESULTS.write_text(json.dumps(payload, indent=2) + "\n")
 
 
 def apply(defect) -> None:
@@ -99,6 +117,17 @@ def restore(rel: str) -> None:
                    capture_output=True, text=True)
 
 
+_current: dict = {"file": None}
+
+
+def _restore_and_exit(signum, frame) -> None:
+    """Never leave the tree broken: a killed run puts the file back first."""
+    if _current["file"]:
+        restore(_current["file"])
+    print(f"\n  interrupted (signal {signum}); {_current['file']} restored")
+    raise SystemExit(130)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="", help="comma-separated defect numbers, 1-based")
@@ -113,6 +142,9 @@ def main() -> int:
         wanted = {int(x) for x in args.only.split(",") if x.strip()}
         chosen = [(i, d) for i, d in chosen if i in wanted]
 
+    signal.signal(signal.SIGTERM, _restore_and_exit)
+    signal.signal(signal.SIGINT, _restore_and_exit)
+
     rows = []
     for number, defect in chosen:
         name, rel = defect[0], defect[1]
@@ -123,26 +155,23 @@ def main() -> int:
                          "detail": str(exc)})
             print(f"  {number:>2}. {name:<36} NOT APPLIED  {exc}")
             continue
+        _current["file"] = rel
         t0 = time.time()
         try:
             code, summary = run_gate()
         finally:
             restore(rel)
+            _current["file"] = None
         took = round(time.time() - t0, 1)
         caught = code != 0
         rows.append({"n": number, "defect": name, "file": rel,
                      "result": "caught" if caught else "MISSED",
                      "exit": code, "summary": summary, "seconds": took})
         print(f"  {number:>2}. {name:<36} {'caught' if caught else 'MISSED':<7} "
-              f"{took:>5.1f}s  {summary}")
+              f"{took:>5.1f}s  {summary}", flush=True)
+        _write(rows, chosen)
 
-    RESULTS.parent.mkdir(exist_ok=True)
-    previous = []
-    if RESULTS.exists() and args.only:
-        previous = [r for r in json.loads(RESULTS.read_text()).get("rows", [])
-                    if r["n"] not in {r2["n"] for r2 in rows}]
-    payload = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "rows": sorted(previous + rows, key=lambda r: r["n"])}
-    RESULTS.write_text(json.dumps(payload, indent=2) + "\n")
+    _write(rows, chosen)
 
     caught = sum(1 for r in rows if r["result"] == "caught")
     missed = [r for r in rows if r["result"] != "caught"]
