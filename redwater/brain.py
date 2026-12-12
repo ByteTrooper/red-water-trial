@@ -138,7 +138,8 @@ class LlmBrain(RulesBrain):
         }
         req = urllib.request.Request(
             self.url, data=json.dumps(body).encode(),
-            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
+                     "User-Agent": "redwater/0.1 (+https://github.com/ByteTrooper/red-water-trial)"})
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 data = json.loads(resp.read())

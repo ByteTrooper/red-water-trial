@@ -72,3 +72,63 @@ def test_sarvam_and_elevenlabs_can_be_overridden(monkeypatch):
 def test_the_elevenlabs_default_is_a_premade_voice():
     """A free key is refused the library voices, so the default must not be one."""
     assert tts.ElevenLabsTts().voice == "EXAVITQu4vr4xnSDxMaL"
+
+
+def test_deepgram_gets_the_audio_as_the_body_not_a_form_field(monkeypatch):
+    """Sent as a multipart file, Deepgram answers 400 'corrupt or unsupported data'."""
+    import urllib.request
+
+    from redwater import stt
+
+    seen = {}
+
+    class _Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return b'{"results": {"channels": [{"alternatives": [{"transcript": " hi "}]}]}}'
+
+    def fake_urlopen(req, timeout=None):
+        seen["request"] = req
+        return _Resp()
+
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "k")
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+
+    assert stt.DeepgramStt().transcribe(b"\x00\x00" * 800) == "hi"
+    req = seen["request"]
+    assert req.get_header("Content-type") == "audio/wav"
+    assert req.data[:4] == b"RIFF", "the body must be a wav, not a form field"
+    assert req.get_header("User-agent"), "a CDN in front of the API refuses urllib's default agent"
+
+
+def test_the_llm_call_names_itself(monkeypatch):
+    """Groq sits behind a CDN that answers 403 'error code: 1010' to urllib's default agent."""
+    import urllib.request
+
+    seen = {}
+
+    class _Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode()
+
+    def fake_urlopen(req, timeout=None):
+        seen["request"] = req
+        return _Resp()
+
+    monkeypatch.setenv("GROQ_API_KEY", "k")
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+
+    brain.LlmBrain("groq").respond("what did we decide?")
+
+    assert seen["request"].get_header("User-agent")

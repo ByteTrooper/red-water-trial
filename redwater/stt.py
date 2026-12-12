@@ -110,6 +110,10 @@ class LocalWhisper(Stt):
         return " ".join(s.text.strip() for s in segments).strip()
 
 
+# Some providers sit behind a CDN that refuses Python's default user agent outright.
+UA = "redwater/0.1 (+https://github.com/ByteTrooper/red-water-trial)"
+
+
 class _HttpStt(Stt):
     url = ""
     key_env = ""
@@ -140,8 +144,14 @@ class DeepgramStt(_HttpStt):
     key_env = "DEEPGRAM_API_KEY"
 
     def transcribe(self, pcm: bytes, sample_rate: int = 16000) -> str:
-        data = self._post(pcm_to_wav(pcm, sample_rate),
-                          {"Authorization": f"Token {self._key()}"})
+        # Deepgram reads the audio from the body; sent as a multipart file it answers
+        # 400 "corrupt or unsupported data", which looks like a bad recording.
+        req = urllib.request.Request(
+            self.url, data=pcm_to_wav(pcm, sample_rate), method="POST",
+            headers={"Authorization": f"Token {self._key()}",
+                     "Content-Type": "audio/wav", "User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            data = json.loads(resp.read())
         try:
             return data["results"]["channels"][0]["alternatives"][0]["transcript"].strip()
         except (KeyError, IndexError) as exc:

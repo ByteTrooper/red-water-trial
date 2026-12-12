@@ -160,6 +160,26 @@ The defect count is the honest answer to "does the environment work". They were:
 failed, and the failures were real defects in the harness that the run surfaced and
 that are now fixed and committed.
 
+## The hosted backends, and what had rotted under them
+
+The defaults need no key, so none of this blocks a run. But a reviewer who turns on a
+hosted backend should not meet a retired model id, and four of them had retired without
+any test noticing, because the suite must run with no keys:
+
+| What was pinned | What happens now | Fixed in |
+| --- | --- | --- |
+| Groq `llama-3.3-70b-versatile` | 404 `model_not_found`; the turn silently fell back to the rules brain | `f7fced2`, now `openai/gpt-oss-120b` |
+| Sarvam LLM `sarvam-m` | 400, model retired; now `sarvam-105b` | `f7fced2` |
+| Sarvam TTS `bulbul:v2` | 400, model retired; `bulbul:v3` rejects the old speaker name, so the default speaker is `priya` | `f7fced2` |
+| ElevenLabs voice `21m00Tcm4TlvDq8ikWAM` | 402 `paid_plan_required`: a free key may not use library voices; now a premade voice | `f7fced2` |
+| Deepgram `/v1/listen` called with a multipart file | 400 "corrupt or unsupported data", which reads like a bad recording; the audio goes in the body | this commit |
+| every hosted call made with urllib's default user agent | Groq answers 403 `error code: 1010` from its CDN; every call now names itself | this commit |
+
+Each id is now overridable (`REDWATER_LLM_MODEL`, `SARVAM_TTS_MODEL`, `SARVAM_TTS_SPEAKER`,
+`ELEVENLABS_VOICE`), and `make providers` makes one small call per configured provider and
+prints pass, fail or skipped. All six pass with real keys. That command is deliberately not
+part of `make check`: a clone with no keys has to stay green.
+
 ## How each number was produced
 
 ```bash

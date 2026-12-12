@@ -13,6 +13,9 @@ import json
 import os
 import urllib.request
 
+# CDNs in front of these APIs refuse Python's default user agent.
+UA = "redwater/0.1 (+https://github.com/ByteTrooper/red-water-trial)"
+
 
 class Tts:
     name = "base"
@@ -57,7 +60,8 @@ class SarvamTts(Tts):
                            "speaker": self.speaker, "model": self.model}).encode()
         req = urllib.request.Request(self.url, data=body,
                                      headers={"api-subscription-key": key,
-                                              "Content-Type": "application/json"})
+                                              "Content-Type": "application/json",
+                                              "User-Agent": UA})
         with urllib.request.urlopen(req, timeout=30) as resp:
             data = json.loads(resp.read())
         audio = base64.b64decode(data["audios"][0])
@@ -79,6 +83,7 @@ class ElevenLabsTts(Tts):
         body = json.dumps({"text": text, "model_id": "eleven_turbo_v2_5"}).encode()
         req = urllib.request.Request(self.url.format(voice=self.voice), data=body,
                                      headers={"xi-api-key": key,
-                                              "Content-Type": "application/json"})
+                                              "Content-Type": "application/json",
+                                              "User-Agent": UA})
         with urllib.request.urlopen(req, timeout=30) as resp:
             return resp.read(), "audio/mpeg"
