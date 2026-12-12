@@ -124,7 +124,8 @@ worker: it proves the machinery, not the model.
 | Commits the run produced | 4, one per task, merged after review | `git log --merges` |
 | Defects the checks found and that are fixed | 7 in the harness, 2 in the product | `docs/INCIDENTS.md`, this file |
 | Second pass: tasks run, merged, worktrees cleaned | 3 run, 3 merged after re-check, 7 worktrees cleaned | `logs/run-20261212-045258/MORNING-REVIEW.md` |
-| Cold clone to green, documented commands only | 6.2 s install with a warm pip cache, 0.4 s `make check` | run on 2026-12-12, reproduced below |
+| Cold clone to green, documented commands only | 6.5 s install with a warm pip cache, 8.0 s `make check` | run on 2026-12-12 at `e038630`, reproduced below |
+| The loop demonstrated end to end, including its refusals | 3 of 3 tasks behaved as documented in 10.6 s | `teamctl demo`, same cold clone |
 
 The cold-clone row is the one a reviewer will test, so it is measured rather than
 asserted:
@@ -132,9 +133,16 @@ asserted:
 ```bash
 git clone <repo> rwt && cd rwt
 python3 -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev,server]"     # 6.2 s here, with pip's wheel cache warm
-make check                         # 0.4 s: lint, the test suite, 6 evals
+pip install -e ".[dev,server]"     # 6.5 s here, with pip's wheel cache warm
+make check                         # 8.0 s: lint, the test suite, 6 evals
+teamctl demo                       # 10.6 s: one task lands, two are refused
 ```
+
+The install line is the one that mattered: without the optional speech extra the page
+still opens and can be typed into, but the microphone will not be understood. That was a
+real defect until `e038630` - the server answered the handshake with an error frame
+before the client said hello, so the session never became ready. It is fixed, and the
+cold clone above is what caught it.
 
 The defect count is the honest answer to "does the environment work". They were:
 
