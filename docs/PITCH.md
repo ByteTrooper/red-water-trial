@@ -1,5 +1,8 @@
 # The 10-minute pitch
 
+The slides are `docs/pitch-deck.pptx` (export: `docs/pitch-deck.pdf`), one slide per section
+below, so the deck and this script are the same thing. They are 16:9, sized for a screen share.
+
 Structure, the one sentence to land per section, and the artefact on screen for it.
 Times are for 10 minutes with about 2 minutes of Q&A left over.
 

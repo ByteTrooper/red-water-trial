@@ -66,7 +66,8 @@ turns, read five sentences aloud, press the reconnect test, in `before` mode and
   how long a check takes), read out of `logs/` instead of remembered.
 - `evidence.md` - every number with its log, and the rows still empty marked as empty.
 - `docs/PITCH.md`, `docs/LOOM-SCRIPTS.md` - what to say, in what order, with the artefact
-  on screen for each section.
+  on screen for each section. The pitch slides are `docs/pitch-deck.pptx`, one slide per
+  section of that script.
 
 ## What only you can do
 
