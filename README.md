@@ -56,7 +56,7 @@ Everything is chosen by env var, and every default needs no key:
 
 Keys, only if you use a hosted backend: `GROQ_API_KEY`, `SARVAM_API_KEY`,
 `DEEPGRAM_API_KEY`, `ELEVENLABS_API_KEY`, in the environment or in a `.env` file
-(gitignored). The model ids this code ships with, all checked with a live call on
+(gitignored; see [`docs/KEYS.md`](docs/KEYS.md)). The model ids this code ships with, all checked with a live call on
 2026-12-12: Groq `openai/gpt-oss-120b`, Sarvam LLM `sarvam-105b`, Sarvam TTS `bulbul:v3`
 with speaker `priya`, ElevenLabs `eleven_turbo_v2_5` with the premade voice `Sarah`.
 
