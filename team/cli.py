@@ -9,13 +9,23 @@ import sys
 import time
 from pathlib import Path
 
-from team import demo, review, selfcheck, stats
+from team import demo, doctor, review, selfcheck, stats
 from team.board import Board
 from team.runner import Runner
 
 # TEAM_REPO lets you point the CLI at another checkout (and lets the tests use a
 # throwaway repo instead of the one they are running in)
 REPO = Path(os.environ.get("TEAM_REPO") or Path(__file__).resolve().parent.parent)
+
+
+def cmd_doctor(args) -> int:
+    """What this machine has, and what to do about the rest."""
+    result = doctor.collect(REPO, agent=args.agent, needs_audio=args.audio)
+    if args.json:
+        print(json.dumps(result, indent=2))
+    else:
+        print(doctor.render(result))
+    return 0 if result["ok"] else 1
 
 
 def cmd_demo(args) -> int:
@@ -208,6 +218,12 @@ def main(argv=None) -> int:
     REPO = Path(os.environ.get("TEAM_REPO") or Path(__file__).resolve().parent.parent)
     ap = argparse.ArgumentParser(prog="teamctl", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
+
+    doc_p = sub.add_parser("doctor", help="preflight: what is installed, and what to install")
+    doc_p.add_argument("--agent", default="claude", help="which worker CLI to look for")
+    doc_p.add_argument("--audio", action="store_true", help="also look for the audio tools")
+    doc_p.add_argument("--json", action="store_true", help="machine-readable")
+    doc_p.set_defaults(fn=cmd_doctor)
 
     demo_p = sub.add_parser("demo", help="three tasks in a scratch clone: one lands, two are refused")
     demo_p.add_argument("--keep", action="store_true", help="keep the scratch clone and print its path")

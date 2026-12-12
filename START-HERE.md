@@ -15,6 +15,7 @@ screen. Everything else is linked from the bottom.
    the pitch.
 4. **See the loop work, in twelve seconds, without touching anything.**
    ```bash
+   teamctl doctor   # what is installed, and the command that fixes what is not
    teamctl demo
    ```
    Three throwaway tasks in a scratch clone: one lands, one is stopped by the gate, one

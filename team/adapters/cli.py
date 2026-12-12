@@ -37,6 +37,14 @@ class CliAdapter(Adapter):
         if not self.cmd:
             raise ValueError(f"no command for agent {self.agent!r}; set TEAM_AGENT_CMD")
 
+    def binary(self) -> str:
+        """The executable this adapter will call, for the preflight check."""
+        if not self.cmd:
+            return ""
+        probe = self.cmd.format(prompt_file="/dev/null", workdir=".")
+        parts = shlex.split(probe)
+        return parts[0] if parts else ""
+
     def run(self, role: str, task: dict, prompt: str, workdir: Path, timeout: int = 1800) -> Result:
         with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as fh:
             fh.write(prompt)
@@ -47,6 +55,10 @@ class CliAdapter(Adapter):
                                   text=True, timeout=timeout)
         except subprocess.TimeoutExpired:
             return Result(False, f"agent timed out after {timeout}s", "")
+        except OSError as exc:
+            binary = shlex.split(cmd)[0]
+            return Result(False, f"could not run {binary!r} ({exc.strerror}): install it, or "
+                                 "point TEAM_AGENT_CMD at the command that runs your worker", "")
         log = f"$ {cmd}\n--- stdout ---\n{proc.stdout}\n--- stderr ---\n{proc.stderr}"
         ok = proc.returncode == 0
         return Result(ok, f"agent exit {proc.returncode}", log)

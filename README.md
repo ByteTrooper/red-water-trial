@@ -62,6 +62,7 @@ teamctl run --adapter openai --model meta/muse-ember-1.1:free   # or any OpenAI-
 teamctl overnight --adapter cli --agent claude --max-minutes 240
 teamctl morning                    # print the morning review
 teamctl merge <task-id>            # reviewer's step: merge one task, re-checking first
+teamctl doctor                     # preflight: what this machine has, and what to install
 teamctl demo                       # three tasks in a scratch clone: one lands, two are refused
 teamctl stats                      # the environment's own numbers, read from logs/
 teamctl clean                      # remove worktrees of finished tasks
