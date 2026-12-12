@@ -1,12 +1,29 @@
 # Keys
 
-Short version: keys live in `.env`, `.env` is never committed, and nothing in the repo
-needs a key to run.
+Short version: keys live in an env file, no key is needed to run or test this repo, and
+the gitignore line stops a key being committed, not a program from reading it.
 
-## Where keys live
+## Two places to keep the env file
 
-`.env` in the repository root, created by copying `.env.example`. It is ignored by git,
-with these lines in `.gitignore`:
+**Outside the repo, which is the real boundary.** `~/.config/redwater/.env`, mode 0600,
+and export it into the process before launch:
+
+```bash
+set -a && source ~/.config/redwater/.env && set +a && make redwater
+```
+
+Checked, not assumed: with that file in place, `make redwater` serves and `/health`
+reports the backend it selected (`"llm":"groq"`), and `make providers` passes. Note the
+port: `make redwater` pins 8765, so `REDWATER_PORT` in that file is ignored there;
+`python -m redwater` honours it instead.
+
+**Inside the repo, as `.env` in the root**, which is a convention backed by an instruction
+that a coding agent does not read it. It is not an enforced boundary: anything running in
+this directory can open the file.
+
+## What the gitignore line does
+
+`.env` is ignored, so it cannot be committed by accident:
 
 ```
 # secrets never enter the repo
@@ -15,15 +32,16 @@ with these lines in `.gitignore`:
 !.env.example
 ```
 
-So `.env` and any `.env.<something>` are ignored, and `.env.example` is committed with
-empty values as the template. Confirm it on any clone:
+That covers `.env` (line 2) and `.env.<something>` (line 3), and keeps the committed
+template `.env.example` with empty values. Confirm on any clone:
 
 ```bash
 git check-ignore -v .env      # -> .gitignore:2:.env    .env
 git ls-files | grep '^\.env'  # -> .env.example only
 ```
 
-No `.env` has ever been committed to this repository.
+No `.env` has ever been committed to this repository. None of that stops a process with
+read access to the directory from reading the file.
 
 ## What each key turns on
 
@@ -41,16 +59,10 @@ If a key is missing or a model has been retired, the server does not fail: it fa
 to the rule brain or the browser voice and says so in the turn. `make providers` asks each
 configured provider whether it still answers, without printing any key.
 
-## Working with a coding agent
-
-When a coding agent (Claude Code or any other) is pointed at this repository, it is given
-the variable *names* and told they exist in `.env`. It is never given the values, and it
-never needs them: every test and eval runs without a key.
-
 ## If a key leaks
 
 1. Revoke it in the provider's console: Groq, Sarvam, Deepgram, ElevenLabs.
-2. Create a new one there and put it in `.env` on the machine that runs the server.
+2. Create a new one there and put it in the env file on the machine that runs the server.
 3. Run `make providers` to confirm the new key works.
 4. If the key was committed, it is in the git history whether or not the file is deleted
    now: revoking is the fix, and the history rewrite is optional cleanup afterwards.
