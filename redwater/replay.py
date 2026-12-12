@@ -71,7 +71,7 @@ class Replay:
         self.cfg = cfg
         self.mode = mode
         self.rate = rate
-        self.metrics = Metrics(cfg.log_path)
+        self.metrics = Metrics(cfg.log_path, cfg.db_path)
         self.session = Session(cfg, brain=build_brain("rules"), metrics=self.metrics,
                                mode=mode, source="harness", scenario=scenario)
         self.now = 0.0

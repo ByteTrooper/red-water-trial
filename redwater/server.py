@@ -4,7 +4,7 @@ Protocol (JSON both ways, one session per socket):
 
 client -> server
   {"type":"hello","mode":"before"|"after","persona":"secretary"}
-  {"type":"audio","pcm":"<b64 int16 mono>","playing":bool,"t":<ms>}
+  {"type":"audio","pcm":"<b64 int16 mono>","playing":bool,"t":<ms>,"ref":"<b64 playback, optional>"}
   {"type":"speech_end","t":<ms>}          client VAD says the user stopped
   {"type":"first_audio","t":<ms>}         first reply sound actually played
   {"type":"stop_ack","t":<ms>}            speaker is quiet
@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import time
 from pathlib import Path
 
@@ -42,12 +43,17 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     cfg = cfg or Config.load()
     app = FastAPI(title="Red Water")
     app.state.cfg = cfg
-    app.state.metrics = Metrics(cfg.log_path)
+    app.state.metrics = Metrics(cfg.log_path, cfg.db_path)
     # one recogniser for every socket, so a preloaded model is shared
     app.state.stt = Stt.build(cfg.stt, cfg.stt_model)
     # A conversation outlives a socket. Sessions are kept by client id for a short
     # window, so a dropped connection resumes the utterance instead of starting over.
     app.state.sessions: dict[str, tuple[Session, float]] = {}
+    # client id -> (session, socket that owns it): lets a returning client take over a
+    # session whose old socket the server has not noticed dying (half-open TCP)
+    # one recogniser for the process: a reconnect must not reload the model
+    app.state.stt = Stt.build(cfg.stt, cfg.stt_model)
+    app.state.live: dict[str, tuple[Session, WebSocket]] = {}
     # a live count of audio frames, so "is the microphone actually reaching me?" has an
     # answer that does not require reading the browser console
     app.state.frames = 0
@@ -82,6 +88,10 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         for key, (_, at) in list(app.state.sessions.items()):
             if now - at > cfg.session_buffer_s:
                 app.state.sessions.pop(key, None)
+        if client_id in app.state.live:
+            session, _ = app.state.live.pop(client_id)
+            session.on_drop()
+            return session, True
         if client_id in app.state.sessions:
             session, _ = app.state.sessions.pop(client_id)
             return session, True
@@ -141,6 +151,8 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                 if kind == "hello":
                     client_id = msg.get("client_id") or ""
                     session, resumed = _session_for(client_id)
+                    if client_id:
+                        app.state.live[client_id] = (session, sock)
                     session.mode = msg.get("mode", "after")
                     session.detector.mode = session.mode
                     if msg.get("persona"):
@@ -156,7 +168,8 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                     app.state.frames += 1
                     frames.append(pcm)
                     await emit(session.on_frame(pcm, bool(msg.get("playing")),
-                                                now_ms(msg.get("t"))))
+                                                now_ms(msg.get("t")),
+                                                base64.b64decode(msg.get("ref", ""))))
                 elif kind == "speech_end":
                     t_start = time.perf_counter()
                     await emit(session.on_speech_end(now_ms(msg.get("t"))))
@@ -225,8 +238,11 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         except WebSocketDisconnect:
             if session is None:
                 return
+            if client_id and app.state.live.get(client_id, (None, None))[1] is not sock:
+                return  # a newer socket took this session over
             session.on_drop()
             if client_id:
+                app.state.live.pop(client_id, None)
                 app.state.sessions[client_id] = (session, time.monotonic())
             else:
                 session.finalise()
@@ -246,4 +262,5 @@ def main(port: int | None = None) -> None:
     app = create_app(cfg)
     if cfg.stt == "local" and local_available()[0]:
         app.state.stt.preload()  # first turn must not pay the model load
-    uvicorn.run(app, host="127.0.0.1", port=port or cfg.port, log_level="info")
+    # loopback unless told otherwise; a container needs 0.0.0.0 to publish the port
+    uvicorn.run(app, host=os.environ.get("REDWATER_HOST", "127.0.0.1"), port=port or cfg.port, log_level="info")

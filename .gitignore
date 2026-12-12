@@ -22,3 +22,4 @@ logs/raw/
 
 # os noise
 .DS_Store
+models/

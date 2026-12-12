@@ -16,6 +16,7 @@ and in the offline replay harness.
 from __future__ import annotations
 
 import math
+import os
 import struct
 from collections import deque
 from dataclasses import dataclass, field
@@ -100,3 +101,9 @@ class Detector:
             self._speaking = False
             self._rise_start_ms = None
         return None
+
+
+# Python stays the reference; REDWATER_CORE=rust swaps in the compiled port.
+PyDetector, py_frame_rms = Detector, frame_rms
+if os.environ.get("REDWATER_CORE", "").lower() == "rust":
+    from redwater_core import Detector, frame_rms  # noqa: F811

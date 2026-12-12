@@ -40,3 +40,20 @@ Keys go in `.env`, which is gitignored, never in the repo and never in a commit.
 The Pi is a remote desktop, so the audio devices are the Pi's, not yours: check that it
 has a microphone before promising a voice demo on it. If it does not, run the browser on
 the laptop and say plainly which machine produced which number.
+
+## Install as a service (Pi, headless)
+
+```bash
+sudo useradd -r -m -G audio redwater
+sudo install -d -o redwater /opt/redwater /var/cache/redwater /etc/redwater
+sudo cp -r . /opt/redwater && cd /opt/redwater && sudo -u redwater python3 -m venv venv \
+  && sudo -u redwater venv/bin/pip install -e ".[server,stt]" numpy
+sudo install -m 0600 -o redwater /dev/null /etc/redwater/redwater.env   # REDWATER_* and keys
+sudo cp deploy/redwater.service /etc/systemd/system/ && sudo systemctl enable --now redwater
+curl -s localhost:8765/health        # journalctl -u redwater -f for the log
+```
+
+It restarts on any exit and preloads the speech model on start. The server listens on
+loopback only. Network drops are handled by the client reconnecting with the same
+`client_id` within `session_buffer_s` (30 s); `python scripts/drop_harness.py` checks it.
+Echo: send the playback frame as `ref` with each `audio` message to enable cancellation.

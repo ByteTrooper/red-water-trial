@@ -54,13 +54,22 @@ class Row:
 
 
 class Metrics:
-    def __init__(self, path: str | Path = "logs/metrics.jsonl"):
+    def __init__(self, path: str | Path = "logs/metrics.jsonl", db: str | Path | None = None):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.sink = None
+        if db:
+            try:
+                from .metricsdb import Sink
+                self.sink = Sink(db)
+            except Exception:
+                pass  # JSONL alone is enough
 
     def write(self, row: Row) -> Row:
         with self.path.open("a") as fh:
             fh.write(json.dumps(row.as_dict()) + "\n")
+        if self.sink:
+            self.sink.put(row.as_dict())
         return row
 
     def rows(self) -> list[dict]:

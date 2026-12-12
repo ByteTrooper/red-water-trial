@@ -64,6 +64,19 @@ async def drive(port: int) -> dict:
         except asyncio.TimeoutError:
             return out
 
+    async def until(ws, kind: str, limit: float = 10.0) -> list[dict]:
+        # waits for the event, not a fixed time: a slow CPU only delays it
+        out = []
+        try:
+            while True:
+                ev = json.loads(await asyncio.wait_for(ws.recv(), timeout=limit))
+                out.append(ev)
+                seen.append(ev)
+                if ev["type"] == kind:
+                    return out
+        except asyncio.TimeoutError:
+            return out
+
     async with websockets.connect(f"ws://127.0.0.1:{port}/ws") as ws:
         await ws.send(json.dumps({"type": "hello", "mode": "after"}))
         await drain(ws, 0.5)
@@ -72,7 +85,7 @@ async def drive(port: int) -> dict:
         t_end = 10_000.0
         await ws.send(json.dumps({"type": "speech_end", "t": t_end}))
         await ws.send(json.dumps({"type": "text", "text": "Red Water, summarise the meeting"}))
-        await drain(ws, 0.6)
+        await until(ws, "speak")
         await ws.send(json.dumps({"type": "first_audio", "t": t_end + 120}))
         await drain(ws, 0.4)
 
@@ -85,6 +98,8 @@ async def drive(port: int) -> dict:
             await ws.send(json.dumps({"type": "audio", "pcm": burst(32), "playing": True,
                                       "t": t_cut + i * 32}))
             stopped += [e for e in await drain(ws, 0.5) if e["type"] == "stop"]
+            if stopped:
+                break
         await ws.send(json.dumps({"type": "stop_ack", "t": t_cut + 45}))
         await drain(ws, 0.4)
 

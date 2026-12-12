@@ -34,3 +34,14 @@ def test_rows_without_a_metric_do_not_create_fake_zeros(tmp_path):
     m.write(Row(scenario="x", mode="after"))
     s = m.summary()["x|after"]
     assert s["stop"] is None and s["response"] is None
+
+
+def test_sqlite_sink_matches_jsonl_summary(tmp_path):
+    from redwater.metricsdb import evidence
+    m = Metrics(tmp_path / "m.jsonl", db=tmp_path / "m.db")
+    for v in (100, 200, 300, 400):
+        m.write(Row(scenario="r", mode="before", response_ms=v))
+    m.sink.flush()
+    e = evidence(tmp_path / "m.db")["r|before"]
+    assert e == {"n": 4, "median": 250.0, "p95": 400.0}
+    assert m.summary()["r|before"]["response"]["median"] == e["median"]

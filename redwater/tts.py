@@ -9,9 +9,11 @@ which tools you used and what they cost.
 from __future__ import annotations
 
 import base64
+import io
 import json
 import os
 import urllib.request
+import wave
 
 
 class Tts:
@@ -25,6 +27,8 @@ class Tts:
     def build(cls, kind: str) -> Tts:
         if kind == "browser":
             return BrowserTts()
+        if kind == "piper":
+            return PiperTts()
         if kind == "sarvam":
             return SarvamTts()
         if kind == "elevenlabs":
@@ -37,6 +41,23 @@ class BrowserTts(Tts):
 
     def synthesize(self, text: str):
         return None
+
+
+class PiperTts(Tts):
+    """Offline neural voice for a headless device: no browser, no network."""
+    name = "piper"
+
+    def __init__(self, model: str | None = None):
+        from piper import PiperVoice  # imported here so other backends need no piper
+
+        path = model or os.environ.get("REDWATER_PIPER_MODEL", "models/en_US-lessac-low.onnx")
+        self.voice = PiperVoice.load(path)  # loaded once; reloading costs ~0.3s a reply
+
+    def synthesize(self, text: str):
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as w:
+            self.voice.synthesize_wav(text, w)
+        return buf.getvalue(), "audio/wav"
 
 
 class SarvamTts(Tts):

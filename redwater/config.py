@@ -22,7 +22,7 @@ def _load_dotenv(path: str | Path = ".env") -> None:
 class Config:
     stt: str = "local"          # local | deepgram | sarvam | injected
     llm: str = "rules"          # rules | groq | sarvam
-    tts: str = "browser"        # browser | sarvam | elevenlabs
+    tts: str = "browser"        # browser | piper | sarvam | elevenlabs
     stt_model: str = "tiny.en"
     wake_phrase: str = "red water"
     vad_threshold: float = 0.020      # RMS, adaptive floor sits below this
@@ -31,6 +31,7 @@ class Config:
     session_buffer_s: float = 30.0    # how long an interrupted/dropped session survives
     port: int = 8765
     log_path: str = "logs/metrics.jsonl"
+    db_path: str = ""           # optional SQLite copy of the metrics, empty = off
 
     @classmethod
     def load(cls) -> Config:
@@ -41,4 +42,5 @@ class Config:
             tts=os.environ.get("REDWATER_TTS", "browser"),
             stt_model=os.environ.get("REDWATER_STT_MODEL", "tiny.en"),
             port=int(os.environ.get("REDWATER_PORT", "8765")),
+            db_path=os.environ.get("REDWATER_DB", ""),
         )

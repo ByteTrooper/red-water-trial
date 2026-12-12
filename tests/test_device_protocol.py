@@ -109,3 +109,30 @@ def test_a_spoken_turn_logs_the_stage_split(tmp_path, served_app):
     row = next(json.loads(x) for x in log.read_text().splitlines() if "stage_timing" in x)
     assert all(row[k] >= 0 for k in ("stt_ms", "reply_ms", "tts_ms", "total_ms"))
     assert row["total_ms"] >= row["stt_ms"]
+
+
+def test_a_returning_client_takes_over_a_half_open_session(tmp_path, served_app):
+    """The old socket never closed (black-holed network): the new one must still resume."""
+    import websockets
+
+    from redwater.config import Config
+    from redwater.server import create_app
+
+    server, port = served_app(create_app(Config(log_path=str(tmp_path / "m.jsonl"))))
+
+    async def scenario():
+        url = f"ws://127.0.0.1:{port}/ws"
+        hello = json.dumps({"type": "hello", "mode": "after", "client_id": "half-open"})
+        old = await websockets.connect(url)
+        await old.send(hello)
+        await old.recv()
+        await old.send(json.dumps({"type": "text", "text": "Red Water, summarise the meeting"}))
+        while json.loads(await old.recv())["type"] != "speak":
+            pass
+        async with websockets.connect(url) as new:  # `old` is still open
+            await new.send(hello)
+            assert json.loads(await new.recv())["resumed_session"] is True
+            assert json.loads(await new.recv())["type"] == "resumed"
+        await old.close()
+
+    asyncio.run(scenario())

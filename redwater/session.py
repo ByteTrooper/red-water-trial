@@ -48,7 +48,7 @@ class Session:
         self.cfg = cfg or Config()
         self.brain = brain if brain is not None else __import__(
             "redwater.brain", fromlist=["build"]).build(self.cfg.llm)
-        self.metrics = metrics or Metrics(self.cfg.log_path)
+        self.metrics = metrics or Metrics(self.cfg.log_path, self.cfg.db_path)
         self.clock = clock
         self.mode = mode
         self.source = source
@@ -59,6 +59,7 @@ class Session:
         self.detector = Detector(threshold=self.cfg.vad_threshold,
                                  hangover_frames=self.cfg.vad_hangover_frames, mode=mode)
         self.tools = MockTools()
+        self.aec = None
         self.state = IDLE
         self.pending = Pending()
         self.turns: list[Turn] = []
@@ -119,7 +120,12 @@ class Session:
         self._t_speech_end = t_ms
         return [self._ev("listening_done", t_ms=t_ms)]
 
-    def on_frame(self, pcm: bytes, playing: bool, t_ms: float) -> list[dict]:
+    def on_frame(self, pcm: bytes, playing: bool, t_ms: float, ref: bytes = b"") -> list[dict]:
+        if ref:  # the device's own playback for this frame: subtract our echo first
+            if self.aec is None:
+                from redwater.aec import Aec
+                self.aec = Aec()
+            pcm = self.aec.process(pcm, ref)
         rms = frame_rms(pcm) if pcm else 0.0
         ev = self.detector.observe(rms, playing, t_ms)
         if ev is None:

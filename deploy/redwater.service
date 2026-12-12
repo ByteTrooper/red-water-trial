@@ -1,0 +1,31 @@
+[Unit]
+Description=Red Water voice device server
+After=network-online.target sound.target
+Wants=network-online.target
+# keep retrying forever instead of giving up after 5 fast restarts
+StartLimitIntervalSec=0
+
+[Service]
+User=redwater
+WorkingDirectory=/opt/redwater
+# keys and settings live here, mode 0600, never in the repo
+EnvironmentFile=/etc/redwater/redwater.env
+# load the speech model before listening, so a restart does not cost the first user seconds
+Environment=REDWATER_PRELOAD=1
+ExecStart=/opt/redwater/venv/bin/python -m redwater
+Restart=always
+RestartSec=2
+SupplementaryGroups=audio
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# metrics log and model cache are the only places it writes
+ReadWritePaths=/opt/redwater/logs /var/cache/redwater
+Environment=HF_HOME=/var/cache/redwater
+
+[Install]
+WantedBy=multi-user.target

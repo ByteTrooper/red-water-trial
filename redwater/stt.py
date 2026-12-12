@@ -3,7 +3,8 @@
 `injected` is for tests and for the replay harness: the transcript is supplied
 with the audio, so a measurement of the *rest* of the pipeline is not polluted by
 a model we cannot install everywhere. `local` is faster-whisper, which runs on a
-laptop and on the Pi 5 with no key. `deepgram` and `sarvam` are the cloud upgrade.
+laptop and on the Pi 5 with no key. `sherpa` (streaming), `vosk` and `whispercpp` are ARM-friendly local options
+(models in models/, see results/stt.md). `deepgram` and `sarvam` are the cloud upgrade.
 
 Nothing here invents a transcript: if a backend is unavailable, `transcribe`
 raises, and the session reports that instead of pretending to have heard you.
@@ -43,6 +44,12 @@ class Stt:
             return InjectedStt()
         if kind == "local":
             return LocalWhisper(model)
+        if kind == "sherpa":
+            return SherpaStt()
+        if kind == "vosk":
+            return VoskStt()
+        if kind == "whispercpp":
+            return WhisperCppStt()
         if kind == "deepgram":
             return DeepgramStt()
         if kind == "sarvam":
@@ -114,6 +121,87 @@ class LocalWhisper(Stt):
         segments, _ = self._load().transcribe(audio, language="en", vad_filter=True,
                                               beam_size=1)
         return " ".join(s.text.strip() for s in segments).strip()
+
+
+def _model_dir(env: str, default: str) -> str:
+    # models are downloaded by hand into the git-ignored models/ folder
+    return os.environ.get(env, os.path.join("models", default))
+
+
+def _f32(pcm: bytes):
+    import numpy as np
+
+    return np.frombuffer(pcm, dtype=np.int16).astype("float32") / 32768.0
+
+
+class SherpaStt(Stt):
+    """Streaming zipformer (sherpa-onnx). `feed` decodes while the user still talks,
+    so only the tail is left to do at end of speech."""
+    name = "sherpa"
+
+    def __init__(self, d: str | None = None):
+        import glob
+
+        import sherpa_onnx
+
+        d = d or _model_dir("REDWATER_SHERPA_DIR", "sherpa-onnx-streaming-zipformer-en-20M-2023-02-17")
+        def one(part: str, q: str) -> str:  # model releases differ only in file suffix
+            return glob.glob(f"{d}/{part}-*{q}.onnx")[0] if q else \
+                [f for f in glob.glob(f"{d}/{part}-*.onnx") if "int8" not in f][0]
+
+        self._r = sherpa_onnx.OnlineRecognizer.from_transducer(
+            tokens=f"{d}/tokens.txt", encoder=one("encoder", ".int8"),
+            decoder=one("decoder", ""), joiner=one("joiner", ".int8"),
+            num_threads=2, decoding_method="greedy_search")
+        self._s = self._r.create_stream()
+
+    def feed(self, pcm: bytes, sample_rate: int = 16000) -> None:
+        self._s.accept_waveform(sample_rate, _f32(pcm))
+        while self._r.is_ready(self._s):
+            self._r.decode_stream(self._s)
+
+    def finish(self) -> str:
+        self._s.accept_waveform(16000, [0.0] * 8000)  # flush the right context
+        self._s.input_finished()
+        while self._r.is_ready(self._s):
+            self._r.decode_stream(self._s)
+        text = self._r.get_result(self._s)
+        self._s = self._r.create_stream()
+        return (text if isinstance(text, str) else text.text).strip()
+
+    def transcribe(self, pcm: bytes, sample_rate: int = 16000) -> str:
+        self.feed(pcm, sample_rate)
+        return self.finish()
+
+
+class VoskStt(Stt):
+    name = "vosk"
+
+    def __init__(self, d: str | None = None):
+        import vosk
+
+        vosk.SetLogLevel(-1)
+        self._m = vosk.Model(d or _model_dir("REDWATER_VOSK_DIR", "vosk-model-small-en-us-0.15"))
+
+    def transcribe(self, pcm: bytes, sample_rate: int = 16000) -> str:
+        import vosk
+
+        r = vosk.KaldiRecognizer(self._m, sample_rate)
+        r.AcceptWaveform(pcm)
+        return json.loads(r.FinalResult()).get("text", "").strip()
+
+
+class WhisperCppStt(Stt):
+    name = "whispercpp"
+
+    def __init__(self, path: str | None = None):
+        from pywhispercpp.model import Model
+
+        self._m = Model(path or _model_dir("REDWATER_WHISPERCPP_MODEL", "ggml-tiny.en.bin"),
+                        n_threads=4, print_progress=False, print_realtime=False)
+
+    def transcribe(self, pcm: bytes, sample_rate: int = 16000) -> str:
+        return " ".join(s.text.strip() for s in self._m.transcribe(_f32(pcm))).strip()
 
 
 class _HttpStt(Stt):
