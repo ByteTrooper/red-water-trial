@@ -58,7 +58,8 @@ class WakeGate:
             return False
         for i in range(len(words) - n + 1):
             window = words[i : i + n]
-            if all(_levenshtein(w, p) <= self.max_edits for w, p in zip(window, pt)):
+            # one edit across the whole phrase, so "read later" (two edits) stays quiet
+            if sum(_levenshtein(w, p) for w, p in zip(window, pt)) <= self.max_edits:
                 return True
         # collapsed form: "redwater"
         if n == 2:

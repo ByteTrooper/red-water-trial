@@ -40,3 +40,9 @@ def test_strip_wake_leaves_the_instruction():
 
 def test_normalize_is_stable():
     assert normalize("Red  Water!!") == "red water"
+
+
+def test_two_small_errors_do_not_add_up_to_a_wake():
+    gate = WakeGate()
+    for line in ("i will read later", "bed later tonight"):
+        assert gate.check(line)[0] is False, line
