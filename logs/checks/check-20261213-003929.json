@@ -1,0 +1,26 @@
+{
+  "ok": false,
+  "summary": "lint=FAIL",
+  "results": [
+    {
+      "check": "lint",
+      "passed": false,
+      "ms": 21,
+      "tail": [
+        "6 | from dataclasses import dataclass",
+        "7 | from pathlib import Path",
+        "  |",
+        "help: Remove unused import: `shutil`",
+        "  |",
+        "4 | import os",
+        "  - import shutil  # injected, unused",
+        "5 | from dataclasses import dataclass",
+        "  |",
+        "",
+        "Found 1 error.",
+        "[*] 1 fixable with `--fix`."
+      ]
+    }
+  ],
+  "at": 1797102569.1771808
+}

@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-13T00:37:57",
+  "at": "2026-12-13T00:39:29",
   "rows": [
     {
       "n": 1,
@@ -30,6 +30,76 @@
       "exit": 1,
       "summary": "F",
       "seconds": 12.1
+    },
+    {
+      "n": 4,
+      "defect": "persona router always secretary",
+      "file": "redwater/personas.py",
+      "result": "caught",
+      "note": "",
+      "exit": 1,
+      "summary": "F",
+      "seconds": 12.1
+    },
+    {
+      "n": 5,
+      "defect": "summary loses decisions",
+      "file": "redwater/summary.py",
+      "result": "caught",
+      "note": "",
+      "exit": 1,
+      "summary": "F",
+      "seconds": 12.1
+    },
+    {
+      "n": 6,
+      "defect": "approval never executes the action",
+      "file": "redwater/tools.py",
+      "result": "caught",
+      "note": "",
+      "exit": 1,
+      "summary": "F",
+      "seconds": 12.2
+    },
+    {
+      "n": 7,
+      "defect": "reconnect loses the conversation",
+      "file": "redwater/server.py",
+      "result": "caught",
+      "note": "",
+      "exit": 1,
+      "summary": "F",
+      "seconds": 12.1
+    },
+    {
+      "n": 8,
+      "defect": "merge path skips the gate",
+      "file": "team/cli.py",
+      "result": "MISSED",
+      "note": "",
+      "exit": 0,
+      "summary": "p",
+      "seconds": 12.3
+    },
+    {
+      "n": 9,
+      "defect": "stop clock reports zero",
+      "file": "redwater/session.py",
+      "result": "caught",
+      "note": "",
+      "exit": 1,
+      "summary": "F",
+      "seconds": 12.2
+    },
+    {
+      "n": 10,
+      "defect": "lint is broken",
+      "file": "redwater/config.py",
+      "result": "caught",
+      "note": "",
+      "exit": 1,
+      "summary": "F",
+      "seconds": 0.1
     }
   ]
 }
