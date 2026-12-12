@@ -41,3 +41,14 @@ def test_board_file_stays_valid_json(tmp_path: Path):
     board = Board(tmp_path / "board.json")
     board.add("x", "builder", ["a.py"])
     json.loads((tmp_path / "board.json").read_text())
+
+
+def test_scope_match_is_exact_glob_or_directory():
+    from team.board import in_scope
+    assert in_scope("redwater/wake.py", ["redwater/wake.py"])
+    assert in_scope("redwater/a.py", ["redwater/*.py"])
+    assert in_scope("docs/x/y.md", ["docs/"])
+    # a prefix of a name, or a bare star, must not widen the claim
+    assert not in_scope("redwater/wake.py.bak", ["redwater/wake.py"])
+    assert not in_scope("secrets.env", ["*.md"])
+    assert not in_scope("other/a.md", ["docs/*.md"])

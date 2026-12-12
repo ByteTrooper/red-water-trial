@@ -14,7 +14,7 @@ from pathlib import Path
 from team import selfcheck, worktree
 from team.adapters import get_adapter
 from team.agents import build_prompt
-from team.board import LEASE_TTL_SECONDS, REVIEW, Board
+from team.board import LEASE_TTL_SECONDS, REVIEW, Board, in_scope
 
 MAX_ATTEMPTS = 2
 
@@ -91,7 +91,7 @@ class Runner:
         changed = worktree.changed_files(wt)
         outside = [f for f in changed
                    if not f.startswith("logs/")            # evidence is always allowed
-                   and not any(f == pat or f.startswith(pat.rstrip("*")) for pat in claimed.files)]
+                   and not in_scope(f, claimed.files)]
         check = selfcheck.run(wt, checks=self.checks)
         commit = ""
         if result.ok and check["ok"] and not outside:

@@ -74,6 +74,12 @@ def _overlaps(a: list[str], b: list[str]) -> bool:
     return False
 
 
+def in_scope(path: str, patterns: list[str]) -> bool:
+    """A changed file is in scope if a claimed glob or directory covers it."""
+    return any(path == p or fnmatch.fnmatch(path, p) or path.startswith(p.rstrip("/") + "/")
+               for p in patterns)
+
+
 class Board:
     def __init__(self, path: str | Path = "team/board.json"):
         self.path = Path(path)

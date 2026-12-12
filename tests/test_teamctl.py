@@ -123,6 +123,32 @@ def test_merge_only_accepts_a_task_in_review_and_cleans_up(tmp_path, monkeypatch
     assert not (repo / ".wt" / task["id"]).exists()
 
 
+def test_merge_is_refused_and_undone_when_the_combined_tree_fails(tmp_path, monkeypatch):
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("TEAM_REPO", str(repo))
+    monkeypatch.chdir(repo)
+    monkeypatch.setattr(cli, "Runner", _runner_with_ok_gate())
+    cli.main(["plan"])
+    cli.main(["run", "--parallel", "2", "--rounds", "1"])
+    board = json.loads((repo / "team" / "board.json").read_text())
+    task = next(t for t in board["tasks"] if t["status"] == "review")
+
+    # green in the task's own tree, red once merged into the repo
+    def gate(tree, *a, **k):
+        ok = str(tree) != str(repo)
+        return {"ok": ok, "summary": "stub", "results": []}
+    monkeypatch.setattr(cli.selfcheck, "run", gate)
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=str(repo), capture_output=True,
+                          text=True).stdout
+    status = ["git", "status", "--porcelain", "--untracked-files=no"]
+    dirty = subprocess.run(status, cwd=str(repo), capture_output=True, text=True).stdout
+    assert cli.main(["merge", task["id"]]) == 1
+    now = subprocess.run(["git", "rev-parse", "HEAD"], cwd=str(repo), capture_output=True,
+                         text=True).stdout
+    assert now == head
+    assert subprocess.run(status, cwd=str(repo), capture_output=True, text=True).stdout == dirty
+
+
 def test_overnight_accepts_a_stop_time_instead_of_minutes(tmp_path, monkeypatch):
     repo = _repo(tmp_path)
     monkeypatch.setenv("TEAM_REPO", str(repo))

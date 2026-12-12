@@ -106,12 +106,21 @@ def cmd_merge(args) -> int:
             print(f"  {r['check']}: {r['passed']} {r['tail'][-1] if r['tail'] else ''}")
         return 1
 
-    merged = subprocess.run(["git", "merge", "--no-ff", "-m",
-                             f"Merge {task.branch} (reviewed: check green)", task.branch],
-                            cwd=str(REPO), capture_output=True, text=True)
+    def git(*a):
+        return subprocess.run(["git", *a], cwd=str(REPO), capture_output=True, text=True)
+
+    # merge uncommitted so the gate can judge the combined tree before it lands
+    merged = git("merge", "--no-ff", "--no-commit", task.branch)
     if merged.returncode != 0:
+        git("merge", "--abort")
         print(f"merge failed, resolve by hand:\n{merged.stdout}\n{merged.stderr}")
         return 1
+    after = selfcheck.run(REPO)
+    if not after["ok"]:
+        git("merge", "--abort")
+        print(f"refusing to merge {task.id}: the combined tree fails ({after['summary']})")
+        return 1
+    git("commit", "-q", "-m", f"Merge {task.branch} (reviewed: check green)")
     board.update(task.id, status="done")
     print(f"merged {task.branch} into the current branch; {task.id} is done")
     return 0
