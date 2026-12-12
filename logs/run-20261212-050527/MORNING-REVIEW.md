@@ -1,4 +1,4 @@
-# Morning review - 2026-12-12 05:05
+# Morning review - 2026-12-12 10:20
 
 Run: `run-20261212-050527`  Worker: **deterministic stub, no model**  Tasks finished: 1  ready for review: 1  blocked: 0
 
@@ -11,7 +11,19 @@ Run: `run-20261212-050527`  Worker: **deterministic stub, no model**  Tasks fini
 
 ## Commits on agent branches
 
-- `+ agent/t-60feed81`
+
+## The last few runs
+
+| run                    | tasks | review | stopped | worker |
+| --- | --- | --- | --- | --- |
+| `run-20261212-045126` | 0 | 0 | 0 | unknown |
+| `run-20261212-045258` | 3 | 3 | 0 | deterministic stub, no model |
+| `run-20261212-050230` | 9 | 2 | 7 | deterministic stub, no model |
+| `run-20261212-050406` | 0 | 0 | 0 | deterministic stub, no model |
+| `run-20261212-050415` | 5 | 2 | 3 | deterministic stub, no model |
+| `run-20261212-050527` | 1 | 1 | 0 | deterministic stub, no model |
+
+A stopped task is the environment working: read its reason before reading it as a failure.
 
 ## Board now
 
@@ -28,7 +40,7 @@ t-97405b59   archived builder   stub-736     Write the roadmap from the evidence
 t-a08ee9e1   done     builder   stub-912     Write the architecture note
 t-ed569557   done     builder   stub-688     Write the data and privacy note
 t-06b28c6f   done     builder   stub-096     Write the evals guide
-t-60feed81   review   builder   stub-608     Write the limits note
+t-60feed81   done     builder   stub-608     Write the limits note
 t-6b8aad95   done     builder   stub-240     Write the on-device runbook
 ```
 

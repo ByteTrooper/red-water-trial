@@ -6,6 +6,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from team import stats
 from team.board import Board
 
 
@@ -66,6 +67,15 @@ def build(repo: str | Path, run_id: str | None = None) -> str:
         lines.append(f"- `{b}`")
         for line in stat.splitlines()[-3:]:
             lines.append(f"  - {line.strip()}")
+
+    lines += ["", "## The last few runs", "",
+              f"| {'run':<22} | tasks | review | stopped | worker |",
+              "| --- | --- | --- | --- | --- |"]
+    for row in stats.collect(repo)["per_run"][-6:]:
+        lines.append(f"| `{row['run']}` | {row['tasks']} | {row['review']} | {row['stopped']} "
+                     f"| {row['worker']} |")
+    lines += ["", "A stopped task is the environment working: read its reason before reading it "
+                  "as a failure."]
 
     lines += ["", "## Board now", "", "```", board.render(), "```"]
     lines += [
