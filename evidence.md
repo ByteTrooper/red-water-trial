@@ -69,6 +69,29 @@ The three "not measured yet" rows are the ones the brief asks for that need a sp
 and a microphone. They are wired, logged and displayed; they have not been run on a
 device yet. Section *How to fill the device rows* below is the exact procedure.
 
+## Dataset and simulated-room checks (laptop, simulated, not a device)
+
+Run on the build laptop (x86), outside the repo; scripts and audio are not committed.
+Speech is public LibriSpeech and DEMAND noise plus locally synthesised voices. None of
+it is the Pi 5, a real microphone or a real room, so read these as "does the logic hold
+up", not "how it sounds on the device".
+
+| Check | Result | Limits |
+| --- | --- | --- |
+| Speech recognition, LibriSpeech test-clean, 2,620 clips, `tiny.en` | 6.7% word error, median 0.067x real time | numbers spelled out count as errors |
+| Same, 100-clip sample: test-other / kitchen noise 10 dB / traffic noise 5 dB | 15.5% / 6.9% / 9.2% | one sample, one noise level each |
+| Streaming 20M model, same sample (clean) | 27.0% word error, so not the default | |
+| Wake phrase on spoken audio, 40 clips (clean / kitchen / traffic) | 38 / 37 / 37 of 40 woke | one synthetic voice family; 2 misses are a run-together phrase |
+| Wrongly woken by 24 decoy phrases + 200 real room-talk clips, each noise condition | 0 of 672 | decoys are few |
+| Echo alone falsely stops the device (echo 6 dB below the user, canceller already tuned) | 0/9 | made-up room, 9 runs |
+| Real talk-over stops the device (same case) | 9/9, median 120 ms | detector time only |
+| Same, first reply in a new room, echo as loud as the user | 4/9 false stops, 5/9 talk-over stops | canceller needs a few seconds to learn |
+| Same, no echo cancelling, echo 6 dB below the user | 6/9 false stops, 3/9 talk-over stops | |
+| User's words after cancelling, echo as loud as the user | 9.4% word error (34.4% on the raw mic) | 10 clips |
+
+Known gaps: a near-miss such as "fed water" still wakes it (one edit from the phrase),
+and the first reply in a new room is the weak spot for the echo canceller.
+
 ## Where the latency actually goes
 
 The response-time budget, measured on this machine rather than guessed:
