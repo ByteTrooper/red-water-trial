@@ -47,6 +47,11 @@ class StubAdapter(Adapter):
                               "\n".join(log))
             p = workdir / rel
             p.parent.mkdir(parents=True, exist_ok=True)
+            existing = p.read_text() if p.exists() else ""
+            if text and text in existing:
+                # a re-run of the backlog must not stack the same paragraph twice
+                log.append(f"[stub] {rel} already has this block; left it alone")
+                continue
             with p.open("a") as fh:
                 fh.write(text)
             written.append(rel)

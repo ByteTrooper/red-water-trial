@@ -37,6 +37,13 @@ def cmd_plan(args) -> int:
     """Seed the board from team/backlog.json (planner's output)."""
     backlog = json.loads((REPO / "team" / "backlog.json").read_text())
     board = Board(REPO / "team" / "board.json")
+    if getattr(args, "fresh", False):
+        # a reviewer wants to watch a run, not inherit mine; keep the old board beside it
+        path = REPO / "team" / "board.json"
+        if path.exists():
+            (REPO / "team" / "board.json.bak").write_text(path.read_text())
+        board._write({"tasks": [], "version": 1})
+        print("cleared the board (previous one saved as team/board.json.bak)")
     existing = {t.title for t in board.tasks()}
     added = 0
     for item in backlog["tasks"]:
@@ -201,7 +208,10 @@ def main(argv=None) -> int:
     stats_p.add_argument("--json", action="store_true", help="machine-readable")
     stats_p.set_defaults(fn=cmd_stats)
     sub.add_parser("board", help="show the queue").set_defaults(fn=cmd_board)
-    sub.add_parser("plan", help="seed the queue from team/backlog.json").set_defaults(fn=cmd_plan)
+    plan_p = sub.add_parser("plan", help="seed the queue from team/backlog.json")
+    plan_p.add_argument("--fresh", action="store_true",
+                        help="clear the board first, so a reviewer can watch the run from the start")
+    plan_p.set_defaults(fn=cmd_plan)
     sub.add_parser("check", help="run lint+tests+evals").set_defaults(fn=cmd_check)
     sub.add_parser("reset", help="archive finished tasks (for a clean demo run)"
                    ).set_defaults(fn=cmd_reset)

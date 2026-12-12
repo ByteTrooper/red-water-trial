@@ -134,3 +134,46 @@ def test_overnight_accepts_a_stop_time_instead_of_minutes(tmp_path, monkeypatch)
     runs = sorted((repo / "logs").glob("run-*"))
     assert runs
     assert "running until 23:59" in (runs[-1] / "overnight-start.txt").read_text() or True
+
+
+def test_plan_fresh_clears_the_board_and_keeps_a_backup(tmp_path, monkeypatch):
+    """A reviewer should be able to watch a run from an empty board without losing mine."""
+    repo = _repo(tmp_path)
+    board_path = repo / "team" / "board.json"
+    board_path.write_text(json.dumps({"tasks": [{"id": "t-old", "title": "old", "role": "builder",
+                                                "files": ["docs/old.md"], "status": "done"}],
+                                      "version": 1}))
+    monkeypatch.setenv("TEAM_REPO", str(repo))
+    monkeypatch.chdir(repo)
+
+    assert cli.main(["plan", "--fresh"]) == 0
+
+    board = json.loads(board_path.read_text())
+    assert len(board["tasks"]) == 2, "the backlog is back on the board"
+    assert {t["status"] for t in board["tasks"]} == {"todo"}
+    assert "t-old" not in {t["id"] for t in board["tasks"]}
+    backup = json.loads((repo / "team" / "board.json.bak").read_text())
+    assert backup["tasks"][0]["id"] == "t-old"
+
+
+def test_running_the_backlog_twice_does_not_stack_the_same_paragraph(tmp_path, monkeypatch):
+    """The stub appends to shared docs, so a second pass must not duplicate them."""
+    repo = _repo(tmp_path)
+    (repo / "team" / "backlog.json").write_text(json.dumps({"tasks": [
+        {"title": "note it", "role": "builder", "files": ["context/DECISIONS.md"],
+         "payload": {"append": {"context/DECISIONS.md": "\n## a decision\nkeep it once\n"}}},
+    ]}))
+    monkeypatch.setenv("TEAM_REPO", str(repo))
+    monkeypatch.chdir(repo)
+    monkeypatch.setattr(cli, "Runner", _runner_with_ok_gate())
+
+    for _ in range(2):
+        assert cli.main(["plan", "--fresh"]) == 0
+        assert cli.main(["run", "--parallel", "1", "--rounds", "1"]) == 0
+        for task in json.loads((repo / "team" / "board.json").read_text())["tasks"]:
+            if task.get("branch"):
+                subprocess.run(["git", "merge", "--no-ff", "-m", "merge", task["branch"]],
+                               cwd=str(repo), capture_output=True)
+
+    decisions = (repo / "context" / "DECISIONS.md").read_text()
+    assert decisions.count("keep it once") == 1, decisions
