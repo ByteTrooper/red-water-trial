@@ -43,15 +43,18 @@ class SarvamTts(Tts):
     name = "sarvam"
     url = "https://api.sarvam.ai/text-to-speech"
 
-    def __init__(self, speaker: str = "anushka", language: str = "en-IN"):
-        self.speaker, self.language = speaker, language
+    def __init__(self, speaker: str | None = None, language: str = "en-IN"):
+        # bulbul:v3 does not accept the old speaker names; both are overridable
+        self.speaker = speaker or os.environ.get("SARVAM_TTS_SPEAKER", "priya")
+        self.language = language
+        self.model = os.environ.get("SARVAM_TTS_MODEL", "bulbul:v3")
 
     def synthesize(self, text: str):
         key = os.environ.get("SARVAM_API_KEY", "")
         if not key:
             raise RuntimeError("SARVAM_API_KEY is not set; cannot use Sarvam TTS")
         body = json.dumps({"text": text[:480], "target_language_code": self.language,
-                           "speaker": self.speaker, "model": "bulbul:v2"}).encode()
+                           "speaker": self.speaker, "model": self.model}).encode()
         req = urllib.request.Request(self.url, data=body,
                                      headers={"api-subscription-key": key,
                                               "Content-Type": "application/json"})
@@ -65,8 +68,9 @@ class ElevenLabsTts(Tts):
     name = "elevenlabs"
     url = "https://api.elevenlabs.io/v1/text-to-speech/{voice}?output_format=mp3_22050_32"
 
-    def __init__(self, voice: str = "21m00Tcm4TlvDq8ikWAM"):
-        self.voice = voice
+    def __init__(self, voice: str | None = None):
+        # a premade voice: the library voices are refused on a free key
+        self.voice = voice or os.environ.get("ELEVENLABS_VOICE", "EXAVITQu4vr4xnSDxMaL")
 
     def synthesize(self, text: str):
         key = os.environ.get("ELEVENLABS_API_KEY", "")
