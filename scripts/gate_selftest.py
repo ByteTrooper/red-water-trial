@@ -70,9 +70,14 @@ DEFECTS = [
 ]
 
 
-def run_gate() -> tuple[int, str]:
-    proc = subprocess.run([sys.executable, "-m", "team.cli", "check"],
-                          cwd=str(REPO), capture_output=True, text=True, timeout=600)
+def run_gate(limit: int) -> tuple[int, str]:
+    """Run the check a human runs. A check that hangs is not green either, so a timeout
+    counts as caught and says so."""
+    try:
+        proc = subprocess.run([sys.executable, "-m", "team.cli", "check"],
+                              cwd=str(REPO), capture_output=True, text=True, timeout=limit)
+    except subprocess.TimeoutExpired:
+        return 124, f"check did not finish in {limit}s"
     summary = ""
     for line in (proc.stdout or "").splitlines():
         if line.startswith(("lint=", "report:")):
@@ -131,6 +136,7 @@ def _restore_and_exit(signum, frame) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="", help="comma-separated defect numbers, 1-based")
+    ap.add_argument("--timeout", type=int, default=45, help="seconds allowed per check")
     args = ap.parse_args()
 
     if not clean_tree():
@@ -158,7 +164,7 @@ def main() -> int:
         _current["file"] = rel
         t0 = time.time()
         try:
-            code, summary = run_gate()
+            code, summary = run_gate(args.timeout)
         finally:
             restore(rel)
             _current["file"] = None
@@ -166,6 +172,7 @@ def main() -> int:
         caught = code != 0
         rows.append({"n": number, "defect": name, "file": rel,
                      "result": "caught" if caught else "MISSED",
+                     "note": "check timed out, which is not green" if code == 124 else "",
                      "exit": code, "summary": summary, "seconds": took})
         print(f"  {number:>2}. {name:<36} {'caught' if caught else 'MISSED':<7} "
               f"{took:>5.1f}s  {summary}", flush=True)
