@@ -64,6 +64,8 @@ function handle(ev) {
       if (ev.resumed_session) log("sys", "conversation resumed on the server");
       setBadge("badge-mode", ev.mode, false);
       log("sys", `ready: stt=${ev.stt} llm=${ev.llm} tts=${ev.tts} wake="${ev.wake_phrase}"`);
+      // a missing recogniser is a note, not a dead session: typing still works
+      if (ev.stt_note) log("sys", ev.stt_note);
       break;
     case "wake":
       setBadge("badge-state", "listening", true);

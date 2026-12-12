@@ -95,15 +95,15 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         session = None
         resumed = False
         stt: Stt = Stt.build(cfg.stt, cfg.stt_model)
+        # A missing recogniser must not stop the session: the page can still be typed
+        # into, and refusing the handshake first made every message after it look broken.
+        stt_note = ""
         if cfg.stt == "local":
             from redwater.stt import local_available
 
             ready, why = local_available()
             if not ready:
-                await sock.send_text(json.dumps({
-                    "type": "error",
-                    "message": f"the microphone will not be understood: {why} "
-                               "Typing in the page still works."}))
+                stt_note = f"the microphone will not be understood: {why} Typing in the page still works."
         tts: Tts = Tts.build(cfg.tts)
         frames: list[bytes] = []
         clock0 = time.monotonic()
@@ -144,7 +144,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                     await sock.send_text(json.dumps({
                         "type": "ready", "mode": session.mode, "stt": cfg.stt,
                         "llm": cfg.llm, "tts": cfg.tts, "wake_phrase": cfg.wake_phrase,
-                        "resumed_session": resumed}))
+                        "stt_note": stt_note, "resumed_session": resumed}))
                     if resumed:
                         await emit(session.on_resume())
                 elif kind == "audio":
