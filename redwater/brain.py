@@ -1,15 +1,19 @@
 """The thinking layer: a deterministic rule brain, or an LLM behind the same call.
 
 The rule brain exists so the assistant works with no keys and so every behaviour
-has a test that does not depend on a model's mood. The LLM path is what makes the
-personas worth listening to; it is selected by REDWATER_LLM and answers through the
-same `respond()` signature, so nothing else in the system changes.
+has a test that does not depend on a model's mood. The LLM paths (a local Ollama
+model, or a hosted API) answer through the same `respond()` signature. They never
+propose tool calls themselves: the rules brain decides when an action is proposed, so
+approval stays in the one place that is tested. Any failure falls back to the rules
+reply and says so in `Reply.fallback`; keys are read from the environment at call
+time and appear in no reply, event or log.
 """
 from __future__ import annotations
 
 import json
 import os
 import re
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 
@@ -22,6 +26,12 @@ class Reply:
     text: str
     soul: str
     tool_call: dict | None = None
+    engine: str = "rules"            # what the operator selected
+    used: str = "rules"              # what actually wrote the text
+    fallback: str | None = None      # why used != engine
+
+    def info(self) -> dict:
+        return {"engine": self.engine, "used": self.used, "fallback_reason": self.fallback}
 
 
 class RulesBrain:
@@ -98,56 +108,151 @@ class RulesBrain:
         )
 
 
-class LlmBrain(RulesBrain):
-    """Same interface, real model. Groq's free tier by default."""
+ENGINES = ("rules", "ollama", "hosted")
+MAX_TURNS, MAX_CHARS = 12, 2000
+MODEL_NAME = re.compile(r"^[A-Za-z0-9._:/-]{1,80}$")
+GROUND = (" Answer only from the transcript below. If it does not say, answer that it was not said. "
+          "Quote a short phrase when you state a decision or an owner, and mark anything you "
+          "infer with '(inferred)'. Keep it brief and spoken-friendly.")
 
+
+class _Failure(Exception):
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
+
+
+def _reason(exc: Exception, local: bool) -> str:
+    if isinstance(exc, urllib.error.HTTPError):
+        return {401: "auth", 403: "auth", 429: "quota", 404: "model_missing" if local else "error"}.get(
+            exc.code, "error")
+    if isinstance(exc, TimeoutError):
+        return "timeout"
+    if isinstance(exc, urllib.error.URLError):
+        return "timeout" if isinstance(exc.reason, TimeoutError) else "unreachable"
+    return "error"
+
+
+class ChatBrain(RulesBrain):
+    """Rules decide proposals; a model words everything else. Subclasses supply `_call`."""
+
+    engine = "rules"
+
+    def __init__(self, router: personas.Router | None = None, timeout: float = 10.0):
+        super().__init__(router)
+        self.timeout = timeout
+
+    def _transcript(self) -> str:
+        text = "\n".join(f"{t.speaker}: {t.text}" for t in self.turns[-MAX_TURNS:]) or "(empty)"
+        return text[-MAX_CHARS:]
+
+    def _call(self, system: str, user: str, max_tokens: int) -> str:
+        raise NotImplementedError
+
+    def respond(self, instruction: str, summary: Summary | None = None) -> Reply:
+        base = super().respond(instruction, summary)
+        base.engine = self.engine
+        if base.tool_call:  # a proposal always comes from rules, so approval is unchanged
+            return base
+        route = self.router.route(instruction)
+        style = personas.style_for(route.soul)
+        s = summary or summarise(self.turns)
+        user = (f"Transcript (most recent last):\n{self._transcript()}\n\n"
+                f"Rule-extracted notes: {s.render()}\n\nInstruction: {instruction}")
+        try:
+            text = self._call(style["system"] + GROUND, user, 400 if route.soul == personas.PM else 120)
+            if not text:
+                raise _Failure("error")
+            return Reply(text, route.soul, engine=self.engine, used=self.engine)
+        except _Failure as exc:
+            base.fallback = exc.reason
+        except Exception as exc:  # network, quota, shape: never crash the session
+            base.fallback = _reason(exc, local=self.engine == "ollama")
+        return base
+
+    def _post(self, url: str, body: dict, headers: dict) -> dict:
+        req = urllib.request.Request(url, data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json", **headers})
+        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            return json.loads(resp.read(1_000_000))
+
+
+class OllamaBrain(ChatBrain):
+    """A model on this machine or LAN. The base URL comes from the environment only."""
+
+    engine = "ollama"
+
+    def __init__(self, router=None, base_url: str | None = None, model: str | None = None,
+                 timeout: float = 15.0):
+        super().__init__(router, timeout)
+        self.base_url = (base_url or os.environ.get("REDWATER_OLLAMA_URL")
+                         or "http://127.0.0.1:11434").rstrip("/")
+        m = model or os.environ.get("REDWATER_OLLAMA_MODEL") or "qwen2.5:1.5b"
+        self.model = m if MODEL_NAME.match(m) else "qwen2.5:1.5b"
+
+    def _call(self, system: str, user: str, max_tokens: int) -> str:
+        data = self._post(f"{self.base_url}/api/chat", {
+            "model": self.model, "stream": False, "options": {"temperature": 0.2, "num_predict": max_tokens},
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}, {})
+        return data["message"]["content"].strip()
+
+    def check(self) -> dict:
+        """Ask the server what it has pulled; nothing is claimed until it answers."""
+        try:
+            req = urllib.request.Request(f"{self.base_url}/api/tags")
+            with urllib.request.urlopen(req, timeout=2.0) as resp:
+                names = [m.get("name", "") for m in json.loads(resp.read(1_000_000)).get("models", [])]
+        except Exception as exc:
+            return {"available": False, "model_present": False,
+                    "note": f"Ollama is not reachable ({_reason(exc, True)})."}
+        have = self.model in names or f"{self.model}:latest" in names
+        return {"available": True, "model_present": have,
+                "note": "Connected." if have else f"Connected, but model {self.model} is not pulled."}
+
+
+class HostedBrain(ChatBrain):
+    """A hosted API. Opt-in: nothing leaves the device unless this engine is selected."""
+
+    engine = "hosted"
     ENDPOINTS = {
         "groq": ("https://api.groq.com/openai/v1/chat/completions", "llama-3.3-70b-versatile",
                  "GROQ_API_KEY"),
         "sarvam": ("https://api.sarvam.ai/v1/chat/completions", "sarvam-m", "SARVAM_API_KEY"),
     }
 
-    def __init__(self, provider: str = "groq", router: personas.Router | None = None,
-                 timeout: float = 20.0):
-        super().__init__(router)
-        self.provider = provider
-        self.timeout = timeout
-        url, model, key = self.ENDPOINTS[provider]
-        self.url, self.model, self.key_name = url, model, key
+    def __init__(self, router=None, provider: str | None = None, timeout: float = 8.0):
+        super().__init__(router, timeout)
+        self.provider = provider or os.environ.get("REDWATER_HOSTED_PROVIDER", "groq")
+        if self.provider not in self.ENDPOINTS:
+            self.provider = "groq"
+        self.url, self.model, self.key_name = self.ENDPOINTS[self.provider]
 
-    def _transcript(self) -> str:
-        return "\n".join(f"{t.speaker}: {t.text}" for t in self.turns[-40:]) or "(empty)"
+    def configured(self) -> bool:
+        return bool(os.environ.get(self.key_name))
 
-    def respond(self, instruction: str, summary: Summary | None = None) -> Reply:
-        route = self.router.route(instruction)
-        style = personas.style_for(route.soul)
+    def _call(self, system: str, user: str, max_tokens: int) -> str:
         key = os.environ.get(self.key_name, "")
         if not key:
-            return super().respond(instruction, summary)
-        body = {
-            "model": self.model,
-            "messages": [
-                {"role": "system", "content": style["system"]},
-                {"role": "user", "content":
-                    f"Transcript so far:\n{self._transcript()}\n\nInstruction: {instruction}"},
-            ],
-            "max_tokens": 400 if route.soul == personas.PM else 120,
-            "temperature": 0.2,
-        }
-        req = urllib.request.Request(
-            self.url, data=json.dumps(body).encode(),
-            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                data = json.loads(resp.read())
-            text = data["choices"][0]["message"]["content"].strip()
-            return Reply(text, route.soul)
-        except Exception as exc:  # network, quota, shape: fall back, never crash the session
-            return Reply(f"{super().respond(instruction, summary).text} "
-                         f"(model unavailable: {type(exc).__name__})", route.soul)
+            raise _Failure("no_key")
+        data = self._post(self.url, {
+            "model": self.model, "max_tokens": max_tokens, "temperature": 0.2,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]},
+            {"Authorization": f"Bearer {key}"})
+        return data["choices"][0]["message"]["content"].strip()
+
+    def status(self) -> dict:
+        ok = self.configured()
+        return {"configured": ok, "provider": self.provider, "model": self.model, "off_device": True,
+                "note": (f"Key configured on the server. Transcript text is sent to {self.provider} "
+                         "when you speak." if ok else "No key is configured on the server.")}
 
 
-def build(kind: str, router: personas.Router | None = None):
+def build(kind: str, router: personas.Router | None = None, model: str | None = None):
+    """`kind` is an engine name; the older provider names select the hosted engine."""
     if kind == "rules":
         return RulesBrain(router)
-    return LlmBrain(kind, router)
+    if kind == "ollama":
+        return OllamaBrain(router, model=model)
+    if kind == "hosted":
+        return HostedBrain(router)
+    return HostedBrain(router, provider=kind)

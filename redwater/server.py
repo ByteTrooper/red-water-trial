@@ -30,6 +30,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from redwater.brain import ENGINES, HostedBrain, OllamaBrain
 from redwater.brain import build as build_brain
 from redwater.config import Config
 from redwater.metrics import Metrics, Row
@@ -86,6 +87,17 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     @app.get("/metrics/raw")
     def metrics_raw():
         return JSONResponse(app.state.metrics.rows())
+
+    @app.get("/brain")
+    def brain_status(check: int = 0):
+        """Engine availability for the page. Never contains a key; only whether one is set."""
+        o = OllamaBrain()
+        ollama = o.check() if check else {"available": None, "model_present": None,
+                                          "note": "Not checked yet."}
+        return {"active": cfg.llm if cfg.llm in ENGINES else "hosted" if cfg.llm != "rules" else "rules",
+                "engines": {"rules": {"available": True},
+                            "ollama": {**ollama, "base_url": o.base_url, "model": o.model},
+                            "hosted": HostedBrain().status()}}
 
     @app.get("/")
     def index():
@@ -159,6 +171,18 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                 await sock.send_text(json.dumps(ev))
             return tts_ms
 
+        async def send_timing(events, brain_ms, tts_ms, t_start, stt_ms=None, endpoint_ms=None):
+            """Software stages, turn end to reply ready. Playback start is measured by the page."""
+            if tts_ms is None:
+                return
+            sp = next((e for e in events if e.get("type") == "speak"), {})
+            await sock.send_text(json.dumps({
+                "type": "turn_timing", "endpoint_ms": endpoint_ms,
+                "stt_ms": None if stt_ms is None else round(stt_ms, 1),
+                "brain_ms": round(brain_ms, 1), "tts_ms": round(tts_ms, 1),
+                "total_ms": round((time.perf_counter() - t_start) * 1000, 1),
+                "brain": sp.get("brain")}))
+
         async def finish_turn(t_client, t_speech_end, text=None):
             t_start = time.perf_counter()
             await emit(session.on_speech_end(now_ms(t_speech_end)))
@@ -176,9 +200,11 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             if text:
                 await sock.send_text(json.dumps({"type": "transcript", "text": text}))
                 t0 = time.perf_counter()
-                events = session.on_transcript(text, now_ms(t_client))
+                events = await asyncio.to_thread(session.on_transcript, text, now_ms(t_client))
                 reply_ms = (time.perf_counter() - t0) * 1000
                 tts_ms = await emit(events)
+                await send_timing(events, reply_ms, tts_ms, t_start, stt_ms,
+                                  ep.quiet_ms if ep is not None else None)
                 if tts_ms is not None:  # only turns that produced a spoken reply
                     app.state.metrics.write(Row(
                         scenario="stage_timing", mode=session.mode, source="device",
@@ -248,7 +274,30 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                 elif kind == "button":
                     await emit(session.on_button(now_ms()))
                 elif kind == "text":
-                    await emit(session.on_transcript(msg.get("text", ""), now_ms()))
+                    t_start, t0 = time.perf_counter(), time.perf_counter()
+                    events = await asyncio.to_thread(session.on_transcript, msg.get("text", ""), now_ms())
+                    brain_ms = (time.perf_counter() - t0) * 1000
+                    tts_ms = await emit(events)
+                    await send_timing(events, brain_ms, tts_ms, t_start)
+                elif kind == "brain":
+                    engine = msg.get("engine", "")
+                    if engine not in ENGINES:
+                        await sock.send_text(json.dumps({"type": "brain", "engine": engine,
+                                                         "ready": False, "note": "Unknown engine."}))
+                        continue
+                    nb = build_brain(engine, model=msg.get("model"))
+                    nb.turns, nb.router = session.brain.turns, session.brain.router
+                    session.brain = nb
+                    if engine == "ollama":
+                        chk = await asyncio.to_thread(nb.check)
+                        ready, note = chk["available"] and chk["model_present"], chk["note"]
+                    elif engine == "hosted":
+                        st = nb.status()
+                        ready, note = st["configured"], st["note"]
+                    else:
+                        ready, note = True, "Rules engine: on this device, no network."
+                    await sock.send_text(json.dumps({"type": "brain", "engine": engine,
+                                                     "ready": bool(ready), "note": note}))
                 elif kind == "persona":
                     await emit(session.on_persona(msg.get("name", ""), now_ms()))
                 elif kind == "approve":
