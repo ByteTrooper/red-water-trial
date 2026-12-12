@@ -23,11 +23,14 @@ from redwater.bargein import Detector, frame_rms
 from redwater.config import Config
 from redwater.metrics import Metrics, Row
 from redwater.summary import Summary, Turn, summarise
-from redwater.tools import MockTools
-from redwater.wake import WakeGate
+from redwater.tools import PROPOSED, MockTools
+from redwater.wake import WakeGate, normalize
 
 IDLE, LISTENING, THINKING, SPEAKING, INTERRUPTED, RECONNECTING = (
     "idle", "listening", "thinking", "speaking", "interrupted", "reconnecting")
+
+APPROVE_WORDS = ("approve", "approved")
+REJECT_WORDS = ("reject", "cancel")
 
 CONTINUE_CUES = ("go on", "continue", "carry on", "keep going", "go ahead", "as you were")
 
@@ -88,6 +91,11 @@ class Session:
             return []
         if final:
             self.brain.observe(speaker, text)
+
+        verdict = self._spoken_verdict(text)
+        if verdict:
+            action_id, approve = verdict
+            return (self.on_approve if approve else self.on_reject)(action_id, t_ms)
 
         if self.state in (IDLE,):
             woke, why = self.wake.check(text)
@@ -233,6 +241,15 @@ class Session:
                 self._ev("speak", text="Undone. The list is back to how it was.", t_ms=t_ms)]
 
     # --------------------------------------------------------------- internals
+    def _spoken_verdict(self, text: str):
+        """Only the exact word the device asked for, and only while a proposal waits:
+        a stray "yes" in the room must never write anything."""
+        said = normalize(self.wake.strip_wake(text))
+        if said not in APPROVE_WORDS + REJECT_WORDS:
+            return None
+        waiting = [a for a in self.tools.actions.values() if a.state == PROPOSED]
+        return (waiting[-1].id, said in APPROVE_WORDS) if waiting else None
+
     def _think(self, instruction: str, t_ms: float) -> list[dict]:
         self.state = THINKING
         self.pending.instruction = instruction

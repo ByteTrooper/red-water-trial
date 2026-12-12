@@ -101,3 +101,31 @@ def test_false_stop_with_no_speech_picks_the_reply_back_up():
     ev = s.on_no_speech(0.0)
     assert s.state == "speaking" and any(e["type"] == "speak" for e in ev)
     assert s.on_no_speech(0.0) == []
+
+
+def _propose(session):
+    session.brain.observe("Ana", "Ben will send the budget by Friday.")
+    out = session.on_transcript("Red Water, follow up to send the budget")
+    return next((e["action"] for e in out if e["type"] == "tool_proposal"), None)
+
+
+def test_spoken_approve_runs_the_waiting_action(session):
+    action = _propose(session)
+    assert action is not None and session.tools.tasks == []
+    out = session.on_transcript("approve")
+    assert "tool_result" in types(out) and len(session.tools.tasks) == 1
+
+
+def test_spoken_reject_writes_nothing(session):
+    _propose(session)
+    out = session.on_transcript("Red Water, reject")
+    assert "tool_result" in types(out) and session.tools.tasks == []
+
+
+def test_stray_yes_or_approve_without_a_proposal_does_nothing(session):
+    assert _propose(session) is not None
+    session.on_transcript("yes")
+    assert session.tools.tasks == []
+    session.on_transcript("reject")
+    out = session.on_transcript("approve")
+    assert "tool_result" not in types(out) and session.tools.tasks == []

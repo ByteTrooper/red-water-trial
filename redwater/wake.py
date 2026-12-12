@@ -38,6 +38,19 @@ def _levenshtein(a: str, b: str) -> int:
     return prev[-1]
 
 
+# short words get no free edit (that is how "fed water" woke it); these are the
+# spellings a recogniser really produces for them
+HEARD_AS = {"red": {"read", "redd"}, "ok": {"okay"}, "hey": {"hay"}, "hi": {"high"}}
+
+
+def _dist(w: str, p: str) -> int:
+    if w == p:
+        return 0
+    if w in HEARD_AS.get(p, ()):
+        return 1
+    return 9 if len(p) <= 3 else _levenshtein(w, p)
+
+
 class WakeGate:
     """Decides if a transcript may wake the device.
 
@@ -58,13 +71,16 @@ class WakeGate:
             return False
         for i in range(len(words) - n + 1):
             window = words[i : i + n]
+            if n == 1 and window[0][:2] != pt[0][:2]:  # one-word form: no swapped first letter
+                continue
             # one edit across the whole phrase, so "read later" (two edits) stays quiet
-            if sum(_levenshtein(w, p) for w, p in zip(window, pt)) <= self.max_edits:
+            if sum(_dist(w, p) for w, p in zip(window, pt)) <= self.max_edits:
                 return True
         # collapsed form: "redwater"
         if n == 2:
             joined = pt[0] + pt[1]
-            if any(_levenshtein(w, joined) <= self.max_edits for w in words):
+            if any(w.startswith(("red", "read")) and _levenshtein(w, joined) <= self.max_edits
+                   for w in words):
                 return True
         return False
 

@@ -46,3 +46,9 @@ def test_two_small_errors_do_not_add_up_to_a_wake():
     gate = WakeGate()
     for line in ("i will read later", "bed later tonight"):
         assert gate.check(line)[0] is False, line
+
+
+def test_a_one_letter_swap_on_the_first_word_does_not_wake():
+    gate = WakeGate()
+    for line in ("fed water please", "bed water", "fedwater"):
+        assert gate.check(line)[0] is False, line

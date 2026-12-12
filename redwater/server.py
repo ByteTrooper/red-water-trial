@@ -59,13 +59,23 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     # answer that does not require reading the browser console
     app.state.frames = 0
 
+    tts_note = ""
+    try:
+        Tts.build(cfg.tts)
+    except Exception as exc:  # piper missing or voice file absent: say so, speak in the browser
+        tts_note = f"{cfg.tts} voice unavailable ({type(exc).__name__}: {exc}); replies are spoken by the browser."
+        print(f"redwater: {tts_note}")
+
+    def build_tts() -> Tts:
+        return Tts.build("browser") if tts_note else Tts.build(cfg.tts)
+
     @app.get("/health")
     def health():
         ready, why = True, "ready"
         if cfg.stt == "local":
             ready, why = local_available()
         return {"ok": True, "stt": cfg.stt, "stt_ready": ready, "stt_note": why,
-                "llm": cfg.llm, "tts": cfg.tts,
+                "llm": cfg.llm, "tts": "browser" if tts_note else cfg.tts, "tts_note": tts_note,
                 "sessions_held": len(app.state.sessions),
                 "audio_frames": app.state.frames}
 
@@ -113,7 +123,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             ready, why = local_available()
             if not ready:
                 stt_note = f"the microphone will not be understood: {why} Typing in the page still works."
-        tts: Tts = Tts.build(cfg.tts)
+        tts: Tts = build_tts()
         frames: list[bytes] = []
         clock0 = time.monotonic()
         ep = None
@@ -197,7 +207,8 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                         await emit(session.on_persona(msg["persona"]))
                     await sock.send_text(json.dumps({
                         "type": "ready", "mode": session.mode, "stt": cfg.stt,
-                        "llm": cfg.llm, "tts": cfg.tts, "wake_phrase": cfg.wake_phrase,
+                        "llm": cfg.llm, "tts": "browser" if tts_note else cfg.tts,
+                        "wake_phrase": cfg.wake_phrase, "tts_note": tts_note,
                         "stt_note": stt_note, "resumed_session": resumed,
                         "endpoint": cfg.endpoint}))
                     if resumed:
