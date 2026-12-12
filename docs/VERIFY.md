@@ -14,6 +14,10 @@ Every claim in `evidence.md` names a log. This page names the command that produ
 | A cut-in becomes a stop row and a reply becomes a response row | `python scripts/simulate_device.py` | no rows in the log it prints |
 | The repo is healthy | `make check` | any non-zero exit |
 | A finished task can only be merged if it still passes | `teamctl merge <id>` on a task whose check fails | the merge is refused with the failing check named |
+| The queue runs, and refuses what it should refuse | `teamctl demo` | any of the three tasks not behaving as described, or a non-zero exit |
+| A killed run does not wedge the queue | `teamctl run`, Ctrl-C mid-task, `teamctl run` again | the second run waits behind a claim nobody is refreshing (it should reclaim it and say so) |
+| The environment's numbers are read, not remembered | `teamctl stats` | a run missing from the per-run table, or a "gate pass rate" on a clone with no finished tasks |
+| This machine can run it at all | `teamctl doctor` | a `MISS` line, with the fix printed beside it |
 | It works from a cold clone with only the documented commands | `git clone <repo> && python3 -m venv .venv && . .venv/bin/activate && pip install -e ".[dev,server]" && make check` | any step that needs a file, a key or a command the README does not name |
 
 Rule for adding a claim: add the command here in the same commit that adds the number to `evidence.md`.

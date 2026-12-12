@@ -22,7 +22,9 @@ I had to do this every week, and then used it."
    only reaches review if that passes, run by the harness, not claimed by the worker.
 4. **The overnight run.** It runs unattended and leaves `MORNING-REVIEW.md`: what it
    did, what failed, and the five minutes of decisions waiting for me.
-**On screen:** `teamctl board`, then `teamctl morning` (or the file in `logs/run-*/`).
+**On screen:** `teamctl demo` if you have 12 seconds to spare (three tasks: one lands, two
+are refused, and the command exits non-zero if that stops being true), then `teamctl board`
+and `teamctl morning` (or the file in `logs/run-*/`).
 
 ## 3. Why that is a week in a day (3:30-5:00)
 **Say:** "A legacy team loses its week in handoffs and waiting, not in typing. The four
@@ -77,7 +79,7 @@ speaking rate. It is an upper bound, not a rehearsal, but it says where the risk
 | Section | Planned | Words (upper bound) | At 140 wpm | Headroom |
 | --- | --- | --- | --- | --- |
 | 1. The claim | 45 s | 56 | 24 s | 21 s |
-| 2. The environment | 165 s | 186 | 80 s | 85 s |
+| 2. The environment | 165 s | 210 | 90 s | 75 s |
 | 3. Why a week in a day | 90 s | 146 | 63 s | 27 s |
 | 4. Red Water (demo) | 180 s | 131 | 56 s | 124 s |
 | 5. The numbers | 75 s | 181 | 78 s | **-3 s** |

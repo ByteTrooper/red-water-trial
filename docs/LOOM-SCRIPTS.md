@@ -58,10 +58,12 @@ hears you be straight about a gap trusts the rows that are filled.
 **0:00-0:40** "I used AI for the whole build, and here is the shape of it: an agent team
 in the repo, and me as the reviewer. Two things went wrong in ways worth showing."
 
-**0:40-2:00 - the environment.** Show `context/`, then `teamctl board`, then a task's
-prompt file in `logs/run-*/`. "Every agent reads the same rules file, and a task cannot
-claim a file another task holds. That is the difference between four agents and four
-agents that produce a diff I can merge."
+**0:40-2:00 - the environment.** Run `teamctl demo` and let it finish on screen: three
+tasks in a scratch clone, one that lands and two the environment refuses. Then show
+`context/` and a task's prompt file in `logs/run-*/`. "Every agent reads the same rules
+file, and a task cannot claim a file another task holds. The third line is the part that
+matters: a worker that reaches outside its scope is stopped, not merged. That is the
+difference between four agents and four agents that produce a diff I can merge."
 
 **2:00-3:20 - the wrong answer that a test caught.** Show
 `test_before_mode_fires_on_noise_that_after_ignores` failing, then the fix, then the
