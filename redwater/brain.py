@@ -240,6 +240,8 @@ class HostedBrain(ChatBrain):
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
         if self.provider == "groq":
             body["reasoning_effort"] = "low"
+        else:
+            body["reasoning_effort"] = None  # sarvam-105b otherwise thinks through the whole budget
         data = self._post(self.url, body, {"Authorization": f"Bearer {key}"})
         return (data["choices"][0]["message"].get("content") or "").strip()
 
