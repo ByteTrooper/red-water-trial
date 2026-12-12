@@ -29,6 +29,9 @@ class Tts:
             return BrowserTts()
         if kind == "piper":
             return PiperTts()
+        if kind == "espeak":
+            from redwater.local_voice import espeak
+            return espeak()
         if kind == "sarvam":
             return SarvamTts()
         if kind == "elevenlabs":

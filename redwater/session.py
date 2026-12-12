@@ -23,7 +23,7 @@ from redwater.bargein import Detector, frame_rms
 from redwater.config import Config
 from redwater.metrics import Metrics, Row
 from redwater.summary import Summary, Turn, summarise
-from redwater.tools import PROPOSED, MockTools
+from redwater.tools import EXECUTED, PROPOSED, MockTools
 from redwater.wake import WakeGate, normalize
 
 IDLE, LISTENING, THINKING, SPEAKING, INTERRUPTED, RECONNECTING = (
@@ -89,40 +89,50 @@ class Session:
         text = (text or "").strip()
         if not text:
             return []
-        if final:
-            self.brain.observe(speaker, text)
+        call = self.wake.partition(text)
+        said = normalize(call[1] if call and not call[0] else text)
+        if said in ("undo", "undo that") and (call or self.state != IDLE):
+            last = next((a for a in reversed(self.tools.actions.values()) if a.state == EXECUTED), None)
+            if last:
+                return self.on_undo(last.id, t_ms)
 
-        verdict = self._spoken_verdict(text)
+        verdict = self._spoken_verdict(said) if call or self.state != IDLE else None
         if verdict:
             action_id, approve = verdict
             return (self.on_approve if approve else self.on_reject)(action_id, t_ms)
 
-        if self.state in (IDLE,):
-            woke, why = self.wake.check(text)
-            if not woke:
+        if self.state == SPEAKING:
+            return [self._ev("ignored", reason="device is speaking", text=text, t_ms=t_ms)]
+
+        # The device's own instructions and verdicts must not become meeting evidence.
+        context, instruction = call if call else ("", text)
+        if self.state == IDLE and not call:
+            context = text
+        if final and context:
+            self.brain.observe(speaker, context, t_ms)
+        if self.state == IDLE:
+            if not call:
                 self._idle_utterances += 1
                 return [self._ev("ignored", reason="not called", text=text, t_ms=t_ms)]
-            instruction = self.wake.strip_wake(text)
             self.state = LISTENING
-            out = [self._ev("wake", reason=why, t_ms=t_ms)]
+            out = [self._ev("wake", reason="name", t_ms=t_ms)]
             if instruction:
                 out += self._think(instruction, t_ms)
             return out
 
-        if self.state == SPEAKING:
-            # the mic is open only for barge-in; a transcript while we talk is not
-            # an instruction until the audio path says we were cut in on
-            return [self._ev("ignored", reason="device is speaking", text=text, t_ms=t_ms)]
+        if not instruction:
+            self.state = LISTENING
+            return [self._ev("wake", reason="name", t_ms=t_ms)]
 
         if self.state == INTERRUPTED:
             self.state = LISTENING
-            if any(c in text.lower() for c in CONTINUE_CUES) and self.pending.remaining:
+            if any(c in instruction.lower() for c in CONTINUE_CUES) and self.pending.remaining:
                 return self._resume_reply(t_ms)
             self.pending.remaining = []
-            return self._think(text, t_ms)
-
-        # listening
-        return self._think(text, t_ms)
+        if final and not call and re.match(r"(?i)^(we decided|we agreed|[a-z]+ (?:will|owns) )", text):
+            if not re.match(r"(?i)^(who|what|how|when|why|where|which)\b", text):
+                self.brain.observe(speaker, text, t_ms)
+        return self._think(instruction, t_ms)
 
     def on_speech_end(self, t_ms: float) -> list[dict]:
         self._t_speech_end = t_ms
@@ -241,10 +251,9 @@ class Session:
                 self._ev("speak", text="Undone. The list is back to how it was.", t_ms=t_ms)]
 
     # --------------------------------------------------------------- internals
-    def _spoken_verdict(self, text: str):
+    def _spoken_verdict(self, said: str):
         """Only the exact word the device asked for, and only while a proposal waits:
         a stray "yes" in the room must never write anything."""
-        said = normalize(self.wake.strip_wake(text))
         if said not in APPROVE_WORDS + REJECT_WORDS:
             return None
         waiting = [a for a in self.tools.actions.values() if a.state == PROPOSED]
@@ -261,6 +270,11 @@ class Session:
         if switched:
             out.append(self._ev("persona", soul=reply.soul, t_ms=t_ms, announced=True))
         if reply.tool_call:
+            # Approval always refers to the sole proposal visible to the user.
+            for old in self.tools.actions.values():
+                if old.state == PROPOSED:
+                    self.tools.reject(old.id)
+            self.pending.remaining = []
             action = self.tools.propose(reply.tool_call["tool"], **reply.tool_call["args"])
             self.pending.reply_text = reply.text
             self.state = SPEAKING

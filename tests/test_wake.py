@@ -52,3 +52,25 @@ def test_a_one_letter_swap_on_the_first_word_does_not_wake():
     gate = WakeGate()
     for line in ("fed water please", "bed water", "fedwater"):
         assert gate.check(line)[0] is False, line
+
+
+def test_near_misses_mentions_and_broken_phrases_are_quiet():
+    gate = WakeGate()
+    for line in ("red waiter", "red later", "red. Water the plants",
+                 "put the red water bottle down", "bedwater", "redwaterfall"):
+        assert gate.check(line) == (False, "quiet"), line
+
+
+def test_accepted_variants_are_removed_just_like_the_name():
+    gate = WakeGate()
+    for called in ("Hey, read water", "Hello Red Wader", "Red Waters", "redwater"):
+        assert gate.partition(f"Agreed. {called}, recap.") == ("Agreed.", "recap")
+
+
+def test_a_misheard_greeting_needs_a_question_or_request():
+    gate = WakeGate()
+    assert gate.partition("He read water, what did she just say?") == ("", "what did she just say?")
+    assert not gate.check("He read water from the label.")[0]
+    assert not gate.check("He read water, then continued reading.")[0]
+    assert gate.partition("Pay Red Water, stop talking.") == ("", "stop talking")
+    assert not gate.check("A red water bottle.")[0]

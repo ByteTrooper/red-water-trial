@@ -43,6 +43,7 @@ class RulesBrain:
 
     def observe(self, speaker: str, text: str, t: float = 0.0) -> None:
         self.turns.append(Turn(speaker=speaker, text=text, t=t))
+        del self.turns[:-200]
 
     def respond(self, instruction: str, summary: Summary | None = None) -> Reply:
         route = self.router.route(instruction)
@@ -54,20 +55,25 @@ class RulesBrain:
 
         call = self._proposed_action(low)
         if call:
-            return Reply(f"Say approve and I will create the follow-up: {call['args']['title']}.",
+            owner = call["args"]["owner"]
+            who = f" for {owner}" if owner else ""
+            return Reply(f"Create a follow-up{who} to {call['args']['title']}? Say approve or reject.",
                          personas.SECRETARY, tool_call=call)
         return Reply(self._secretary(low, s), personas.SECRETARY)
 
     @staticmethod
     def _proposed_action(low: str) -> dict | None:
-        m = re.search(r"(?:follow[- ]?up|task|remind me|reminder)\s*(?:for|to|about)?\s*(.+)", low)
+        m = re.match(r"^(?:(?:please|can you|could you|would you)\s+)*"
+                     r"(?:(?:create|add|schedule|set|make)\s+(?:a\s+)?)?"
+                     r"(?:follow[- ]?up|task|remind me|reminder)\b[,: ]+"
+                     r"(?:(?:for|to|about)\s+)?(.+)", low)
         if not m:
             return None
-        title = m.group(1).strip(" .")
+        title = m.group(1).strip(" .?!")
         if not title:
             return None
         owner = None
-        named = re.search(r"\bfor\s+([a-z][a-z'\-]+)\b", low)
+        named = re.search(r"\b(?:follow[- ]?up|task|reminder)\s+for\s+([a-z][a-z'\-]+)\b", low)
         if named and named.group(1) not in ("the", "a", "me", "this", "that"):
             owner = named.group(1).capitalize()
             # "follow up for ana to send the deck": the owner is not part of the title
@@ -84,12 +90,17 @@ class RulesBrain:
         if any(k in low for k in ("summary", "summarise", "summarize", "recap")):
             return s.render()
         if "what did we decide" in low or "decision" in low:
-            return ("Decided: " + s.decisions[0]) if s.decisions else "Nothing decided yet."
+            return ("Decided: " + s.decisions[-1]) if s.decisions else "Nothing decided yet."
         if "next" in low or "agenda" in low:
             return ("Next: " + s.actions[0]) if s.actions else "No actions logged yet."
         if "who owns" in low:
-            owners = [a for a in s.actions if ":" in a]
-            return ("Owner so far: " + owners[0]) if owners else "No owner set yet."
+            owners = [a for a in s.actions if re.search(r"\b(?:owns|assigned to|will)\b", a, re.I)]
+            wanted = set(re.findall(r"[a-z]+", low)) - {
+                "who", "owns", "the", "a", "an", "it", "and", "when", "is", "what", "by", "please",
+            }
+            if wanted:
+                owners = [a for a in owners if wanted & set(re.findall(r"[a-z]+", a.lower()))]
+            return ("Owner so far: " + owners[-1]) if owners else "I didn't hear an owner for that."
         if "time" in low:
             return "I can hold a timer, but this build does not read a clock."
         return "I heard you. Ask for the summary, a decision, or a follow-up."
@@ -99,13 +110,11 @@ class RulesBrain:
         risk = s.open_questions[0] if s.open_questions else "no blocking risk was said out loud"
         decided = s.decisions[0] if s.decisions else "nothing firm was decided"
         action = s.actions[0] if s.actions else "no owner was assigned"
-        return (
-            f"Read of the meeting: {decided}. The risk that matters: {risk}. "
-            f"Owner position: {action}. "
-            "Option A: ship the narrow slice the meeting actually agreed, this week. "
-            "Option B: hold for the wider build and re-decide once numbers exist. "
-            "Recommendation: A, because it produces the evidence B is waiting for."
-        )
+        next_step = ("Resolve the open question before proceeding." if s.open_questions else
+                     "Confirm the owner and due date." if not s.actions else
+                     "Check the proposed next step with its owner.")
+        return (f"Meeting read: {decided}. Open issue: {risk}. "
+                f"Action: {action}. Recommendation: {next_step}")
 
 
 ENGINES = ("rules", "ollama", "hosted")
@@ -152,20 +161,25 @@ class ChatBrain(RulesBrain):
         raise NotImplementedError
 
     def respond(self, instruction: str, summary: Summary | None = None) -> Reply:
-        base = super().respond(instruction, summary)
+        s = summary or summarise(self.turns)
+        base = super().respond(instruction, s)
         base.engine = self.engine
         if base.tool_call:  # a proposal always comes from rules, so approval is unchanged
             return base
         route = self.router.route(instruction)
         pm = route.soul == personas.PM and not DIRECT.match(instruction)  # a plain question gets a plain answer
         style = personas.style_for(personas.PM if pm else personas.SECRETARY)
-        s = summary or summarise(self.turns)
         user = (f"Transcript (most recent last):\n{self._transcript()}\n\n"
-                f"Rule-extracted notes: {s.render()}\n\nInstruction: {instruction}")
+                f"Rule-extracted notes: {s.render()[:800]}\n\nInstruction: {instruction[:1000]}")
         try:
             text = self._call(style["system"] + GROUND, user, 400 if pm else 120)
             if not text:
                 raise _Failure("error")
+            if re.search(r"\b(?:summary|summari[sz]e|recap)\b", instruction, re.I) and s.actions:
+                # Keep an attributed follow-up even when a short model reply drops it.
+                action = s.actions[0].partition(": ")[2]
+                if action and action.casefold() not in text.casefold():
+                    text = f"{text} Follow-up: {action}."
             return Reply(text, route.soul, engine=self.engine, used=self.engine)
         except _Failure as exc:
             base.fallback = exc.reason

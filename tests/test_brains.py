@@ -145,6 +145,7 @@ def test_server_brain_endpoint_and_switch(tmp_path, served_app, monkeypatch):
     body = ur.urlopen(f"http://127.0.0.1:{port}/brain").read().decode()
     info = json.loads(body)
     assert KEY not in body and info["engines"]["hosted"]["configured"] is True
+    assert "base_url" not in info["engines"]["ollama"]
     assert info["active"] == "rules" and info["engines"]["hosted"]["off_device"] is True
 
     async def go():
@@ -175,3 +176,11 @@ def test_direct_question_skips_pm_style(fake):
     b._call = lambda system, user, n: seen.update(system=system, n=n) or "Dana."
     b.respond("who owns the pricing page and what is the risk")
     assert "PM mode" not in seen["system"] and "direct question" in seen["system"] and seen["n"] == 120
+
+
+def test_short_model_recap_retains_attributed_follow_up(fake):
+    fake(OLLAMA_OK)
+    b = turns(B.build("ollama"))
+    b.observe("user", "Ben owns the budget review by Thursday.")
+    reply = b.respond("Summarise the meeting.")
+    assert "Friday" in reply.text and "Ben owns the budget review by Thursday" in reply.text

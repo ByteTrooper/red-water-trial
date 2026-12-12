@@ -2,6 +2,13 @@
 from redwater.metrics import Metrics, Row
 
 
+def test_p90_uses_nearest_rank_with_a_small_sample(tmp_path):
+    m = Metrics(tmp_path / "m.jsonl")
+    for v in (20, 10, 130):
+        m.write(Row(scenario="short", mode="after", response_ms=v))
+    assert m.summary()["short|after"]["response"]["p90"] == 130
+
+
 def test_summary_aggregates_by_scenario_and_mode(tmp_path):
     m = Metrics(tmp_path / "m.jsonl")
     for i in range(3):

@@ -1,0 +1,171 @@
+"""Serve the showcase and voice socket on a single loopback origin."""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import base64
+import hashlib
+import os
+import re
+import time
+from pathlib import Path
+
+import uvicorn
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.responses import FileResponse, HTMLResponse, PlainTextResponse
+
+from redwater.access import Access
+from redwater.config import Config
+from redwater.server import create_app
+
+ASSET = re.compile(r'(?:src|href|data-src)="((?:css|js|img|samples)/[\w.-]+\.(?:css|js|svg|png|jpg|wav))"')
+LOOPBACK = re.compile(r"(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?")
+
+
+def page(site: Path, review: bool):
+    mode = "review" if review else "local"
+    html = (site / "index-codex.html").read_text(encoding="utf-8")
+    if review:
+        html = re.sub(r"<!-- local:start -->.*?<!-- local:end -->", "", html, flags=re.S)
+    html = html.replace("<head>", f'<head><meta name="redwater-runtime" content="{mode}">', 1)
+    required = {*ASSET.findall(html), "js/mic-worklet.js", "img/enclosure_assembly.png"}
+    assets = {}
+    for name in required:
+        path = (site / name).resolve(strict=True)
+        if not path.is_file() or not path.is_relative_to(site.resolve()):
+            raise ValueError(f"Missing or invalid static asset: {name}")
+        assets["/" + name] = path
+    hashes = []
+    for inline in re.findall(r"<script>(.*?)</script>", html, re.S):
+        digest = hashlib.sha256(inline.encode()).digest()
+        hashes.append("'sha256-" + base64.b64encode(digest).decode() + "'")
+    return html, assets, " ".join(hashes)
+
+
+class Pilot:
+    def __init__(self, site: Path, cfg: Config, access: Access | None = None):
+        self.access = access
+        self.html, self.assets, hashes = page(site, access is not None)
+        self.voice = create_app(cfg, review=access is not None)
+        self.connected: dict[str, int] = {}
+        self.policy = (
+            "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; "
+            "img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'self'; "
+            f"script-src 'self' {hashes}; worker-src 'self'; "
+            "media-src 'self' blob:; connect-src 'self'"
+        )
+        if access:
+            self.policy += " " + access.origin.replace("https://", "wss://")
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "lifespan":
+            return await self.voice(scope, receive, send)
+        headers = Headers(scope=scope)
+        ws = scope["type"] == "websocket"
+        path = scope["path"]
+        host = headers.get("host", "")
+
+        async def secure(message):
+            if message["type"] == "http.response.start":
+                h = MutableHeaders(scope=message)
+                h["Content-Security-Policy"] = self.policy
+                h["X-Content-Type-Options"] = "nosniff"
+                h["Referrer-Policy"] = "no-referrer"
+                h["Permissions-Policy"] = "camera=(), geolocation=(), microphone=(self)"
+                h["Cache-Control"] = "private, no-store"
+            await send(message)
+
+        async def deny(code=403):
+            if ws:
+                await send({"type": "websocket.close", "code": 1008})
+            else:
+                await PlainTextResponse("Unavailable", status_code=code)(scope, receive, secure)
+
+        if self.access:
+            origin = self.access.origin
+            if "https://" + host != origin:
+                return await deny()
+        else:
+            if not LOOPBACK.fullmatch(host):
+                return await deny()
+            origin = "http://" + host
+        if ws and (path != "/ws" or headers.getlist("origin") != [origin]):
+            return await deny()
+        if self.access:
+            assertions = headers.getlist("cf-access-jwt-assertion")
+            if len(assertions) != 1:
+                return await deny()
+            identity = await asyncio.to_thread(self.access.verify, assertions[0])
+            if identity is None or identity.expires <= time.time():
+                return await deny()
+            if ws:
+                return await self._review_socket(scope, receive, send, identity)
+        if ws:
+            return await self.voice(scope, receive, send)
+        if scope["method"] not in ("HEAD", "GET"):
+            return await deny(405)
+        if path == "/":
+            return await HTMLResponse(self.html)(scope, receive, secure)
+        if path in self.assets:
+            return await FileResponse(self.assets[path])(scope, receive, secure)
+        if path == "/brain" or (not self.access and path in (
+                "/health", "/metrics/raw", "/metrics/summary", "/device/",
+                "/static/app.js", "/static/styles.css")):
+            if path == "/device/":
+                scope = {**scope, "path": "/", "raw_path": b"/"}
+            return await self.voice(scope, receive, secure)
+        return await deny(404)
+
+    async def _review_socket(self, scope, receive, send, identity):
+        who = identity.subject
+        if self.connected.get(who, 0) >= 2 or sum(self.connected.values()) >= 8:
+            await send({"type": "websocket.close", "code": 1013})
+            return
+        self.connected[who] = self.connected.get(who, 0) + 1
+        until = min(identity.expires - time.time(), 1800)
+        # Allow brief bursts of 32 ms frames. Enforce limits after the HTTP upgrade.
+        budget, last = 256.0, time.monotonic()
+
+        async def limited():
+            nonlocal budget, last
+            message = await receive()
+            if message["type"] == "websocket.receive":
+                now = time.monotonic()
+                budget = min(256.0, budget + (now - last) * 160) - 1
+                last = now
+                if budget < 0 or len(message.get("text", "")) > 16384 or "bytes" in message:
+                    await send({"type": "websocket.close", "code": 1008})
+                    return {"type": "websocket.disconnect", "code": 1008}
+            return message
+
+        try:
+            await asyncio.wait_for(self.voice({**scope, "reviewer": who}, limited, send), until)
+        except asyncio.TimeoutError:
+            await send({"type": "websocket.close", "code": 1008, "reason": "Sign in again"})
+        finally:
+            self.connected[who] -= 1
+            if not self.connected[who]:
+                del self.connected[who]
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--site", type=Path, required=True)
+    p.add_argument("--port", type=int, default=8795)
+    p.add_argument("--review", action="store_true", help="Require Access identity on all routes")
+    p.add_argument("--voice", choices=("browser", "piper", "espeak"), default="espeak")
+    p.add_argument("--model", default="tiny.en")
+    p.add_argument("--log", default="logs/pilot.jsonl")
+    args = p.parse_args()
+    access = Access.from_env() if args.review else None
+    os.environ.setdefault("REDWATER_REVISION", "pilot-unversioned")
+    os.environ.setdefault("HF_HUB_DISABLE_IMPLICIT_TOKEN", "1")
+    cfg = Config(stt_model=args.model, tts=args.voice, log_path=args.log)
+    app = Pilot(args.site, cfg, access)
+    app.voice.state.stt.preload()
+    uvicorn.run(app, host="127.0.0.1", port=args.port, proxy_headers=False,
+                ws_max_size=65536, ws_per_message_deflate=False, access_log=False)
+
+
+if __name__ == "__main__":
+    main()

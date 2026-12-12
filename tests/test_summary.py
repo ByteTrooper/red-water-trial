@@ -31,3 +31,9 @@ def test_renders_in_one_breath():
 
 def test_empty_meeting_says_so():
     assert "Nothing" in summarise([]).render()
+
+
+def test_no_decisions_in_negations_bare_agreement_or_questions():
+    s = summarise([Turn("Ana", "Have we decided yet? We never agreed. Agreed. We disagreed.")])
+    assert not s.decisions
+    assert len(s.open_questions) == 1

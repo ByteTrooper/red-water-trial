@@ -40,7 +40,14 @@ def _levenshtein(a: str, b: str) -> int:
 
 # short words get no free edit (that is how "fed water" woke it); these are the
 # spellings a recogniser really produces for them
-HEARD_AS = {"red": {"read", "redd"}, "ok": {"okay"}, "hey": {"hay"}, "hi": {"high"}}
+HEARD_AS = {
+    "red": {"read", "redd"}, "water": {"wader", "waters", "watter"},
+    "redwater": {"readwater", "reddwater", "redwader", "redwaters", "redwatter"},
+    "ok": {"okay"}, "hey": {"hay"}, "hi": {"high"},
+}
+REQUEST = re.compile(
+    r"^(?:what|when|how|where|who|why|did|are|can|could|would|please|stop|start|pause|"
+    r"set|show|give|tell|list|recap|summari[sz]e|remind|follow|undo|mark)\b", re.I)
 
 
 def _dist(w: str, p: str) -> int:
@@ -48,7 +55,8 @@ def _dist(w: str, p: str) -> int:
         return 0
     if w in HEARD_AS.get(p, ()):
         return 1
-    return 9 if len(p) <= 3 else _levenshtein(w, p)
+    # Free edits would also match "red waiter" and "red later".
+    return 9 if p in HEARD_AS or len(p) <= 3 else _levenshtein(w, p)
 
 
 class WakeGate:
@@ -61,40 +69,42 @@ class WakeGate:
     """
 
     def __init__(self, phrases: tuple[str, ...] = DEFAULT_PHRASES, max_token_edits: int = 1):
-        self.phrases = [p for p in phrases]
+        self.phrases = [_tokens(p) for p in phrases if _tokens(p)]
+        if ["red", "water"] in self.phrases and ["redwater"] not in self.phrases:
+            self.phrases.append(["redwater"])
         self.max_edits = max_token_edits
 
-    def _matches_phrase(self, words: list[str], phrase: str) -> bool:
-        pt = _tokens(phrase)
-        n = len(pt)
-        if n == 0 or len(words) < n:
-            return False
-        for i in range(len(words) - n + 1):
-            window = words[i : i + n]
-            if n == 1 and window[0][:2] != pt[0][:2]:  # one-word form: no swapped first letter
-                continue
-            # one edit across the whole phrase, so "read later" (two edits) stays quiet
-            if sum(_dist(w, p) for w, p in zip(window, pt)) <= self.max_edits:
-                return True
-        # collapsed form: "redwater"
-        if n == 2:
-            joined = pt[0] + pt[1]
-            if any(w.startswith(("red", "read")) and _levenshtein(w, joined) <= self.max_edits
-                   for w in words):
-                return True
-        return False
+    def partition(self, transcript: str) -> tuple[str, str] | None:
+        """Keep meeting speech before a call separate from the instruction after it."""
+        tokens = list(re.finditer(r"[^\W_]+", transcript))
+        words = [normalize(t.group()) for t in tokens]
+        for i, token in enumerate(tokens):
+            for phrase in self.phrases:
+                count = len(phrase)
+                if i + count > len(words):
+                    continue
+                last = tokens[i + count - 1]
+                if re.search(r"[.?!]", transcript[token.start():last.end()]):
+                    continue
+                if sum(_dist(w, p) for w, p in zip(words[i:i + count], phrase)) > self.max_edits:
+                    continue
+                before = transcript[:token.start()]
+                before = re.sub(r"\b(?:hey|hi|hello|ok|okay)[, ]*$", "", before, flags=re.I)
+                # A misheard greeting needs a second cue to distinguish narration.
+                tail = transcript[last.end():]
+                lead = normalize(before)
+                request = tail.lstrip(" ,:;-")
+                if (lead in {"he", "hay", "ay", "a", "pay", "they"}
+                        and (REQUEST.match(request) or (tail.startswith(",") and "?" in tail))):
+                    before = ""
+                if before.strip() and before.rstrip()[-1] not in ".?!,;:":
+                    continue
+                return before.strip(" ,:;-"), tail.strip(" ,.:;-")
+        return None
 
     def check(self, transcript: str) -> tuple[bool, str]:
-        words = _tokens(transcript)
-        for phrase in self.phrases:
-            if self._matches_phrase(words, phrase):
-                return True, "name"
-        return False, "quiet"
+        return (True, "name") if self.partition(transcript) is not None else (False, "quiet")
 
     def strip_wake(self, transcript: str) -> str:
-        """Return the instruction without the wake phrase, for the brain."""
-        text = transcript.strip()
-        for phrase in self.phrases:
-            pattern = r"(?i)\b" + r"\s*".join(map(re.escape, phrase.split())) + r"\b[,:]?\s*"
-            text = re.sub(pattern, "", text, count=1)
-        return text.strip(" ,.:;-")
+        parts = self.partition(transcript)
+        return " ".join(filter(None, parts)) if parts is not None else transcript.strip()

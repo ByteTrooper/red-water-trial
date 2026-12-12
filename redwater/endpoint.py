@@ -121,7 +121,7 @@ class Endpointer:
             if not self.paused and self.quiet_ms >= self.short_ms:
                 self.paused = True
                 ev.append("pause")
-            elif self.paused and self.deadline_ms is not None and self.quiet_ms >= self.deadline_ms:
+            elif self.paused and self.quiet_ms >= (self.deadline_ms or self.cap_ms):
                 ev.append("end")
         else:
             self.speech_ms = 0.0   # a blip that never reached min_speech_ms

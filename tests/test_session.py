@@ -129,3 +129,30 @@ def test_stray_yes_or_approve_without_a_proposal_does_nothing(session):
     session.on_transcript("reject")
     out = session.on_transcript("approve")
     assert "tool_result" not in types(out) and session.tools.tasks == []
+
+
+def test_context_and_call_in_one_transcript_keep_only_meeting_speech(session):
+    line = "We decided to ship Friday. Ben owns budget review by Thursday."
+    events = session.on_transcript(f"{line} Hello Red Water, give me a summary.")
+    reply = next(e["text"] for e in events if e["type"] == "speak")
+    assert "Friday" in reply and "Ben" in reply and "Thursday" in reply
+    assert [t.text for t in session.brain.turns] == [line]
+    session.on_speech_done()
+    question = session.on_transcript("Who owns the budget review?")
+    assert "Ben" in next(e["text"] for e in question if e["type"] == "speak")
+    assert [t.text for t in session.brain.turns] == [line]
+
+
+def test_spoken_undo_reverses_one_approved_action(session):
+    _propose(session)
+    session.on_transcript("approve")
+    assert session.tools.tasks
+    out = session.on_transcript("Undo that.")
+    assert "tool_result" in types(out) and not session.tools.tasks
+    assert "tool_result" not in types(session.on_transcript("undo"))
+
+
+def test_question_about_a_task_never_proposes_one(session):
+    events = session.on_transcript("Red Water, who owns the follow up for Ana?")
+    assert "tool_proposal" not in types(events)
+    assert not session.tools.tasks

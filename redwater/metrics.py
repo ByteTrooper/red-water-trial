@@ -7,10 +7,13 @@ evidence.md quotes, so the file and the doc cannot drift apart.
 from __future__ import annotations
 
 import json
+import math
+import os
 import statistics
 import subprocess
 import time
 from dataclasses import asdict, dataclass, field
+from functools import lru_cache
 from pathlib import Path
 
 FIELDS = ("response_ms", "stop_ms", "interruptions_handled", "interruptions_tried",
@@ -18,7 +21,11 @@ FIELDS = ("response_ms", "stop_ms", "interruptions_handled", "interruptions_trie
           "words_reference", "false_wakes", "idle_utterances")
 
 
+@lru_cache(maxsize=1)
 def _commit() -> str:
+    # Packaged deployments can stamp rows without shelling out during each turn.
+    if revision := os.getenv("REDWATER_REVISION"):
+        return revision
     try:
         return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True,
                               text=True, check=True).stdout.strip()
@@ -108,7 +115,7 @@ class Metrics:
             if not xs:
                 return None
             return {"n": len(xs), "median": round(statistics.median(xs), 1),
-                    "p90": round(sorted(xs)[max(0, int(len(xs) * 0.9) - 1)], 1),
+                    "p90": round(sorted(xs)[math.ceil(len(xs) * 0.9) - 1], 1),
                     "min": round(min(xs), 1), "max": round(max(xs), 1)}
 
         for bucket in out.values():

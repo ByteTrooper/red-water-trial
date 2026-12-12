@@ -11,8 +11,10 @@ from dataclasses import dataclass, field
 
 DECISION_CUES = ("we decided", "we'll go with", "we will go with", "let's go with",
                  "agreed", "decision is", "we're going with", "final call", "we settled on")
-ACTION_CUES = ("will", "i'll", "we'll", "needs to", "should", "take", "own", "follow up",
-               "send", "share", "check")
+ACTION = re.compile(r"\b(?:will|i'll|we'll|needs? to|follow up|send|share|owns?|assigned to)\b", re.I)
+DECISION = re.compile(r"\b(?:" + "|".join(map(re.escape, DECISION_CUES)) + r")\b", re.I)
+QUESTION = re.compile(r"^(?:who|what|where|how|why|when|which|can we|did we|should we)\b", re.I)
+NEGATED = re.compile(r"\b(?:never|not|haven't|hasn't|didn't|weren't)\s+(?:agreed|decided)\b", re.I)
 QUESTION_MARK = "?"
 
 
@@ -51,14 +53,16 @@ def summarise(turns: list[Turn]) -> Summary:
     s = Summary()
     for t in turns:
         for sent in re.split(r"(?<=[.!?])\s+", t.text):
-            sl = sent.lower()
-            if any(c in sl for c in DECISION_CUES):
-                s.decisions.append(f"{t.speaker}: {_clean(sent)}")
-            elif sent.strip().endswith(QUESTION_MARK):
-                s.open_questions.append(f"{t.speaker}: {_clean(sent)}")
-            elif any(re.search(rf"\b{c}\b", sl) for c in ("will", "i'll", "we'll", "needs to",
-                                                          "follow up", "send", "share")):
-                s.actions.append(f"{t.speaker}: {_clean(sent)}")
+            text = _clean(sent)
+            if not text:
+                continue
+            line = f"{t.speaker}: {text}"
+            if text.endswith(QUESTION_MARK) or QUESTION.match(text):
+                s.open_questions.append(line)
+            elif DECISION.search(text) and not NEGATED.search(text) and text.lower() != "agreed":
+                s.decisions.append(line)
+            elif ACTION.search(text):
+                s.actions.append(line)
         for word in re.findall(r"\b[A-Za-z]{6,}\b", t.text):
             w = word.lower()
             if w not in s.topics and w not in ("really", "actually", "because", "should"):
