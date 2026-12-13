@@ -61,6 +61,10 @@ services:
         value: deepgram
       - key: REDWATER_LLM
         value: hosted
+      - key: REDWATER_DEMO_AUTH
+        value: "off"
+      - key: REDWATER_RATE_LIMIT_TURNS
+        value: "10"
       - key: REDWATER_HOSTED_PROVIDER
         value: groq
       - key: REDWATER_TTS
