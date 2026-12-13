@@ -27,3 +27,7 @@
 {"scenario": "live", "mode": "after", "source": "device", "ts": 1797150613.158602, "commit": "206c31c", "response_ms": 3130.1, "note": "speech end 13296ms -> first audio 16426ms"}
 {"scenario": "live", "mode": "after", "source": "device", "ts": 1797150662.4106936, "commit": "206c31c", "response_ms": 4793.2, "note": "speech end 23413ms -> first audio 28207ms"}
 {"scenario": "live", "mode": "after", "source": "device", "ts": 1797150699.7814543, "commit": "206c31c", "response_ms": 5015.3, "note": "speech end 23493ms -> first audio 28508ms"}
+{"scenario": "live", "mode": "after", "source": "device", "ts": 1797150826.5016086, "commit": "2ddc218", "response_ms": 1716.5, "note": "speech end 6411ms -> first audio 8127ms"}
+{"scenario": "live", "mode": "after", "source": "device", "ts": 1797150864.7298791, "commit": "2ddc218", "response_ms": 1552.7, "note": "speech end 6364ms -> first audio 7917ms"}
+{"scenario": "live", "mode": "after", "source": "device", "ts": 1797150891.4200332, "commit": "2ddc218", "response_ms": 1593.7, "note": "speech end 6400ms -> first audio 7993ms"}
+{"scenario": "live", "mode": "after", "source": "device", "ts": 1797150919.241095, "commit": "2ddc218", "response_ms": 2919.1, "note": "speech end 6348ms -> first audio 9267ms"}

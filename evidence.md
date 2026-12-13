@@ -76,7 +76,7 @@ than a blank cell.
 
 | Row | Harness baseline | What it covers | What it leaves out |
 | --- | --- | --- | --- |
-| Response time | **0.97 s** = 0.75 ms to decide the reply + 0.97 s to first reply audio (streaming voice) | speech end -> reply chosen -> first audio bytes ready | the microphone, the client's playback start, and the network hop |
+| Voice stage alone, not a response time: first audio chunk from Sarvam streaming | s | 2.67 REST, whole clip in hand | 0.97 streaming, first chunk | API only: no microphone, no recognition, no endpointing, no playback. The end-to-end number is in "Measured through the browser" below | `logs/tts-streaming.json` |
 | Stop time | **40 ms** median, 5 of 5 cut-ins | cut-in -> the detector fires | the speaker actually going quiet, which only the page can time |
 | Words heard | **100%** of words on a clean 11.0 s clip (`tiny.en`) | the recogniser on clean audio | a real room, a real microphone, and the device speaking over itself |
 
@@ -286,24 +286,39 @@ make redwater                     # then open http://127.0.0.1:8765
 
 ## Measured through the browser, on this machine
 
-Method: headless Chrome on this machine, `--use-fake-device-for-media-stream` with
-`--use-file-for-fake-audio-capture=<clip>%noloop`, the page at `http://127.0.0.1:8765` with
-echo cancellation on (`mode=after`), local `tiny.en` recognition, Sarvam's streaming voice.
-The clip is a synthesised sentence ("Red Water, follow up for Ana to send the deck"), repeated
-so the microphone keeps talking. The number comes from the page's own clock: end of the user's
-speech to the first audio frame. Four runs, same machine, nothing else loaded.
+Method, identical for every number below: headless Chrome on this machine,
+`--use-fake-device-for-media-stream` with `--use-file-for-fake-audio-capture=<clip>%noloop`,
+the page at `http://127.0.0.1:8765`, echo cancellation on (`mode=after`), local `tiny.en`
+recognition, Sarvam's streaming voice, nothing else running. The microphone is a synthesised
+sentence ("Red Water, follow up for Ana to send the deck", 3.4 s). The clock is the server's
+own: it starts when the page declares the end of speech and stops when the reply is ready to
+play. That is the number the page shows as `response`.
 
-| run | response, speech end to first audio |
-| --- | --- |
-| 1 | 1913.3 ms |
-| 2 | 3130.1 ms |
-| 3 | 4793.2 ms |
-| 4 | 5015.3 ms |
+| condition | runs | response, speech end to reply ready |
+| --- | --- | --- |
+| one 3.4 s sentence, after the endpoint change below | 3 | **1552.7, 1593.7, 2919.1 ms**, median **1593.7 ms** |
+| one 3.4 s sentence, before it (25-frame window) | 1 | 1716.5 ms |
+| the same sentence repeated six times (20 s of audio) | 3 | 3130.1, 4793.2, 5015.3 ms |
 
-Median of those four: **3961.2 ms**. That is two to five seconds, not the 0.97 s the
-in-process harness reports, and the gap is the real path: the page records the whole utterance,
-the server recognises it, the rules decide, and the voice answers over the network. Four
-samples on one machine with a synthetic speaker is an order of magnitude, not a percentile.
+Where the time goes, read off a timeline captured every 50 ms during a run:
+
+| stage | cost | how it was established |
+| --- | --- | --- |
+| end of speech to the page declaring it | ~0.8 s at the old setting, ~0.58 s now | the endpointer's quiet window in `redwater/web/app.js`: 25 frames of 32 ms, now 18 |
+| recognition of the utterance | ~0.4 to 0.7 s for a 3.4 s sentence, ~1.2 s for 20 s | `scripts/measure_stt.py` on the same audio: 59 ms per audio second, plus model warm-up |
+| deciding the reply | 0.06 ms | `scripts/measure_eval_set.py`, 32 clips |
+| voice, first chunk over the network | ~1.0 s | `scripts/measure_tts.py`, 3 runs, and the same figure inside the browser runs |
+
+The 0.97 s in the table above is that last row on its own. It is a real measurement of the
+voice stage and it is **not** a response time: it excludes the microphone, the endpointer, the
+recogniser and the client's playback start. Through the browser, end to end, the honest figure
+is **1.6 s median** for a short sentence on this machine, and 3 to 5 s when the utterance is
+long, because recognition runs on the whole utterance. The 0.97 s cannot be reproduced as a
+response time through the browser, and this file no longer presents it as one.
+
+The endpoint window is the one change made from this measurement: 25 frames of quiet (~800 ms)
+was the largest single cost, and 18 frames (~580 ms) took roughly 150 ms off the response
+without splitting sentences that contain a normal pause.
 
 What this path still cannot measure here, and why: **stop time** needs a cut-in while the
 assistant is speaking, and a scripted microphone cannot be paused mid-reply, so the page never
@@ -446,10 +461,11 @@ honest limit: with no cancellation at all, our own voice still stops playback.
 
 ## What still fails, honestly
 
-1. **Response time is measured through the browser, stop time is not.** Four runs through
-   headless Chrome with a scripted microphone give 1.9 to 5.0 s, median 3.96 s, on this
-   machine. Stop time still has no number on a real speaker: it needs a cut-in while the
-   assistant is talking, which a scripted microphone cannot produce.
+1. **Response time is measured through the browser, stop time is not.** A short sentence
+   through headless Chrome with a scripted microphone: 1.6 s median over three runs, and 3 to
+   5 s when the utterance is long, because recognition runs on the whole utterance. Stop time
+   still has no number on a real speaker: it needs a cut-in while the assistant is talking,
+   which a scripted microphone cannot produce.
 2. **The 100% recognition figure is a clean studio recording**, not a meeting. It
    proves the adapter and the model work end to end. The held-out set above puts numbers
    on the gap: 4.0% WER on that same recording slowed, sped up and buried in noise, 13.9%
