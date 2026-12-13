@@ -80,6 +80,7 @@ class Session:
 
         # measurement bookkeeping
         self._t_speech_end: float | None = None
+        self._stream_cancelled = False
         self._t_cut_in: float | None = None
         self._t_first_audio: float | None = None
         self._idle_utterances = 0
@@ -90,29 +91,53 @@ class Session:
     # ------------------------------------------------------------------ in
     def on_button(self, t_ms: float = 0.0) -> list[dict]:
         if self.state in (SPEAKING, THINKING):
+            self.cancel_stream()
             return [self._ev("stop", reason="button", t_ms=t_ms)]
         self.state = LISTENING
         return [self._ev("wake", reason="button", t_ms=t_ms)]
 
     def on_transcript(self, text: str, t_ms: float = 0.0, final: bool = True,
                       speaker: str = "user") -> list[dict]:
+        events, instruction = self._gate(text, t_ms, final, speaker)
+        if instruction is None:
+            return events
+        return events + self._think(instruction, t_ms)
+
+    def on_transcript_stream(self, text: str, t_ms: float = 0.0, final: bool = True,
+                             speaker: str = "user"):
+        """The same turn, with the reply spoken as it is written.
+
+        Returns a list when the turn is not a reply (ignored, wake only, a verdict, an
+        undo), exactly as `on_transcript` would. When it is a reply, it returns an
+        iterator of event batches: `thinking`, then one `speak` per sentence, then
+        `speak_done`. The last batch carries `final` on the last spoken sentence, so the
+        page knows when the reply's audio is over. `cancel_stream()` stops it between
+        chunks, which is what a cut-in does.
+        """
+        events, instruction = self._gate(text, t_ms, final, speaker)
+        if instruction is None:
+            return events
+        return self._think_stream(instruction, t_ms, head=events)
+
+    def _gate(self, text: str, t_ms: float, final: bool, speaker: str):
+        """Everything the device decides before it thinks: (events, instruction to answer)."""
         text = (text or "").strip()
         if not text:
-            return []
+            return [], None
         call = self.wake.partition(text)
         said = normalize(call[1] if call and not call[0] else text)
         if said in ("undo", "undo that") and (call or self.state != IDLE):
             last = next((a for a in reversed(self.tools.actions.values()) if a.state == EXECUTED), None)
             if last:
-                return self.on_undo(last.id, t_ms)
+                return self.on_undo(last.id, t_ms), None
 
         verdict = self._spoken_verdict(said) if call or self.state != IDLE else None
         if verdict:
             action_id, approve = verdict
-            return (self.on_approve if approve else self.on_reject)(action_id, t_ms)
+            return (self.on_approve if approve else self.on_reject)(action_id, t_ms), None
 
         if self.state == SPEAKING:
-            return [self._ev("ignored", reason="device is speaking", text=text, t_ms=t_ms)]
+            return [self._ev("ignored", reason="device is speaking", text=text, t_ms=t_ms)], None
 
         # The device's own instructions and verdicts must not become meeting evidence.
         context, instruction = call if call else ("", text)
@@ -123,26 +148,113 @@ class Session:
         if self.state == IDLE:
             if not call:
                 self._idle_utterances += 1
-                return [self._ev("ignored", reason="not called", text=text, t_ms=t_ms)]
+                return [self._ev("ignored", reason="not called", text=text, t_ms=t_ms)], None
             self.state = LISTENING
             out = [self._ev("wake", reason="name", t_ms=t_ms)]
-            if instruction:
-                out += self._think(instruction, t_ms)
-            return out
+            return (out, instruction) if instruction else (out, None)
 
         if not instruction:
             self.state = LISTENING
-            return [self._ev("wake", reason="name", t_ms=t_ms)]
+            return [self._ev("wake", reason="name", t_ms=t_ms)], None
 
         if self.state == INTERRUPTED:
             self.state = LISTENING
             if any(c in instruction.lower() for c in CONTINUE_CUES) and self.pending.remaining:
-                return self._resume_reply(t_ms)
+                return self._resume_reply(t_ms), None
             self.pending.remaining = []
         if final and not call and re.match(r"(?i)^(we decided|we agreed|[a-z]+ (?:will|owns) )", text):
             if not re.match(r"(?i)^(who|what|how|when|why|where|which)\b", text):
                 self.brain.observe(speaker, text, t_ms)
-        return self._think(instruction, t_ms)
+        return [], instruction
+
+    # ------------------------------------------------------- streaming a reply
+    SENTENCE_END = re.compile(r"[.!?][\"')\]]*\s")
+    FIRST_SENTENCE_CHARS = 180
+
+    @classmethod
+    def next_sentence(cls, buffer: str, first: bool = False):
+        """The first complete sentence in `buffer`, or None while it is still arriving.
+
+        The break needs the space after the terminator, so a decimal ("2.4 million") is
+        never cut in half. A first sentence that runs long is cut at its last comma, so
+        one breathless sentence cannot hold the whole reply back.
+        """
+        m = cls.SENTENCE_END.search(buffer)
+        if m:
+            return buffer[:m.end()]
+        if first and len(buffer) > cls.FIRST_SENTENCE_CHARS:
+            cut = max(buffer.rfind(", "), buffer.rfind(": "), buffer.rfind("; "))
+            if cut > 40:
+                return buffer[:cut + 1]
+        return None
+
+    @property
+    def stream_cancelled(self) -> bool:
+        """True once a cut-in has stopped the reply that is still being written."""
+        return self._stream_cancelled
+
+    def cancel_stream(self) -> None:
+        """A cut-in: stop producing. The generator notices between chunks and closes."""
+        self._stream_cancelled = True
+
+    def _think_stream(self, instruction: str, t_ms: float, head=None):
+        if not hasattr(self.brain, "stream"):
+            yield (head or []) + self._think(instruction, t_ms)
+            return
+        self.state = THINKING
+        self.pending.instruction = instruction
+        self.pending.remaining = []
+        self.pending.reply_text = ""
+        self._stream_cancelled = False
+        self._tool_action = None
+        yield (head or []) + [self._ev("thinking", text=instruction, t_ms=t_ms)]
+        summary = summarise(self.brain.turns)
+        buffer, said, info, seq = "", [], {}, 0
+        for chunk in self.brain.stream(instruction, summary):
+            if self._stream_cancelled:
+                break
+            if chunk.info:
+                info = chunk.info
+            if chunk.soul != self.persona:
+                self.persona = chunk.soul
+                yield [self._ev("persona", soul=chunk.soul, t_ms=t_ms, announced=True)]
+            buffer += chunk.text
+            while True:
+                sentence = self.next_sentence(buffer, first=not said)
+                if sentence is None:
+                    break
+                buffer = buffer[len(sentence):].lstrip()
+                if not sentence.strip():
+                    continue
+                said.append(sentence.strip())
+                self.pending.reply_text = " ".join(said)
+                self.state = SPEAKING
+                yield [self._ev("speak", text=sentence.strip(), t_ms=t_ms, brain=info,
+                                seq=seq, more=seq > 0, final=False)]
+                seq += 1
+            if chunk.final:
+                break
+        tail = buffer.strip()
+        if tail and not self._stream_cancelled:
+            said.append(tail)
+            self.pending.reply_text = " ".join(said)
+            self.state = SPEAKING
+            yield [self._ev("speak", text=tail, t_ms=t_ms, brain=info, seq=seq,
+                            more=seq > 0, final=True)]
+            seq += 1
+        if self._stream_cancelled:
+            # whatever was written but not yet spoken is what "go on" carries on with
+            if tail:
+                self.pending.remaining = [tail] + list(self.pending.remaining)
+            return
+        self.pending.reply_text = " ".join(said)
+        self.pending.remaining = []
+        self.state = SPEAKING
+        batch = [self._ev("speak_done", text=self.pending.reply_text, t_ms=t_ms, brain=info, seq=seq)]
+        if self._tool_action:
+            batch.append(self._ev("tool_proposal", action=self._tool_action, t_ms=t_ms))
+            self._tool_action = None
+        yield batch
 
     def on_speech_end(self, t_ms: float) -> list[dict]:
         self._t_speech_end = t_ms
@@ -162,6 +274,7 @@ class Session:
         self._t_cut_in = ev.get("t_ms", t_ms)
         self.state = INTERRUPTED
         self._resume_point = "sentence-boundary"
+        self.cancel_stream()
         return [self._ev("stop", reason="barge_in", t_ms=t_ms,
                          detail={"rms": ev["rms"], "floor": ev["floor"], "mode": self.mode})]
 

@@ -39,6 +39,21 @@ class Reply:
                 "tools": self.tools}
 
 
+@dataclass
+class Chunk:
+    """One piece of a reply as it is produced.
+
+    A streaming brain yields these; `final` marks the end of the reply. The rules brain
+    yields exactly one chunk carrying the whole reply, which is what makes the no-key
+    path behave exactly as it did before streaming existed.
+    """
+
+    text: str = ""
+    soul: str = personas.SECRETARY
+    info: dict = field(default_factory=dict)
+    final: bool = False
+
+
 class RulesBrain:
     """Small, honest, no-key brain. Good enough to demo the plumbing."""
 
@@ -49,6 +64,12 @@ class RulesBrain:
     def observe(self, speaker: str, text: str, t: float = 0.0) -> None:
         self.turns.append(Turn(speaker=speaker, text=text, t=t))
         del self.turns[:-200]
+
+    def stream(self, instruction: str, summary: Summary | None = None):
+        """Yield the reply as it is produced. The rules brain produces it all at once,
+        so this is one chunk and the device speaks one sentence, exactly as before."""
+        reply = self.respond(instruction, summary)
+        yield Chunk(reply.text, reply.soul, reply.info(), final=True)
 
     def respond(self, instruction: str, summary: Summary | None = None) -> Reply:
         route = self.router.route(instruction)
@@ -265,6 +286,67 @@ class ChatBrain(RulesBrain):
     def _call(self, system: str, user: str, max_tokens: int) -> str:
         raise NotImplementedError
 
+    def _stream_call(self, system: str, user: str, max_tokens: int):
+        """Yield the reply text as it arrives. Subclasses that can stream override this."""
+        text = self._call(system, user, max_tokens)
+        if text:
+            yield text
+
+    def _compose_user(self, instruction: str, s: Summary, facts: str) -> str:
+        return (f"What they have asked so far, most recent last:\n{self._context()}\n\n"
+                + (f"Known facts: {facts}\n\n" if facts else "")
+                + f"Transcript of the meeting (most recent last):\n{self._transcript()}\n\n"
+                + f"Rule-extracted notes: {s.render()[:800]}\n\nInstruction: {instruction[:1000]}")
+
+    def _style(self, instruction: str) -> tuple[dict, str, bool]:
+        route = self.router.route(instruction)
+        pm = route.soul == personas.PM and not DIRECT.match(instruction)
+        return personas.style_for(personas.PM if pm else personas.SECRETARY), route.soul, pm
+
+    def stream(self, instruction: str, summary: Summary | None = None):
+        """Yield the model's reply as it is written, so speech can start on sentence one.
+
+        The rules answer is still computed first: it decides whether this turn is a tool
+        proposal (unchanged, always spoken whole) and it is the fallback if the stream
+        fails before any text arrives.
+        """
+        s = summary or summarise(self.turns)
+        base = RulesBrain.respond(self, instruction, s)
+        base.engine = self.engine
+        if base.tool_call:  # a proposal always comes from rules, so approval is unchanged
+            yield Chunk(base.text, base.soul, base.info(), final=True)
+            return
+        style, soul, pm = self._style(instruction)
+        facts = self.prefetch(instruction)
+        log.debug("brain stream: engine=%s registry=%s facts=%s",
+                  self.engine, self.registry is not None, bool(facts))
+        user = self._compose_user(instruction, s, facts)
+        self.remember(instruction)
+        before = len(getattr(self.registry, "calls", []) or [])
+        produced = ""
+        info = {"engine": self.engine, "used": self.engine, "fallback_reason": None, "tools": []}
+        try:
+            for piece in self._stream_call(style["system"] + GROUND, user, 400 if pm else 120):
+                if not piece:
+                    continue
+                produced += piece
+                yield Chunk(piece, soul, info)
+            if not produced.strip():
+                raise _Failure("error")
+            self.remember_reply(produced)
+            info["tools"] = [c.as_dict() for c in
+                             (getattr(self.registry, "calls", []) or [])[before:]]
+            yield Chunk("", soul, info, final=True)
+        except Exception as exc:  # network, quota, shape: never crash the session
+            reason = exc.reason if isinstance(exc, _Failure) else _reason(exc, self.engine == "ollama")
+            log.warning("brain stream fallback (%s): %s", self.engine, reason)
+            if produced.strip():
+                # half a reply was already spoken; finish it rather than repeat a full one
+                yield Chunk("", soul, {**info, "fallback_reason": reason}, final=True)
+                return
+            base.fallback = reason
+            yield Chunk(base.text, base.soul, base.info(), final=True)
+
     def respond(self, instruction: str, summary: Summary | None = None) -> Reply:
         s = summary or summarise(self.turns)
         base = super().respond(instruction, s)
@@ -278,10 +360,7 @@ class ChatBrain(RulesBrain):
         log.debug("brain turn: engine=%s registry=%s tools=%s facts=%s",
                   self.engine, self.registry is not None,
                   len(self.registry.names()) if self.registry else 0, bool(facts))
-        user = (f"What they have asked so far, most recent last:\n{self._context()}\n\n"
-                + (f"Known facts: {facts}\n\n" if facts else "")
-                + f"Transcript of the meeting (most recent last):\n{self._transcript()}\n\n"
-                + f"Rule-extracted notes: {s.render()[:800]}\n\nInstruction: {instruction[:1000]}")
+        user = self._compose_user(instruction, s, facts)
         self.remember(instruction)
         tools = list(getattr(self.registry, "calls", [])) if self.registry else []
         try:
@@ -472,6 +551,98 @@ class HostedBrain(ChatBrain):
                         json.dumps(body)[:600], raw[:400].decode("utf-8", "replace"))
             raise
         return data["choices"][0]["message"] or {}
+
+    def _stream_request(self, messages: list, tools: list, max_tokens: int):
+        """One streamed model turn: yields text deltas, collects tool calls as they arrive."""
+        key = os.environ.get(self.key_name, "")
+        if not key:
+            raise _Failure("no_key")
+        body = {"model": self.model, "max_tokens": max_tokens + 600, "temperature": 0.2,
+                "messages": messages, "stream": True}
+        if tools:
+            body["tools"] = tools
+            body["tool_choice"] = "auto"
+        if self.provider == "groq":
+            body["reasoning_effort"] = "low"
+        else:
+            body["reasoning_effort"] = None
+        req = urllib.request.Request(self.url, data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json",
+                                              "Accept": "text/event-stream",
+                                              "User-Agent": "redwater/1.0",
+                                              "Authorization": f"Bearer {key}"})
+        calls: dict[int, dict] = {}
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                for raw in resp:
+                    line = raw.decode("utf-8", "replace").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    try:
+                        event = json.loads(data)
+                    except ValueError:
+                        continue
+                    choice = (event.get("choices") or [{}])[0]
+                    delta = choice.get("delta") or {}
+                    piece = delta.get("content") or ""
+                    if piece:
+                        yield piece
+                    for call in delta.get("tool_calls") or []:
+                        slot = calls.setdefault(int(call.get("index") or 0), {
+                            "id": "", "type": "function",
+                            "function": {"name": "", "arguments": ""}})
+                        if call.get("id"):
+                            slot["id"] = call["id"]
+                        fn = call.get("function") or {}
+                        if fn.get("name"):
+                            slot["function"]["name"] = fn["name"]
+                        if fn.get("arguments"):
+                            slot["function"]["arguments"] += fn["arguments"]
+        except urllib.error.HTTPError as exc:
+            raw = b""
+            try:
+                raw = exc.read()
+            except Exception:
+                raw = b""
+            made = _tool_use_failure(raw)
+            if made is not None:
+                raise made from None
+            raise
+        finally:
+            self._streamed_calls = [calls[k] for k in sorted(calls)]
+
+    def _stream_call(self, system: str, user: str, max_tokens: int):
+        """Stream the reply, running any tool the model calls and streaming the answer
+        that follows. Every round is bounded the same way the non-streaming path is."""
+        reg = self.registry
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        schemas = reg.schemas() if reg is not None and reg.names() else []
+        for _ in range(self.MAX_TOOL_ROUNDS):
+            self._streamed_calls = []
+            text = ""
+            for piece in self._stream_request(messages, schemas, max_tokens):
+                text += piece
+                yield piece
+            calls = self._streamed_calls
+            if not calls:
+                return
+            messages.append({"role": "assistant", "content": text, "tool_calls": calls})
+            for call in calls:
+                fn = call.get("function") or {}
+                name = fn.get("name") or ""
+                try:
+                    args = json.loads(fn.get("arguments") or "{}")
+                except ValueError:
+                    args = {}
+                if not isinstance(args, dict):
+                    args = {}
+                entry = reg.call(name, args)
+                messages.append({"role": "tool", "tool_call_id": call.get("id") or name,
+                                 "name": name,
+                                 "content": ("ok: " if entry.ok else "failed: ") + entry.result[:600]})
 
     def status(self) -> dict:
         ok = self.configured()

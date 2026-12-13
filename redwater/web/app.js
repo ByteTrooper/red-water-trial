@@ -92,6 +92,10 @@ function handle(ev) {
       if (ev.stream) speakStream(ev.text, ev);
       else speak(ev.text, ev);
       break;
+    case "say":
+      // the rest of a streamed reply, one sentence at a time
+      log("dev", `red water: ${ev.text}`);
+      break;
     case "audio_chunk":
       audioChunk(ev);
       break;
@@ -146,7 +150,44 @@ function handle(ev) {
 }
 
 // ---------------------------------------------------------------- speaking
+// A streamed reply arrives one sentence at a time. The first one starts the speaker as
+// soon as its audio is here; the rest wait in `sayQueue` and play in order, so a later
+// sentence never cuts off the one still being spoken. A cut-in empties the queue.
+const sayQueue = [];
+
+function speakDone() {
+  state.playing = false;
+  setBadge("badge-state", "listening", true);
+  send({ type: "speech_done", t: performance.now() });
+  clearTimeout(state.sleepTimer);
+  state.sleepTimer = setTimeout(() => send({ type: "idle" }), 8000);
+}
+
+function playQueued() {
+  const item = sayQueue.shift();
+  if (!item) { speakDone(); return; }
+  log("dev", `red water: ${item.text}`);
+  setBadge("badge-state", "speaking", true);
+  state.playing = true;
+  const synth = window.speechSynthesis;
+  const next = () => { state.playing = false; playQueued(); };
+  if (item.audio) {
+    const audio = new Audio(`data:${item.mime};base64,${item.audio}`);
+    audio.onended = next;
+    audio.onerror = next;
+    state.player = audio;
+    audio.play().catch(() => synth.speak(fallback(item.text, next)));
+    return;
+  }
+  synth.speak(fallback(item.text, next));
+}
+
 function speak(text, ev) {
+  if (ev.more) {                       // a later sentence of the same reply
+    sayQueue.push({ text, audio: ev.audio || "", mime: ev.mime || "audio/wav" });
+    if (!state.playing) playQueued();
+    return;
+  }
   log("dev", `red water: ${text}`);
   setBadge("badge-state", "speaking", true);
   state.playing = true;
@@ -154,11 +195,8 @@ function speak(text, ev) {
   synth.cancel();
 
   const done = () => {
-    state.playing = false;
-    setBadge("badge-state", "listening", true);
-    send({ type: "speech_done", t: performance.now() });
-    clearTimeout(state.sleepTimer);
-    state.sleepTimer = setTimeout(() => send({ type: "idle" }), 8000);
+    if (sayQueue.length) { playQueued(); return; }
+    speakDone();
   };
   if (ev.audio) {
     const audio = new Audio(`data:${ev.mime || "audio/wav"};base64,${ev.audio}`);
@@ -253,11 +291,8 @@ function audioEnd() {
 }
 
 function streamDone() {
-  state.playing = false;
-  setBadge("badge-state", "listening", true);
-  send({ type: "speech_done", t: performance.now() });
-  clearTimeout(state.sleepTimer);
-  state.sleepTimer = setTimeout(() => send({ type: "idle" }), 8000);
+  if (sayQueue.length) { playQueued(); return; }
+  speakDone();
 }
 
 // The platform picks the browser voice when none is chosen, and on Windows that is often
@@ -305,8 +340,8 @@ function fallback(text, done) {
 }
 
 function stopSpeaking(ev) {
-  const t0 = performance.now();
   window.speechSynthesis.cancel();
+  sayQueue.length = 0;                 // nothing queued plays after the stop
   if (state.player) { try { state.player.pause(); } catch (_) {} }
   if (streamState.audio) { try { streamState.audio.pause(); } catch (_) {} }
   state.playing = false;

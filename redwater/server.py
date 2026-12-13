@@ -200,14 +200,21 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                 raise ValueError("Invalid time")
             return value
 
-        async def speak_streaming(ev: dict) -> None:
-            """Forward each chunk as it arrives, so the page starts on the first one."""
+        async def speak_streaming(ev: dict) -> bool:
+            """Forward each chunk as it arrives, so the page starts on the first one.
+
+            The first sentence of a reply opens the page's audio stream; every later
+            sentence is appended to it, and only the last one ends it. A cut-in stops
+            both the sending and the provider request behind it.
+            """
             loop = asyncio.get_running_loop()
             queue: asyncio.Queue = asyncio.Queue()
 
             def worker() -> None:
                 try:
                     for chunk, mime in tts.synthesize_stream(ev["text"]):
+                        if session.stream_cancelled:
+                            break
                         loop.call_soon_threadsafe(queue.put_nowait, (chunk, mime))
                 except Exception as exc:  # noqa: BLE001 - reported to the page, not raised
                     loop.call_soon_threadsafe(queue.put_nowait, exc)
@@ -220,25 +227,39 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                 item = await queue.get()
                 if item is None:
                     break
+                if session.stream_cancelled:
+                    break
                 if isinstance(item, Exception):
                     ev["tts_error"] = f"{type(item).__name__}: {item}"
                     break
                 chunk, mime = item
-                if not sent_any:
+                if not sent_any and ev.get("seq", 0) == 0:
                     ev["audio"] = base64.b64encode(chunk).decode()
                     ev["mime"] = mime
                     ev["stream"] = True
                     await sock.send_text(json.dumps(ev))
-                    sent_any = True
                 else:
                     await sock.send_text(json.dumps({
-                        "type": "audio_chunk", "mime": mime,
+                        "type": "audio_chunk", "mime": mime, "seq": ev.get("seq", 0),
                         "audio": base64.b64encode(chunk).decode()}))
-            if sent_any:
-                await sock.send_text(json.dumps({"type": "audio_end"}))
-            else:
-                # nothing arrived: the page speaks it itself, exactly as with no cloud voice
-                await sock.send_text(json.dumps(ev))
+                sent_any = True
+            return sent_any
+
+        async def speak_whole(ev: dict) -> float:
+            """A provider that answers only when the clip is finished: one clip a sentence."""
+            audio = None
+            t0 = time.perf_counter()
+            try:
+                audio = await asyncio.to_thread(synthesise, tts, ev["text"])
+            except Exception as exc:  # cloud TTS missing: fall back to the browser
+                ev["tts_error"] = type(exc).__name__
+            ms = (time.perf_counter() - t0) * 1000
+            if audio:
+                blob, mime = audio
+                ev["audio"] = base64.b64encode(blob).decode()
+                ev["mime"] = mime
+            await sock.send_text(json.dumps(ev))
+            return ms
 
         async def emit(events: list[dict]) -> float | None:
             """Send events; return how long the first reply took to synthesise."""
@@ -248,32 +269,78 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                     await speak_streaming(ev)
                     continue
                 if ev.get("type") == "speak":
-                    audio = None
-                    t0 = time.perf_counter()
-                    try:
-                        audio = await asyncio.to_thread(synthesise, tts, ev["text"])
-                    except Exception as exc:  # cloud TTS missing: fall back to the browser
-                        ev["tts_error"] = type(exc).__name__
-                    if tts_ms is None:
-                        tts_ms = (time.perf_counter() - t0) * 1000
-                    if audio:
-                        blob, mime = audio
-                        ev["audio"] = base64.b64encode(blob).decode()
-                        ev["mime"] = mime
+                    ms = await speak_whole(ev)
+                    tts_ms = ms if tts_ms is None else tts_ms
+                    continue
                 await sock.send_text(json.dumps(ev))
             return tts_ms
 
-        async def send_timing(events, brain_ms, tts_ms, t_start, stt_ms=None, endpoint_ms=None):
+        def next_batch(gen):
+            """Pull one batch from a streaming turn; None when it is finished."""
+            try:
+                return next(gen)
+            except StopIteration:
+                return None
+
+        async def run_reply(result, t_start: float):
+            """Send a reply that is a finished list, or a turn still being written.
+
+            Returns (first audio ms, first sentence ms). A streamed turn speaks each
+            sentence as it completes, so the first sound does not wait for the last word.
+            """
+            if isinstance(result, list):
+                sp = next((e for e in result if e.get("type") == "speak"), {})
+                return {"first_audio_ms": await emit(result), "first_text_ms": None,
+                        "brain": sp.get("brain")}
+            loop = asyncio.get_running_loop()
+            first_audio = first_text = None
+            brain = None
+            streamed = False
+            while True:
+                batch = await loop.run_in_executor(None, next_batch, result)
+                if batch is None:
+                    break
+                for ev in batch:
+                    if ev.get("type") == "speak":
+                        if session.stream_cancelled:
+                            continue
+                        if first_text is None:
+                            first_text = (time.perf_counter() - t_start) * 1000
+                            brain = ev.get("brain")
+                        if ev.get("seq", 0) > 0:  # the page logs the sentence it hears
+                            await sock.send_text(json.dumps(
+                                {"type": "say", "text": ev.get("text", ""), "seq": ev["seq"]}))
+                        t0 = time.perf_counter()
+                        if getattr(tts, "streaming", False):
+                            ok = await speak_streaming(ev)
+                            streamed = streamed or ok
+                            if not ok:  # no audio arrived: the page speaks it itself
+                                ev.pop("stream", None)
+                                await sock.send_text(json.dumps(ev))
+                        else:
+                            await speak_whole(ev)
+                        if first_audio is None:
+                            first_audio = (time.perf_counter() - t0) * 1000
+                    elif ev.get("type") != "speak_done":
+                        # speak_done is bookkeeping for the session and the harness; the
+                        # page already has every sentence and the audio_end that follows
+                        await sock.send_text(json.dumps(ev))
+            if streamed and not session.stream_cancelled:
+                # every sentence of the reply is in the page's audio stream: close it
+                await sock.send_text(json.dumps({"type": "audio_end"}))
+            return {"first_audio_ms": first_audio, "first_text_ms": first_text, "brain": brain}
+
+        async def send_timing(brain, brain_ms, tts_ms, t_start, stt_ms=None, endpoint_ms=None):
             """Software stages, turn end to reply ready. Playback start is measured by the page."""
             if tts_ms is None:
                 return
-            sp = next((e for e in events if e.get("type") == "speak"), {})
             await sock.send_text(json.dumps({
                 "type": "turn_timing", "endpoint_ms": endpoint_ms,
                 "stt_ms": None if stt_ms is None else round(stt_ms, 1),
-                "brain_ms": round(brain_ms, 1), "tts_ms": round(tts_ms, 1),
+                "brain_ms": None if brain_ms is None else round(brain_ms, 1),
+                "tts_ms": round(tts_ms, 1),
                 "total_ms": round((time.perf_counter() - t_start) * 1000, 1),
-                "brain": sp.get("brain")}))
+                "brain": brain}))
 
         async def finish_turn(t_client, t_speech_end):
             endpoint_ms = round(ep.quiet_ms, 1) if ep and not turn.clip else None
@@ -288,10 +355,14 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
             if text:
                 await sock.send_text(json.dumps({"type": "transcript", "text": text}))
                 t0 = time.perf_counter()
-                events = await asyncio.to_thread(session.on_transcript, text, now_ms(t_client))
-                reply_ms = (time.perf_counter() - t0) * 1000
-                tts_ms = await emit(events)
-                await send_timing(events, reply_ms, tts_ms, t_start, stt_ms, endpoint_ms)
+                result = await asyncio.to_thread(session.on_transcript_stream, text,
+                                                 now_ms(t_client))
+                out = await run_reply(result, t0)
+                tts_ms = out["first_audio_ms"]
+                reply_ms = out["first_text_ms"]
+                if reply_ms is None:
+                    reply_ms = (time.perf_counter() - t0) * 1000
+                await send_timing(out["brain"], reply_ms, tts_ms, t_start, stt_ms, endpoint_ms)
                 if tts_ms is not None:  # only turns that produced a spoken reply
                     app.state.metrics.write(Row(
                         scenario="stage_timing", mode=session.mode, source=session.source,
@@ -414,10 +485,13 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                         await emit([{"type": "error", "message": "Invalid text length."}])
                         continue
                     t_start = t0 = time.perf_counter()
-                    events = await asyncio.to_thread(session.on_transcript, msg.get("text", ""), now_ms())
-                    brain_ms = (time.perf_counter() - t0) * 1000
-                    tts_ms = await emit(events)
-                    await send_timing(events, brain_ms, tts_ms, t_start)
+                    result = await asyncio.to_thread(session.on_transcript_stream,
+                                                     msg.get("text", ""), now_ms())
+                    out = await run_reply(result, t0)
+                    brain_ms = out["first_text_ms"]
+                    if brain_ms is None:
+                        brain_ms = (time.perf_counter() - t0) * 1000
+                    await send_timing(out["brain"], brain_ms, out["first_audio_ms"], t_start)
                 elif kind == "brain":
                     engine = msg.get("engine", "")
                     if engine not in ENGINES or (review and engine != "rules"):
