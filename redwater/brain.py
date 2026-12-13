@@ -275,6 +275,9 @@ class ChatBrain(RulesBrain):
         pm = route.soul == personas.PM and not DIRECT.match(instruction)  # a plain question gets a plain answer
         style = personas.style_for(personas.PM if pm else personas.SECRETARY)
         facts = self.prefetch(instruction)
+        log.warning("brain turn: engine=%s registry=%s tools=%s facts=%s",
+                    self.engine, self.registry is not None,
+                    len(self.registry.names()) if self.registry else 0, bool(facts))
         user = (f"What they have asked so far, most recent last:\n{self._context()}\n\n"
                 + (f"Known facts: {facts}\n\n" if facts else "")
                 + f"Transcript of the meeting (most recent last):\n{self._transcript()}\n\n"
