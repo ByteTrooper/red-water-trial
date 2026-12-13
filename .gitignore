@@ -19,6 +19,7 @@ team/board.lock
 logs/raw/
 *.wav
 !evals/audio/*.wav
+!evals/audio/eval-set/*.wav
 
 # os noise
 .DS_Store

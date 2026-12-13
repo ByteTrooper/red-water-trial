@@ -89,7 +89,14 @@ function handle(ev) {
       if (ev.announced) log("sys", `switched to ${ev.soul}`);
       break;
     case "speak":
-      speak(ev.text, ev);
+      if (ev.stream) speakStream(ev.text, ev);
+      else speak(ev.text, ev);
+      break;
+    case "audio_chunk":
+      audioChunk(ev);
+      break;
+    case "audio_end":
+      audioEnd();
       break;
     case "stop":
       stopSpeaking(ev);
@@ -168,8 +175,123 @@ function speak(text, ev) {
   synth.speak(u);
 }
 
+// ------------------------------------------------------- streaming reply audio
+// The cloud voice can hand back its first chunk while the rest is still being made.
+// Chrome plays that with MediaSource; anything else buffers the chunks and plays them as
+// one clip, which is what the non-streaming path does anyway.
+const streamState = { ms: null, sb: null, queue: [], audio: null, chunks: [], mime: "", text: "", ended: false };
+
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function speakStream(text, ev) {
+  log("dev", `red water: ${text}`);
+  setBadge("badge-state", "speaking", true);
+  state.playing = true;
+  streamState.ms = null; streamState.sb = null; streamState.queue = [];
+  streamState.audio = null; streamState.chunks = []; streamState.ended = false;
+  streamState.text = text;
+  streamState.mime = ev.mime || "audio/mpeg";
+  const first = b64ToBytes(ev.audio);
+  const canStream = ("MediaSource" in window) && MediaSource.isTypeSupported(streamState.mime);
+  if (!canStream) { streamState.chunks.push(first); return; }
+  const ms = new MediaSource();
+  streamState.ms = ms;
+  const audio = new Audio(URL.createObjectURL(ms));
+  streamState.audio = audio;
+  audio.onplaying = () => {
+    state.lastSpeakStart = performance.now();
+    send({ type: "first_audio", t: performance.now() });
+  };
+  audio.onended = streamDone;
+  ms.addEventListener("sourceopen", () => {
+    streamState.sb = ms.addSourceBuffer(streamState.mime);
+    streamState.sb.addEventListener("updateend", flushStream);
+    streamState.queue.push(first);
+    flushStream();
+    if (streamState.ended) endStream();
+  }, { once: true });
+  audio.play().catch(() => { /* autoplay refused: the buffered path below still works */ });
+}
+
+function flushStream() {
+  const { sb, queue } = streamState;
+  if (!sb || sb.updating || !queue.length) return;
+  try { sb.appendBuffer(queue.shift()); } catch (_) { /* retried on the next updateend */ }
+}
+
+function audioChunk(ev) {
+  if (!streamState.text) return;
+  const bytes = b64ToBytes(ev.audio);
+  if (streamState.sb) { streamState.queue.push(bytes); flushStream(); }
+  else streamState.chunks.push(bytes);
+}
+
+function endStream() {
+  const ms = streamState.ms;
+  if (!ms || ms.readyState !== "open") return;
+  try { ms.endOfStream(); } catch (_) { /* already ended */ }
+}
+
+function audioEnd() {
+  streamState.ended = true;
+  if (streamState.sb) { endStream(); return; }
+  // no MediaSource: play what arrived as one clip, which is the old behaviour
+  const blob = new Blob(streamState.chunks, { type: streamState.mime });
+  const audio = new Audio(URL.createObjectURL(blob));
+  streamState.audio = audio;
+  audio.onplaying = () => {
+    state.lastSpeakStart = performance.now();
+    send({ type: "first_audio", t: performance.now() });
+  };
+  audio.onended = streamDone;
+  audio.play().catch(() => speak(streamState.text, {}));
+}
+
+function streamDone() {
+  state.playing = false;
+  setBadge("badge-state", "listening", true);
+  send({ type: "speech_done", t: performance.now() });
+  clearTimeout(state.sleepTimer);
+  state.sleepTimer = setTimeout(() => send({ type: "idle" }), 8000);
+}
+
+// The platform picks the browser voice when none is chosen, and on Windows that is often
+// a male one. Ask for a female English voice by name, and fall back to any English voice,
+// then to whatever the platform offers.
+const FEMALE_HINTS = ["female", "zira", "samantha", "hazel", "susan", "karen", "moira",
+  "tessa", "victoria", "fiona", "amelie", "google us english", "google uk english female"];
+let voiceCache = [];
+
+function refreshVoices() {
+  if (!window.speechSynthesis) return;
+  const all = window.speechSynthesis.getVoices() || [];
+  if (all.length) voiceCache = all;
+}
+if (window.speechSynthesis) {
+  refreshVoices();
+  window.speechSynthesis.onvoiceschanged = refreshVoices;
+}
+
+function pickVoice() {
+  if (!voiceCache.length) refreshVoices();
+  const english = voiceCache.filter((v) => /^en(-|_|$)/i.test(v.lang || ""));
+  const female = english.find((v) =>
+    FEMALE_HINTS.some((h) => (v.name || "").toLowerCase().includes(h)));
+  return female || english[0] || null;
+}
+
 function fallback(text, done) {
   const u = new SpeechSynthesisUtterance(text);
+  const voice = pickVoice();
+  if (voice) {
+    u.voice = voice;
+    u.lang = voice.lang;
+  }
   u.rate = 1.0;
   u.pitch = 1.0;
   // onstart is the first moment the platform reports audio; that is our "first sound out"
@@ -186,6 +308,7 @@ function stopSpeaking(ev) {
   const t0 = performance.now();
   window.speechSynthesis.cancel();
   if (state.player) { try { state.player.pause(); } catch (_) {} }
+  if (streamState.audio) { try { streamState.audio.pause(); } catch (_) {} }
   state.playing = false;
   setBadge("badge-state", "interrupted", true);
   log("bad", `cut in (${ev.reason})`);

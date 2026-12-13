@@ -1,0 +1,34 @@
+{
+  "ok": false,
+  "summary": "lint=pass, test=FAIL",
+  "results": [
+    {
+      "check": "lint",
+      "passed": true,
+      "ms": 20,
+      "tail": [
+        "All checks passed!"
+      ]
+    },
+    {
+      "check": "test",
+      "passed": false,
+      "ms": 12154,
+      "tail": [
+        "t-2e431559   review   builder   stub-240     write a",
+        "```",
+        "",
+        "## Do this next (5 minutes)",
+        "1. Read the blocked items above; each one names the failing check.",
+        "2. Merge what you accept: `git merge agent/<id>` after reading the diff.",
+        "3. Re-run `make check` on main. If green, commit.",
+        "4. Add anything the run got wrong to `context/DECISIONS.md` so the next run does not repeat it.",
+        "",
+        "merged agent/t-2e431559 into the current branch; t-2e431559 is done",
+        "=========================== short test summary info ============================",
+        "FAILED tests/test_merge_gate.py::test_a_task_whose_check_fails_is_not_merged"
+      ]
+    }
+  ],
+  "at": 1797102602.9926891
+}

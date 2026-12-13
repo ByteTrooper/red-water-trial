@@ -44,6 +44,8 @@ the one row still honestly empty.
 | False stops from a noisy room | count of 5 | **5/5** | **0/5** | harness | same |
 | Voice still detected in that room | count of 5 | 5/5 | 5/5 | harness | same |
 | Local speech recognition latency | ms for 11.0 s of speech | - | 589 warm (1216 cold, model load) | harness | `logs/stt-local.json` |
+| Time to first playable reply audio (Sarvam `bulbul:v3`, one sentence) | s | 2.67 REST, whole clip in hand | 0.97 streaming, first chunk | API, 3 runs each | `logs/tts-streaming.json` |
+| Same, on `bulbul:v4-flash` with a voice it accepts | s | 2.43 REST | 0.82 streaming | API, 3 runs each | `logs/tts-streaming-v4flash.json` |
 | Local speech recognition accuracy on a clean recording | % of words | - | 100% | harness | same |
 | Wake precision (called vs not called) | % of 12 utterances | - | 100% (0 false wakes, 6/6 recognised) | harness | `logs/evals/evals-*.json` |
 | Persona routing accuracy | % of 10 cases | - | 100% | harness | same |
@@ -64,6 +66,28 @@ the middle of a reply and the conversation came back on a new socket with the ut
 intact, counted by the page and written to the log by the server. The honest caveat: the
 drop is a transport close initiated by the page, which is what a network drop looks like
 to the client, not a pulled cable.
+
+### Harness baseline for the three device rows
+
+Taken on this machine, on 13 Dec, from the replay and simulated-device path. **This is not
+the device number**: there is no microphone and no speaker here. It is the part of each
+number the server owns, so that tomorrow's device run has something to improve on rather
+than a blank cell.
+
+| Row | Harness baseline | What it covers | What it leaves out |
+| --- | --- | --- | --- |
+| Response time | **0.97 s** = 0.75 ms to decide the reply + 0.97 s to first reply audio (streaming voice) | speech end -> reply chosen -> first audio bytes ready | the microphone, the client's playback start, and the network hop |
+| Stop time | **40 ms** median, 5 of 5 cut-ins | cut-in -> the detector fires | the speaker actually going quiet, which only the page can time |
+| Words heard | **100%** of words on a clean 11.0 s clip (`tiny.en`) | the recogniser on clean audio | a real room, a real microphone, and the device speaking over itself |
+
+Commands, all runnable on the laptop:
+
+```bash
+python -m redwater.replay --user evals/audio/utterance.wav \
+    --text "red water what did we decide" --mode after --tries 5 --json
+python scripts/measure_tts.py          # needs SARVAM_API_KEY
+python scripts/measure_stt.py          # local recogniser, no key
+```
 
 The three "not measured yet" rows are the ones the brief asks for that need a speaker
 and a microphone. They are wired, logged and displayed; they have not been run on a
@@ -183,6 +207,54 @@ The defect count is the honest answer to "does the environment work". They were:
 failed, and the failures were real defects in the harness that the run surfaced and
 that are now fixed and committed.
 
+## Does the gate catch anything? Ten defects, injected one at a time
+
+`python scripts/gate_selftest.py` breaks the repository on purpose, ten ways, runs the same
+check a human runs, and requires it to go red before restoring the file. Results are in
+`logs/gate-selftest.json`.
+
+**10 injected, 10 caught, 0 false greens.**
+
+| # | Seeded defect | Result |
+| --- | --- | --- |
+| 1 | lease scope check disabled, so two tasks could hold one file | caught, 12.1 s |
+| 2 | wake gate never matches | caught by the check hanging, not by failing fast (30 s limit) |
+| 3 | barge-in comparison inverted, so it stops on silence | caught, 12.1 s |
+| 4 | persona router always answers as the secretary | caught, 12.1 s |
+| 5 | summary loses every decision | caught, 12.1 s |
+| 6 | approving an action no longer executes it | caught, 12.2 s |
+| 7 | reconnect loses the conversation | caught, 12.1 s |
+| 8 | merge path skips the gate | **missed on the first run**, caught after a test was added |
+| 9 | stop clock reports zero | caught, 12.2 s |
+| 10 | an unused import, so lint fails | caught, 0.1 s |
+
+Two findings worth keeping. Defect 8 was a real hole: every merge test stubbed the gate
+green, so deleting the check at merge time changed nothing, and the one place a failing
+task is stopped for good had no test. `tests/test_merge_gate.py` closes it and the defect is
+now caught. Defect 2 is caught by a check that hangs rather than fails: with the wake gate
+dead, the suite waits on a wake that never comes. That is still not green, but a slow
+failure is worth knowing about before a demo.
+
+## The hosted backends, and what had rotted under them
+
+The defaults need no key, so none of this blocks a run. But a reviewer who turns on a
+hosted backend should not meet a retired model id, and four of them had retired without
+any test noticing, because the suite must run with no keys:
+
+| What was pinned | What happens now | Fixed in |
+| --- | --- | --- |
+| Groq `llama-3.3-70b-versatile` | 404 `model_not_found`; the turn silently fell back to the rules brain | `f7fced2`, now `openai/gpt-oss-120b` |
+| Sarvam LLM `sarvam-m` | 400, model retired; now `sarvam-105b` | `f7fced2` |
+| Sarvam TTS `bulbul:v2` | 400, model retired; `bulbul:v3` rejects the old speaker name, so the default speaker is `priya` | `f7fced2` |
+| ElevenLabs voice `21m00Tcm4TlvDq8ikWAM` | 402 `paid_plan_required`: a free key may not use library voices; now a premade voice | `f7fced2` |
+| Deepgram `/v1/listen` called with a multipart file | 400 "corrupt or unsupported data", which reads like a bad recording; the audio goes in the body | this commit |
+| every hosted call made with urllib's default user agent | Groq answers 403 `error code: 1010` from its CDN; every call now names itself | this commit |
+
+Each id is now overridable (`REDWATER_LLM_MODEL`, `SARVAM_TTS_MODEL`, `SARVAM_TTS_SPEAKER`,
+`ELEVENLABS_VOICE`), and `make providers` makes one small call per configured provider and
+prints pass, fail or skipped. All six pass with real keys. That command is deliberately not
+part of `make check`: a clone with no keys has to stay green.
+
 ## How each number was produced
 
 ```bash
@@ -195,7 +267,14 @@ python -m redwater.replay --user evals/audio/utterance.wav \
     --text "red water what did we decide" --mode after  --tries 20 \
     --log logs/replay/after.jsonl  --json > logs/replay-after.json
 
-# wake precision, routing, interruptions, reconnects, summary, permissions
+# the held-out set: recognition, WER per clip, intent and arguments, latency by stage
+python scripts/make_eval_set.py                 # rebuild it (needs SARVAM_API_KEY for 24 of the 32)
+python scripts/measure_eval_set.py --tts        # score it, ~45 s on CPU
+
+# barge-in over the same clips, 14 cut-ins plus the echo cases
+python scripts/measure_bargein.py
+
+# wake precision, routing, interruptions, reconnects, summary, permissions, intent
 python -m evals.run --offline          # thresholds; exits non-zero on a regression
 
 # the whole protocol over a real websocket, no mic, no keys
@@ -228,6 +307,139 @@ make redwater                     # then open http://127.0.0.1:8765
 5. `curl -s localhost:8765/metrics/summary | python -m json.tool` and copy the two
    blocks into the table above. Every row carries the commit it came from.
 
+## The held-out set: 32 clips, and what it says
+
+Built by `scripts/make_eval_set.py`, references in `evals/audio/eval-set/manifest.json`,
+scored by `scripts/measure_eval_set.py`. Two sources, because this machine has one real
+human recording and no local synthesiser:
+
+- **8 clips** are the one public-domain human recording in the repo, varied acoustically
+  with sox: four speaking rates, each clean and under a pink-noise bed. Same words every
+  time, so the reference is exact and the only variable is the acoustics.
+- **24 clips** are synthesised through Sarvam, two voices (`priya` on `bulbul:v3`,
+  `amelia_en_conversational` on `bulbul:v4-flash`), with the content that actually breaks
+  a recogniser: an invoice number, a revenue figure with a decimal, names, a Bangalore
+  pincode, dates, times, mid-sentence pauses, a wake phrase and a follow-up instruction.
+
+The recogniser is `faster-whisper tiny.en`, the one the device runs, on CPU, one warm pass
+per clip. Clips run 2.9 to 12.9 s, mean 6.5 s.
+
+| slice | clips | WER |
+| --- | --- | --- |
+| all | 32 | **10.3%** |
+| the real recording, varied rate and noise | 8 | 4.0% |
+| synthesised speech | 24 | 13.9% |
+
+WER by what the clip tests:
+
+| what it tests | clips | WER |
+| --- | --- | --- |
+| dates | 2 | 26.9% |
+| pincode | 2 | 25.0% |
+| times | 2 | 22.7% |
+| plain sentence | 2 | 16.7% |
+| names | 4 | 15.5% |
+| numbers | 4 | 12.5% |
+| follow-up instruction | 2 | 12.5% |
+| fast speech | 2 | 6.8% |
+| very fast speech | 2 | 4.5% |
+| slow speech | 2 | 2.3% |
+| normal rate | 2 | 2.3% |
+| mid-sentence pauses | 4 | 2.1% |
+| wake phrase | 2 | 0.0% |
+
+Word error rate is counted two ways and both are reported, because they disagree only on
+how numbers are written down and picking the kinder one would be dishonest: **18.2%** if
+digits have to appear as words, **10.3%** if a digit run is expanded the way it is spoken
+(`4812` becomes four eight one two, `12000` becomes twelve thousand).
+
+The worst five, named:
+
+| clip | WER | said | heard |
+| --- | --- | --- | --- |
+| `synth-17-dates` | 38.5% | the twenty second of December at half past nine | 22nd December at half bus 9 |
+| `synth-10-times` | 36.4% | eleven thirty, then the retro at four | 1130, then the retro at 4 |
+| `synth-16-pincode` | 33.3% | Indiranagar, Bangalore, pincode five six zero zero three eight | Indira Naga Bangalore, pin code 560038 |
+| `synth-07-numbers` | 30.8% | Q three revenue was two point four million dollars, up eighteen percent | are Q3 revenue was $2.4 million up 18% |
+| `synth-01-plain` | 25.0% | the follow up goes to Ana | the follower goes to Anna |
+
+Reading those honestly: two of the five are formatting, not mishearing (the number is
+right, written as digits); three are real losses. "Half past nine" became "half bus 9",
+"Indiranagar" became "Indira Naga", and "follow up" became "follower". Names and idioms
+are where this model loses, and that matters for a secretary whose job is recording who
+owns what.
+
+### Intent and arguments on a fixed set
+
+15 utterances, written before running, in `evals/run.py` as `INTENT_CASES`: eight that
+should produce a follow-up with the right title and owner, five that should be answered,
+two that should go to the PM soul. It runs inside `make evals` and gates at 80% intent.
+
+First run: **11/15 intent (73.3%), 4/8 arguments.** Four real bugs, not scoring noise.
+"follow up about the pricing page" and "task for Ramesh to review the deck" were routed to
+the PM soul and never proposed a task at all. "follow up with Sam on the numbers" lost the
+owner. "remind me what the budget was" created a task titled "what the budget was".
+
+After fixing those four in `redwater/brain.py`: **15/15 intent, 8/8 arguments.** That
+second number is not held out. The set was written first, but the brain was fixed after
+seeing it fail, so 15/15 is a regression test and 73.3% is the honest first read of a
+rules brain on unseen phrasing. Fifteen cases is a smoke test, not a benchmark.
+
+### Latency over the set, by stage
+
+32 clips, per clip, one warm pass each (`logs/eval-set.json`):
+
+| stage | p50 | p95 |
+| --- | --- | --- |
+| recognition, `tiny.en`, per clip | 382.8 ms | 469.6 ms |
+| decide, rules brain | 0.06 ms | 0.29 ms |
+| first audio of the reply, streaming `bulbul:v3` priya | 972.0 ms | 1005.2 ms |
+
+Recognition is about 59 ms per audio second, so a 6.5 s utterance costs 383 ms and the
+browser's own recording, upload and playback are on top of that. Deciding is free. The
+voice is where the wait is, which is why the streaming path was worth building.
+
+### Barge-in over the set: 14 cut-ins
+
+`scripts/measure_bargein.py` drives the real detector from the real clips, with playback
+already running and the user starting to talk over it.
+
+| | result |
+| --- | --- |
+| cut-ins run | 14: 12 clips from the set, plus 2 replayed at 40% level as a quiet speaker |
+| stopped playback | 14/14 |
+| detection delay, from the user's first speech frame | 20 ms in every one |
+| failures | none |
+
+The 20 ms is a property of the detector, not luck: it needs two consecutive frames over
+the floor (40 ms of audio) and then acts, so it lands one frame after the onset frame.
+What varies in a real room is the rest of the stop path, and that is the device row above:
+40 ms median from the user's onset to silence, 0/5 false stops with AEC on in a noisy room.
+
+Our own voice fed back as microphone input, over room tone:
+
+| case | `after` (AEC, rise test) | `before` (level only) |
+| --- | --- | --- |
+| raw echo, no cancellation | 1 false stop | 1 false stop |
+| 15% residual echo, what AEC actually leaves | **0 false stops** | 1 false stop |
+
+That is the whole argument for the echo-cancelled path in one row, and it is also the
+honest limit: with no cancellation at all, our own voice still stops playback.
+
+### What this set cannot tell you
+
+1. **No real Indian-English speaker.** Every Indian-English clip is synthesised, and
+   synthetic speech is cleaner than a room. 13.9% is a floor for real speech, not a
+   ceiling, and I have not measured a real accent at all.
+2. **No words recognised through our own voice.** Overlapping speech is tested for
+   stopping playback, not for hearing the user's words over the assistant's.
+3. **One noise condition:** a pink-noise bed. No cafe babble, no reverb, no phone-band
+   audio, no distance from the microphone.
+4. **Per-category numbers rest on 2 to 4 clips.** One error moves a row by 10 to 25
+   points. The overall figure is the one to quote.
+5. **One model.** `tiny.en` only. `small.en` and the hosted recognisers are not in this
+   set, so this says nothing about them.
+
 ## What still fails, honestly
 
 1. **No response time or stop time measured on a real speaker yet.** The code path,
@@ -235,8 +447,10 @@ make redwater                     # then open http://127.0.0.1:8765
    important numbers in the brief are missing, and this file says so rather than
    guessing.
 2. **The 100% recognition figure is a clean studio recording**, not a meeting. It
-   proves the adapter and the model work end to end; it says nothing about a room with
-   echo. That is what the heard test on the device is for.
+   proves the adapter and the model work end to end. The held-out set above puts numbers
+   on the gap: 4.0% WER on that same recording slowed, sped up and buried in noise, 13.9%
+   on synthesised Indian-English speech. Neither is a real accent in a real room, which
+   is still unmeasured.
 3. **Words-heard depends on the local ASR.** `faster-whisper tiny.en` is fast and
    small, and it will mishear Indian English more than `nova-3` or Sarvam would. The
    heard test will show that, which is the point, but a low number here is partly the
@@ -273,6 +487,7 @@ make redwater                     # then open http://127.0.0.1:8765
 | Words heard while the device talks, AEC off then on | whether the echo path or the recogniser is the real limit. Today the page can tell them apart and nothing has been run |
 | Stop time with my own canceller instead of the browser's | whether the 40 ms detection cost can be bought back without the false stops |
 | Response time with streaming recognition | how much of the 589 ms of transcription can be taken off the critical path |
+| Ten minutes of a real Indian-English speaker, recorded with consent | whether 13.9% WER is a floor or a fiction, and whether names and pincodes are usable at all |
 | The same five measures on the Pi 5 | whether a 1 vCPU container is a fair proxy for the device they will actually ship |
 
 Each of these has a harness that already records the row. None of them needs new code

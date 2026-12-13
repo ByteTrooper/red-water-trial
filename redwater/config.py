@@ -22,7 +22,7 @@ def _load_dotenv(path: str | Path = ".env") -> None:
 class Config:
     stt: str = "local"          # local | deepgram | sarvam | injected
     llm: str = "rules"          # rules | groq | sarvam
-    tts: str = "browser"        # browser | piper | sarvam | elevenlabs
+    tts: str = "browser"        # browser | piper | sarvam | sarvam_stream | elevenlabs
     stt_model: str = "tiny.en"
     endpoint: str = "server"    # server (adaptive hangover; ~2x faster turns) | browser (fixed 800 ms of quiet)
     wake_phrase: str = "red water"

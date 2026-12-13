@@ -1,0 +1,197 @@
+{
+ "generated": "scripts/make_eval_set.py",
+ "clips": [
+  {
+   "file": "real-slow-clean.wav",
+   "reference": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+   "category": "real speech, slow, clean",
+   "source": "public-domain jfk.wav in this repo, varied with sox"
+  },
+  {
+   "file": "real-slow-noisy.wav",
+   "reference": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+   "category": "real speech, slow, noisy",
+   "source": "public-domain jfk.wav in this repo, varied with sox"
+  },
+  {
+   "file": "real-normal-clean.wav",
+   "reference": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+   "category": "real speech, normal, clean",
+   "source": "public-domain jfk.wav in this repo, varied with sox"
+  },
+  {
+   "file": "real-normal-noisy.wav",
+   "reference": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+   "category": "real speech, normal, noisy",
+   "source": "public-domain jfk.wav in this repo, varied with sox"
+  },
+  {
+   "file": "real-fast-clean.wav",
+   "reference": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+   "category": "real speech, fast, clean",
+   "source": "public-domain jfk.wav in this repo, varied with sox"
+  },
+  {
+   "file": "real-fast-noisy.wav",
+   "reference": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+   "category": "real speech, fast, noisy",
+   "source": "public-domain jfk.wav in this repo, varied with sox"
+  },
+  {
+   "file": "real-veryfast-clean.wav",
+   "reference": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+   "category": "real speech, veryfast, clean",
+   "source": "public-domain jfk.wav in this repo, varied with sox"
+  },
+  {
+   "file": "real-veryfast-noisy.wav",
+   "reference": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+   "category": "real speech, veryfast, noisy",
+   "source": "public-domain jfk.wav in this repo, varied with sox"
+  },
+  {
+   "file": "synth-01-plain.wav",
+   "reference": "The follow up goes to Ana, and the deck is due Friday.",
+   "category": "synthetic, plain",
+   "source": "Sarvam bulbul:v3, speaker priya"
+  },
+  {
+   "file": "synth-02-wake-phrase.wav",
+   "reference": "Red Water, what did we decide about the launch date?",
+   "category": "synthetic, wake phrase",
+   "source": "Sarvam bulbul:v3, speaker priya"
+  },
+  {
+   "file": "synth-03-numbers.wav",
+   "reference": "The invoice number is four eight one two, and the amount is twelve thousand rupees.",
+   "category": "synthetic, numbers",
+   "source": "Sarvam bulbul:v3, speaker priya"
+  },
+  {
+   "file": "synth-04-names.wav",
+   "reference": "Ana Fernandes will own the pricing page, and Ramesh will review it on Thursday.",
+   "category": "synthetic, names",
+   "source": "Sarvam bulbul:v3, speaker priya"
+  },
+  {
+   "file": "synth-05-pincode.wav",
+   "reference": "Ship it to Indiranagar, Bangalore, pincode five six zero zero three eight.",
+   "category": "synthetic, pincode",
+   "source": "Sarvam bulbul:v3, speaker priya"
+  },
+  {
+   "file": "synth-06-dates.wav",
+   "reference": "The meeting moved to the twenty second of December at half past nine.",
+   "category": "synthetic, dates",
+   "source": "Sarvam bulbul:v3, speaker priya"
+  },
+  {
+   "file": "synth-07-numbers.wav",
+   "reference": "Our Q three revenue was two point four million dollars, up eighteen percent.",
+   "category": "synthetic, numbers",
+   "source": "Sarvam bulbul:v3, speaker priya"
+  },
+  {
+   "file": "synth-08-instruction.wav",
+   "reference": "Red Water, follow up for Ana to send the deck before Friday.",
+   "category": "synthetic, instruction",
+   "source": "Sarvam bulbul:v3, speaker priya"
+  },
+  {
+   "file": "synth-09-names.wav",
+   "reference": "The vendor is Sarvam AI, and the contact is Priya at extension four zero two.",
+   "category": "synthetic, names",
+   "source": "Sarvam bulbul:v3, speaker priya"
+  },
+  {
+   "file": "synth-10-times.wav",
+   "reference": "Schedule the review for eleven thirty, then the retro at four.",
+   "category": "synthetic, times",
+   "source": "Sarvam bulbul:v3, speaker priya"
+  },
+  {
+   "file": "synth-11-pause.wav",
+   "reference": "Hmm, let me think ... the budget is sixty lakh for the year.",
+   "category": "synthetic, pause",
+   "source": "Sarvam bulbul:v3, speaker priya"
+  },
+  {
+   "file": "synth-12-pause.wav",
+   "reference": "Okay so ... what I mean is ... we should wait for the numbers.",
+   "category": "synthetic, pause",
+   "source": "Sarvam bulbul:v3, speaker priya"
+  },
+  {
+   "file": "synth-13-plain.wav",
+   "reference": "The follow up goes to Ana, and the deck is due Friday.",
+   "category": "synthetic, plain, other voice",
+   "source": "Sarvam bulbul:v4-flash, speaker amelia_en_conversational"
+  },
+  {
+   "file": "synth-14-wake-phrase.wav",
+   "reference": "Red Water, what did we decide about the launch date?",
+   "category": "synthetic, wake phrase, other voice",
+   "source": "Sarvam bulbul:v4-flash, speaker amelia_en_conversational"
+  },
+  {
+   "file": "synth-15-numbers.wav",
+   "reference": "The invoice number is four eight one two, and the amount is twelve thousand rupees.",
+   "category": "synthetic, numbers, other voice",
+   "source": "Sarvam bulbul:v4-flash, speaker amelia_en_conversational"
+  },
+  {
+   "file": "synth-16-pincode.wav",
+   "reference": "Ship it to Indiranagar, Bangalore, pincode five six zero zero three eight.",
+   "category": "synthetic, pincode, other voice",
+   "source": "Sarvam bulbul:v4-flash, speaker amelia_en_conversational"
+  },
+  {
+   "file": "synth-17-dates.wav",
+   "reference": "The meeting moved to the twenty second of December at half past nine.",
+   "category": "synthetic, dates, other voice",
+   "source": "Sarvam bulbul:v4-flash, speaker amelia_en_conversational"
+  },
+  {
+   "file": "synth-18-names.wav",
+   "reference": "Ana Fernandes will own the pricing page, and Ramesh will review it on Thursday.",
+   "category": "synthetic, names, other voice",
+   "source": "Sarvam bulbul:v4-flash, speaker amelia_en_conversational"
+  },
+  {
+   "file": "synth-19-instruction.wav",
+   "reference": "Red Water, follow up for Ana to send the deck before Friday.",
+   "category": "synthetic, instruction, other voice",
+   "source": "Sarvam bulbul:v4-flash, speaker amelia_en_conversational"
+  },
+  {
+   "file": "synth-20-names.wav",
+   "reference": "The vendor is Sarvam AI, and the contact is Priya at extension four zero two.",
+   "category": "synthetic, names, other voice",
+   "source": "Sarvam bulbul:v4-flash, speaker amelia_en_conversational"
+  },
+  {
+   "file": "synth-21-numbers.wav",
+   "reference": "Our Q three revenue was two point four million dollars, up eighteen percent.",
+   "category": "synthetic, numbers, other voice",
+   "source": "Sarvam bulbul:v4-flash, speaker amelia_en_conversational"
+  },
+  {
+   "file": "synth-22-pause.wav",
+   "reference": "Hmm, let me think ... the budget is sixty lakh for the year.",
+   "category": "synthetic, pause, other voice",
+   "source": "Sarvam bulbul:v4-flash, speaker amelia_en_conversational"
+  },
+  {
+   "file": "synth-23-times.wav",
+   "reference": "Schedule the review for eleven thirty, then the retro at four.",
+   "category": "synthetic, times, other voice",
+   "source": "Sarvam bulbul:v4-flash, speaker amelia_en_conversational"
+  },
+  {
+   "file": "synth-24-pause.wav",
+   "reference": "Okay so ... what I mean is ... we should wait for the numbers.",
+   "category": "synthetic, pause, other voice",
+   "source": "Sarvam bulbul:v4-flash, speaker amelia_en_conversational"
+  }
+ ]
+}

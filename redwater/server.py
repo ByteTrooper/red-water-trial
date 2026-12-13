@@ -16,6 +16,7 @@ client -> server
 server -> client
   wake, ignored, thinking, speak, stop, stopped, resumed, persona,
   tool_proposal, tool_result, response_measured, error
+  speak with "stream":true is followed by audio_chunk messages and one audio_end
 """
 from __future__ import annotations
 
@@ -184,10 +185,53 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                 raise ValueError("Invalid time")
             return value
 
+        async def speak_streaming(ev: dict) -> None:
+            """Forward each chunk as it arrives, so the page starts on the first one."""
+            loop = asyncio.get_running_loop()
+            queue: asyncio.Queue = asyncio.Queue()
+
+            def worker() -> None:
+                try:
+                    for chunk, mime in tts.synthesize_stream(ev["text"]):
+                        loop.call_soon_threadsafe(queue.put_nowait, (chunk, mime))
+                except Exception as exc:  # noqa: BLE001 - reported to the page, not raised
+                    loop.call_soon_threadsafe(queue.put_nowait, exc)
+                finally:
+                    loop.call_soon_threadsafe(queue.put_nowait, None)
+
+            threading.Thread(target=worker, daemon=True, name="tts-stream").start()
+            sent_any = False
+            while True:
+                item = await queue.get()
+                if item is None:
+                    break
+                if isinstance(item, Exception):
+                    ev["tts_error"] = f"{type(item).__name__}: {item}"
+                    break
+                chunk, mime = item
+                if not sent_any:
+                    ev["audio"] = base64.b64encode(chunk).decode()
+                    ev["mime"] = mime
+                    ev["stream"] = True
+                    await sock.send_text(json.dumps(ev))
+                    sent_any = True
+                else:
+                    await sock.send_text(json.dumps({
+                        "type": "audio_chunk", "mime": mime,
+                        "audio": base64.b64encode(chunk).decode()}))
+            if sent_any:
+                await sock.send_text(json.dumps({"type": "audio_end"}))
+            else:
+                # nothing arrived: the page speaks it itself, exactly as with no cloud voice
+                await sock.send_text(json.dumps(ev))
+
         async def emit(events: list[dict]) -> float | None:
             """Send events; return how long the first reply took to synthesise."""
             tts_ms = None
             for ev in events:
+                if ev.get("type") == "speak" and getattr(tts, "streaming", False):
+                    await speak_streaming(ev)
+                    continue
                 if ev.get("type") == "speak":
                     audio = None
                     t0 = time.perf_counter()

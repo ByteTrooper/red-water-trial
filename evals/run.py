@@ -148,8 +148,61 @@ def eval_permission_flow() -> EvalResult:
                       f"proposed={untouched_before} wrote_on_approve={wrote} undo_restored={restored}")
 
 
+# Fixed utterance set for the secretary: what it should do, and with which arguments.
+# Written before running it, so a miss is a miss and not a relabelled pass.
+INTENT_CASES = [
+    # (utterance, kind, title, owner)  kind: tool | answer | pm
+    ("follow up for Ana to send the deck", "tool", "send the deck", "Ana"),
+    ("Red Water, follow up for Ana to send the deck", "tool", "send the deck", "Ana"),
+    ("remind me to call the vendor tomorrow", "tool", "call the vendor tomorrow", None),
+    ("follow up about the pricing page", "tool", "the pricing page", None),
+    ("task for Ramesh to review the deck", "tool", "review the deck", "Ramesh"),
+    ("reminder to chase the invoice", "tool", "chase the invoice", None),
+    ("follow up with Sam on the numbers", "tool", "on the numbers", "Sam"),
+    ("follow up for me to send the deck", "tool", "send the deck", None),
+    ("what did we decide about the follow up to Ana?", "answer", None, None),
+    ("remind me what the budget was", "answer", None, None),
+    ("summarise the last ten minutes", "answer", None, None),
+    ("who owns the deck", "answer", None, None),
+    ("note that the budget moved to Q1", "answer", None, None),
+    ("what is the risk of delaying the launch", "pm", None, None),
+    ("research the competitors and propose pricing", "pm", None, None),
+]
+
+
+def eval_intent_replies() -> EvalResult:
+    """Intent and arguments on a fixed set. A tool call with the wrong title is not a pass."""
+    brain = RulesBrain()
+    intent_hits = arg_hits = tool_cases = 0
+    misses: list[str] = []
+    for text, kind, title, owner in INTENT_CASES:
+        reply = brain.respond(text)
+        got = "tool" if reply.tool_call else ("pm" if reply.soul == PM else "answer")
+        if got == kind:
+            intent_hits += 1
+        else:
+            misses.append(f"{text!r} -> {got}, wanted {kind}")
+        if kind != "tool":
+            continue
+        tool_cases += 1
+        args = (reply.tool_call or {}).get("args", {})
+        got_title = " ".join(str(args.get("title") or "").split()).strip(" .").lower()
+        got_owner = args.get("owner")
+        if got_title == title.lower() and got_owner == owner:
+            arg_hits += 1
+        else:
+            misses.append(f"{text!r} -> title={got_title!r} owner={got_owner!r}, "
+                          f"wanted {title!r}/{owner!r}")
+    pct = round(100 * intent_hits / len(INTENT_CASES), 1)
+    detail = f"intent {intent_hits}/{len(INTENT_CASES)}, arguments {arg_hits}/{tool_cases}"
+    if misses:
+        detail += " | misses: " + "; ".join(misses)
+    return EvalResult("intent_and_arguments", pct, "%", ">= 80%", pct >= 80, detail)
+
+
 EVALS = (eval_wake_precision, eval_persona_routing, eval_interruptions, eval_reconnects,
-         eval_summary, eval_permission_flow)
+         eval_summary, eval_permission_flow,
+         eval_intent_replies)
 
 
 def main(argv=None) -> int:
