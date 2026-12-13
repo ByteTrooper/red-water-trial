@@ -1,5 +1,16 @@
 # Start here
 
+## The hosted demo, and what it cannot do
+
+The demo is at https://redwater-hosted.onrender.com. It runs on a free tier: one small
+instance that sleeps when nobody is using it, so the first reply after a sleep is slow, and
+it can be unavailable or behave differently from a local run. The local build is the
+reference; the hosted one is a convenience, so check anything you care about locally.
+
+Known limits today: response time and stop time on a real speaker are still unmeasured (the
+rows in `evidence.md` are empty on purpose), and the free instance holds four sessions at a
+time, after which a fifth is told the demo is busy and can retry.
+
 Two days, one person, and the trial starts at 9:30. This is the whole morning on one
 screen. Everything else is linked from the bottom.
 

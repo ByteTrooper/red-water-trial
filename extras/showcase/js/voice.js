@@ -15,6 +15,8 @@
     listening:'Listening',transcribing:'Transcribing',thinking:'Thinking',speaking:'Speaking',
     interrupted:'Interrupted',approval:'Check the task',disconnected:'Disconnected',busy:'Demo busy',expired:'Session idle',retrying:'Reconnecting'};
   let socket,connecting,stream,worklet,context,micSource,player,synth,request,idleTimer,startTimer;
+  // a streamed reply arrives as many small buffers, scheduled back to back
+  let sources=[],decodeChain=Promise.resolve(),playHead=0,streamDone=false,firstAudio=null;
   let cid=crypto.randomUUID(),epoch=0,generation=0,playing=false,speaking=false,quiet=0,count=0,lead=[];
   let pending,executed,turns=[],source='',lastEnd=0,lastVoice=0,adaptive=false,clips=false;
   let upload=0,busy=false,waitingClip=false,clipTimer,selected='rules',confirmed,info,infoRun=0;
@@ -120,7 +122,9 @@
   function stopAudio(){
     epoch++;clearTimeout(idleTimer);clearTimeout(startTimer);
     request?.abort();request=null;
-    if(player){player.onended=null;player.stop();player=null}
+    sources.forEach(s=>{try{s.onended=null;s.stop()}catch{}});sources=[];
+    decodeChain=Promise.resolve();playHead=0;streamDone=false;firstAudio=null;
+    if(player){player.onended=null;player=null}
     if(synth){synth.onstart=synth.onend=synth.onerror=null;speechSynthesis.cancel();synth=null}
     playing=false;$('#silence').disabled=true;
   }
@@ -145,7 +149,33 @@
     if(!context||context.state==='closed')context=new AudioContext({sampleRate:16000});
     return context.resume();
   }
-  async function say(text,encoded,tag){
+  // The streamed reply protocol: the first chunk rides on the speak event, the rest
+  // arrive as audio_chunk, and audio_end says there are no more. Each buffer is scheduled
+  // after the one before it, so a reply plays to the end instead of stopping on the first
+  // buffer's onended.
+  function enqueueChunk(b64){
+    if(!b64)return;
+    let bytes;
+    try{bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0))}catch{return}
+    decodeChain=decodeChain.then(()=>context.decodeAudioData(bytes.buffer)).then(buf=>{
+      const at=Math.max(context.currentTime,playHead);
+      const src=context.createBufferSource();src.buffer=buf;
+      src.connect(context.destination);
+      if(worklet)src.connect(worklet,0,1);
+      sources.push(src);playHead=at+buf.duration;
+      src.onended=()=>{
+        sources=sources.filter(s=>s!==src);
+        if(!sources.length){playing=false;if(streamDone)done()}
+      };
+      src.start(at);
+      if(!playing){playing=true;const f=firstAudio;firstAudio=null;f&&f()}
+    }).catch(()=>{});
+  }
+  function streamEnded(){
+    streamDone=true;
+    if(!sources.length)done();   // every buffer already played
+  }
+  async function say(text,encoded,tag,streamed){
     text=text.replace(/\buser:\s*/gi,'');
     stopAudio();
     const current=epoch;
@@ -183,6 +213,7 @@
         if(current!==epoch)return;
         clearTimeout(startTimer);
       }
+      if(streamed){firstAudio=started;enqueueChunk(encoded);return}
       const buffer=await context.decodeAudioData(wav);
       if(current!==epoch)return;
       player=context.createBufferSource();player.buffer=buffer;
@@ -290,7 +321,9 @@
       case 'turn_timing':timing(e);break;
       case 'speak':
         if(previousRequest===examples[1].dataset.words&&turns.includes(examples[0].dataset.words))guide(2);
-        say(e.speech||e.text,e.audio,tag(e.brain));break;
+        say(e.speech||e.text,e.audio,tag(e.brain),!!e.stream);break;
+      case 'audio_chunk':enqueueChunk(e.audio);break;
+      case 'audio_end':streamEnded();break;
       case 'stop':
         stopAudio();send('stop_ack');
         if(stream){speaking=true;quiet=count=0;lastVoice=performance.now();$('#end-turn').disabled=false}
