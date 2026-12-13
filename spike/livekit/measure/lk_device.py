@@ -36,7 +36,7 @@ def token(url_key: str, secret: str, room: str, identity: str) -> str:
 
 async def run_turn(url: str, key: str, secret: str, room_name: str, clip: str,
                    cutin: str | None = None, cutin_after_ms: float = 700.0,
-                   settle_s: float = 1.0, timeout: float = 40.0,
+                   settle_s: float = 0.5, timeout: float = 40.0,
                    join_timeout: float = 45.0) -> dict:
     src_pcm = audio_mod.load_pcm(clip)
     speech_end_in_clip = audio_mod.speech_end_ms(src_pcm)
@@ -79,7 +79,17 @@ async def run_turn(url: str, key: str, secret: str, room_name: str, clip: str,
             ev("agent_track", participant=participant.identity)
             stream_tasks.append(asyncio.create_task(drain(track)))
 
+    ready = asyncio.Event()
+
+    def on_data(packet) -> None:
+        try:
+            if bytes(packet.data) == b"spike-ready":
+                ready.set()
+        except Exception:  # noqa: BLE001
+            pass
+
     room.on("track_subscribed", on_subscribed)
+    room.on("data_received", on_data)
     await room.connect(url, token(key, secret, room_name, f"device-{int(time.time())}"))
     ev("connected")
 
@@ -98,6 +108,12 @@ async def run_turn(url: str, key: str, secret: str, room_name: str, clip: str,
                for p in room.remote_participants.values()):
             break
         await asyncio.sleep(0.2)
+    # a job runs in a fresh process: wait for the agent to say it is listening, or the
+    # clip is streamed into a room nobody is hearing yet
+    try:
+        await asyncio.wait_for(ready.wait(), timeout=30)
+    except asyncio.TimeoutError:
+        ev("agent_not_ready")
     ev("agent_ready")
     await asyncio.sleep(settle_s)
 

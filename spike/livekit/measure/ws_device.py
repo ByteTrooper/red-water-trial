@@ -23,7 +23,7 @@ def _now() -> float:
 
 
 async def run_turn(port: int, clip: str, cutin: str | None = None, mode: str = "after",
-                   cutin_after_ms: float = 700.0, timeout: float = 40.0) -> dict:
+                   cutin_after_ms: float = 700.0, timeout: float = 25.0) -> dict:
     pcm = audio_mod.load_pcm(clip)
     frames = audio_mod.frames(pcm)
     speech_end_in_clip = audio_mod.speech_end_ms(pcm)
@@ -78,6 +78,8 @@ async def run_turn(port: int, clip: str, cutin: str | None = None, mode: str = "
                 continue
             kind = msg.get("type")
             if kind in ("speak", "audio_chunk"):
+                if msg.get("text"):
+                    ev("reply", text=msg.get("text", ""))
                 if msg.get("audio"):
                     if first_audio is None:
                         first_audio = _now()
@@ -95,10 +97,16 @@ async def run_turn(port: int, clip: str, cutin: str | None = None, mode: str = "
             elif kind == "error":
                 ev("error", message=msg.get("message"))
                 break
+            elif kind == "speak":
+                ev("reply", text=msg.get("text", ""))
             elif kind == "ignored":
                 ev("ignored", reason=msg.get("reason"))
             elif kind == "transcript":
                 ev("transcript", text=msg.get("text"))
+            elif kind == "audio_end":
+                # the whole reply has been spoken; a cut-in run keeps going for the stop
+                if not cutin_frames:
+                    break
             elif kind == "speech_done":
                 break
 

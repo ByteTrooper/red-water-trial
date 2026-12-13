@@ -43,7 +43,7 @@ async def run_current(task, runs: int, cutin: bool) -> list[dict]:
 
 
 def _reply_from_events(row: dict) -> str:
-    texts = [e.get("text") for e in row.get("events", []) if e.get("event") == "transcript"]
+    texts = [e.get("text") for e in row.get("events", []) if e.get("event") == "reply"]
     return " | ".join(t for t in texts if t)
 
 

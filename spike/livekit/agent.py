@@ -148,6 +148,13 @@ async def entrypoint(ctx: JobContext) -> None:
     )
     tracer.event("session.ready", t_epoch=time.time() * 1000)
     tracer.flush()
+    # tell the device the session is listening: a job runs in a fresh process and the
+    # room input attaches some seconds after the agent joins
+    try:
+        await ctx.room.local_participant.publish_data(b"spike-ready", reliable=True,
+                                                      topic="spike")
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def main() -> None:
