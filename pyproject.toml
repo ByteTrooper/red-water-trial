@@ -10,7 +10,8 @@ server = ["fastapi>=0.110", "uvicorn>=0.29", "websockets>=12"]
 stt = ["faster-whisper>=1.0"]
 tts = ["piper-tts>=1.3"]
 cloud = ["requests>=2.31"]
-dev = ["pytest>=8", "ruff>=0.4", "httpx>=0.28,<1"]
+dev = ["pytest>=8", "ruff>=0.4", "httpx>=0.28,<1", "numpy>=1.26", "fastapi>=0.110",
+       "websockets>=12", "uvicorn>=0.29"]
 review = ["PyJWT[crypto]>=2.10,<3"]
 
 [project.scripts]
