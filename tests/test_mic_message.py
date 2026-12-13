@@ -1,0 +1,20 @@
+"""A refused microphone is a permission problem, not an outage."""
+from pathlib import Path
+
+COPIES = ("showcase/js/voice.js", "extras/showcase/js/voice.js")
+
+
+def test_both_page_copies_explain_a_denied_microphone():
+    for rel in COPIES:
+        text = Path(rel).read_text()
+        assert "micRefused" in text, rel
+        assert "Microphone permission was denied" in text, rel
+        assert "No microphone is connected" in text, rel
+
+
+def test_a_microphone_refusal_is_handled_before_the_service_message():
+    """The mic error must be caught where it happens, not by the socket handler."""
+    for rel in COPIES:
+        text = Path(rel).read_text()
+        mic = text.index("micRefused(err,run)")
+        assert mic < text.index("Voice service disconnected"), rel

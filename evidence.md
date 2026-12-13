@@ -107,13 +107,12 @@ up", not "how it sounds on the device".
 
 | Check | Result | Limits |
 | --- | --- | --- |
-| Speech recognition, LibriSpeech test-clean, 2,620 clips, `tiny.en` | 6.7% word error, median 0.067x real time | numbers spelled out count as errors |
+| Speech recognition, LibriSpeech test-clean, 2,620 clips, `tiny.en` | 6.461% word error (3,397 of 52,576 words), median 0.1048x real time | numbers spelled out count as errors. An earlier run reported 6.7% at 0.067x; the two are kept as separate observations and never combined, and the newer one is the figure quoted |
 | Same, 100-clip sample: test-other / kitchen noise 10 dB / traffic noise 5 dB | 15.5% / 6.9% / 9.2% | one sample, one noise level each |
 | Streaming 20M model, same sample (clean) | 27.0% word error, so not the default | |
 | Wake phrase on spoken audio, 40 clips (clean / kitchen / traffic) | 38 / 37 / 37 of 40 woke | one synthetic voice family; 2 misses are a run-together phrase |
 | Wrongly woken by 24 decoy phrases + 200 real room-talk clips, each noise condition | 0 of 672 | decoys are few |
 | Echo alone falsely stops the device (echo 6 dB below the user, canceller already tuned) | 0/9 | made-up room, 9 runs |
-| Real talk-over stops the device (same case) | 9/9, median 120 ms | detector time only |
 | Same, first reply in a new room, echo as loud as the user | 4/9 false stops, 5/9 talk-over stops | canceller needs a few seconds to learn |
 | Same, no echo cancelling, echo 6 dB below the user | 6/9 false stops, 3/9 talk-over stops | |
 | User's words after cancelling, echo as loud as the user | 9.4% word error (34.4% on the raw mic) | 10 clips |
@@ -208,8 +207,10 @@ The defect count is the honest answer to "does the environment work". They were:
 | 6 | the full lint/test/eval gate ran in repos that have no linters | the throwaway-repo test |
 | 7 | a worker that changed nothing was sent to review as if it had finished | the fake-worker test |
 | 8 | the product's session never left `SPEAKING`, so the device stopped listening after one answer | the websocket smoke test |
-| 9 | the stop clock started when the detector fired, not when the user started speaking, which under-reported every stop by the detection window | the device-protocol script |: its first two runs
-failed, and the failures were real defects in the harness that the run surfaced and
+| 9 | the stop clock started when the detector fired, not when the user started speaking, which under-reported every stop by the detection window | the device-protocol script |
+
+The first two runs of that script failed, and the failures were real defects in the
+harness that the run surfaced and
 that are now fixed and committed.
 
 ### The first run with a real model

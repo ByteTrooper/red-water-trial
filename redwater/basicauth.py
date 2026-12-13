@@ -169,14 +169,24 @@ class Readiness:
 
         wanted = {"recogniser": ("stt", self.cfg.stt), "voice": ("tts", self.cfg.tts),
                   "brain": ("brain", self.cfg.llm)}
+        # What each check can prove, stated per component. A key being present is not the
+        # same as the provider answering: a quota-exhausted model has a key and still fails
+        # every turn, so nothing here claims a turn has been proven to work.
+        proves = {"stt": "the package or key this recogniser needs is present",
+                  "tts": "the package, binary or key this voice needs is present",
+                  "brain": "the key this model needs is present; it does not prove the "
+                           "provider answers, which `make providers` does"}
         components = {}
         for name, (family, identifier) in wanted.items():
             reason = providers.reason_for(family, identifier, self.review)
-            components[name] = {"id": identifier, "ok": reason is None, "reason": reason or ""}
+            components[name] = {"id": identifier, "ok": reason is None, "reason": reason or "",
+                                "proves": proves[family], "verified_by_call": False}
         ready = all(c["ok"] for c in components.values())
         return ready, {"status": "ready" if ready else "degraded", "components": components,
-                       "liveness": "/health answers whether the process is up; this answers "
-                                   "whether a turn would work"}
+                       "liveness": "/health answers whether the process is up",
+                       "what_this_proves": "each component has what it needs to be tried; "
+                                           "no provider has been called. `make providers` is "
+                                           "the check that a model answers."}
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or scope["path"] != self.path or scope["method"] not in ("GET", "HEAD"):

@@ -35,7 +35,7 @@
 <label>Explode <input type="range" id="ex" min="0" max="60" value="0" aria-label="Explode the enclosure"></label>
 <button id="ax" type="button" aria-pressed="false">Auto explode</button></div></div></div>
 <div class="kpis"><div class="source"><b>Simulation results</b><small>Laptop-simulated.<br>Not measured on a Pi.</small></div>
-<div>10.3%<small>Word error · 32 held-out clips</small></div><div>0 <em>/</em> 12<small>False wakes · harness utterances</small></div><div>40 <em>ms</em><small>Talk-over detection · median, 120 ms to silence</small></div></div>
+<div>10.3%<small>Word error · 32 held-out clips</small></div><div>0 <em>/</em> 12<small>False wakes · harness utterances</small></div><div>20 <em>ms</em><small>Stop time · 14 of 14 cut-ins · logs/bargein.json</small></div></div>
 </header>
 <main>
 <section id="proto"><div class="eb">02 &nbsp;/&nbsp; Voice prototype</div><div class="demo-heading"><h2>Follow the signal<span>.</span></h2>
@@ -207,7 +207,7 @@
 <section id="results"><h2>Test results<span>.</span></h2><p class="sub">Laptop simulations only. In the tuned room the detector caught 9 of 9 interruptions. On a first reply with equally loud echo, playback alone caused 4 false stops in 9 trials. These are detector results, not Pi speaker timings.</p>
 <h3>Speech-to-text word error (%), 100-clip samples; lower is better <span class="cap">(the four rows in <code>evidence.md</code> line 106)</span></h3>
 <div id="wer"></div>
-<p class="cap">LibriSpeech test-clean (2,620 clips, corpus not shipped in this repo, recorded in <code>evidence.md</code>): faster-whisper tiny.en 6.7%, median 0.067x real time. Sherpa 20M streaming was far worse (27%), so it is an option, not the default.</p>
+<p class="cap">LibriSpeech test-clean (2,620 clips, corpus not shipped in this repo, recorded in <code>evidence.md</code>): faster-whisper tiny.en 6.461% word error, median 0.1048x real time. An earlier run reported 6.7% at 0.067x; the two are kept apart and the newer one is quoted. Sherpa 20M streaming was far worse (27%), so it is an option, not the default.</p>
 <h3>Wake gate on spoken audio (Piper voices + real LibriSpeech room talk)</h3>
 <div id="wake"></div>
 <p class="cap">Earlier laptop run. Some calls became “watermark” or “great water”. The current text gate rejects “fed water” and “red later”. Sound-based detection is still future work.</p>
@@ -305,7 +305,7 @@ http://127.0.0.1:8795/</pre>
 <div class="grid g4">
 <div class="card"><div class="stat">10.3%<small>word error, 32 held-out clips (18.2% if digits are counted strictly)</small></div></div>
 <div class="card"><div class="stat">0 / 12<small>false wakes on the harness utterances</small></div></div>
-<div class="card"><div class="stat">9 / 9<small>talk-over stops with echo cancelling on, median 120 ms to silence; the detector itself is 40 ms</small></div></div>
+<div class="card"><div class="stat">14 / 14<small>cut-ins stopped, median 20 ms from speech onset to silence · logs/bargein.json</small></div></div>
 <div class="card"><div class="stat">3<small>make targets reproduce every number here, from this repo</small></div></div></div>
 <p class="cap">Each figure above is reproducible from this repo, and the artefact is named: <code>make eval-set</code> writes <code>logs/eval-set.json</code> (word error, 32 clips), <code>make evals</code> writes <code>logs/evals/</code> (false wakes, 12 utterances), <code>make bargein</code> and <code>python -m redwater.replay</code> write <code>logs/bargein.json</code> and <code>logs/replay-after.json</code> (talk-over, and the 40 ms detector). Laptop figures, not a Pi.</p>
 <h3>Where this came from</h3>

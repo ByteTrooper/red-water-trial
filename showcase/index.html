@@ -79,7 +79,7 @@ h2{font-size:clamp(28px,3.6vw,42px);letter-spacing:-.02em}
 <div class="eyebrow">MUST trial &middot; 12-13 Dec 2026</div>
 <h1>Red <b>Water</b>: a speaker that talks only when called.</h1>
 <p class="sub">A voice assistant built for a Raspberry Pi 5 speaker. It wakes on its name, stops when you talk over it, and asks before it acts. Built by a team of parallel agents. Everything below comes from files in <code>results/</code> and <code>evidence.md</code>: laptop-simulated, not yet measured on a Pi.</p>
-<div class="kpis"><div>10.3%<small>word error, 32 held-out clips</small></div><div>0 / 12<small>false wakes, harness utterances</small></div><div>40 ms<small>talk-over detection; 120 ms to silence</small></div></div>
+<div class="kpis"><div>10.3%<small>word error, 32 held-out clips</small></div><div>0 / 12<small>false wakes, harness utterances</small></div><div>20 ms<small>stop time · 14 of 14 cut-ins · logs/bargein.json</small></div></div>
 <p style="margin-top:22px"><a class="btn" href="#live">Try the live demo</a> <a class="btn alt" href="#test">How to test it</a></p>
 </div>
 <div><div class="v3d" id="v-enc" role="img" aria-label="Interactive 3D model of the speaker enclosure"></div>
@@ -125,7 +125,7 @@ h2{font-size:clamp(28px,3.6vw,42px);letter-spacing:-.02em}
 <div class="grid g4">
 <div class="card"><div class="stat">10.3%<small>word error, 32 held-out clips (18.2% if digits are counted strictly)</small></div></div>
 <div class="card"><div class="stat">0 / 12<small>false wakes on the harness utterances</small></div></div>
-<div class="card"><div class="stat">9 / 9<small>talk-over stops with echo cancelling on, median 120 ms to silence; the detector itself is 40 ms</small></div></div>
+<div class="card"><div class="stat">14 / 14<small>cut-ins stopped, median 20 ms from speech onset to silence · logs/bargein.json</small></div></div>
 <div class="card"><div class="stat">3<small>make targets reproduce every number here, from this repo</small></div></div></div>
 <p class="cap">Each figure above is reproducible from this repo, and the artefact is named: <code>make eval-set</code> writes <code>logs/eval-set.json</code> (word error, 32 clips), <code>make evals</code> writes <code>logs/evals/</code> (false wakes, 12 utterances), <code>make bargein</code> and <code>python -m redwater.replay</code> write <code>logs/bargein.json</code> and <code>logs/replay-after.json</code> (talk-over, and the 40 ms detector). Laptop figures, not a Pi.</p>
 <h3>Commits on branch <code>all-in-one</code> (laptop, simulated)</h3>
@@ -200,7 +200,7 @@ docker rm -f redwater-pi-throttled     # stop one when finished (only your own)
 <section id="results"><h2>Results (laptop, simulated - not a device)</h2>
 <h3>Speech-to-text word error (%), 100-clip samples; lower is better</h3>
 <div id="wer"></div>
-<p class="cap">Full LibriSpeech test-clean (2,620 clips): faster-whisper tiny.en 6.7%, median 0.067x real time. Sherpa 20M streaming was far worse (27%), so it is an option, not the default. (An earlier 81.8% claim for it was overturned by this measurement.)</p>
+<p class="cap">Full LibriSpeech test-clean (2,620 clips): faster-whisper tiny.en 6.461% word error (3,397 of 52,576 words), median 0.1048x real time. An earlier run on the same corpus reported 6.7% at 0.067x; the two are kept apart and the newer one is the figure quoted here. Sherpa 20M streaming was far worse (27%), so it is an option, not the default.</p>
 <h3>Wake gate on spoken audio (Piper voices + real LibriSpeech room talk)</h3>
 <div id="wake"></div>
 <p class="cap">Misses were a run-together "watermark" and a misheard "great water". Known gap: one-edit near-misses ("fed water", "red later") still wake; sound-based matching is not built.</p>
@@ -215,7 +215,7 @@ docker rm -f redwater-pi-throttled     # stop one when finished (only your own)
 
 <section id="models"><h2>Models and options tried, end to end</h2>
 <div class="tw"><table><tr><th>Slot</th><th>Tried</th><th>Outcome</th></tr>
-<tr><td>Speech-to-text</td><td>faster-whisper tiny.en</td><td class="ok">default: 6.7% WER, 0.067x real time, ~700 ms single clip</td></tr>
+<tr><td>Speech-to-text</td><td>faster-whisper tiny.en</td><td class="ok">default: 6.461% WER, 0.1048x real time; 589 ms for an 11 s clip (logs/stt-local.json)</td></tr>
 <tr><td></td><td>sherpa-onnx 20M streaming zipformer</td><td class="warn">fast (~10 ms/clip) but 27% WER; option only; server does not stream frames to it yet</td></tr>
 <tr><td></td><td>Vosk, whisper.cpp</td><td>wired as options</td></tr>
 <tr><td>Text-to-speech</td><td>browser speechSynthesis</td><td class="ok">default</td></tr>
