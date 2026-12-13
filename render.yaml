@@ -64,7 +64,7 @@ services:
       - key: REDWATER_HOSTED_PROVIDER
         value: groq
       - key: REDWATER_TTS
-        value: sarvam
+        value: sarvam_stream
       - key: SARVAM_TTS_MODEL
         value: bulbul:v3
       - key: SARVAM_TTS_SPEAKER
