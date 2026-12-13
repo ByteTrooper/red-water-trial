@@ -7,8 +7,14 @@ from pathlib import Path
 
 
 def _run(args: list[str], cwd: str | Path) -> str:
-    return subprocess.run(args, cwd=str(cwd), check=True, capture_output=True,
-                          text=True).stdout.strip()
+    done = subprocess.run(args, cwd=str(cwd), capture_output=True, text=True)
+    if done.returncode:
+        # git's own words are the only useful thing here; without them a CI failure is a
+        # bare "exit status 128" and nobody can tell which git rule refused the command
+        raise subprocess.CalledProcessError(
+            done.returncode, args, output=done.stdout,
+            stderr=(done.stderr or "").strip() or "(git said nothing)")
+    return done.stdout.strip()
 
 
 def _run_raw(args: list[str], cwd: str | Path) -> str:
@@ -29,7 +35,14 @@ def create(repo: str | Path, task_id: str, base: str = "HEAD") -> Path:
     if branches.strip():
         _run(["git", "worktree", "add", str(wt), branch], repo)
     else:
-        _run(["git", "worktree", "add", "-b", branch, str(wt), base], repo)
+        try:
+            _run(["git", "worktree", "add", "-b", branch, str(wt), base], repo)
+        except subprocess.CalledProcessError as exc:
+            # two workers can race for the same branch; if it now exists, use it
+            if "already exists" in str(exc.stderr):
+                _run(["git", "worktree", "add", str(wt), branch], repo)
+            else:
+                raise
     return wt
 
 
