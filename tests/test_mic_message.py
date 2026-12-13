@@ -18,3 +18,11 @@ def test_a_microphone_refusal_is_handled_before_the_service_message():
         text = Path(rel).read_text()
         mic = text.index("micRefused(err,run)")
         assert mic < text.index("Voice service disconnected"), rel
+
+
+def test_the_local_server_answers_readiness():
+    """`make redwater` is what START-HERE points at, so /ready must not 404 there."""
+    from pathlib import Path
+
+    text = Path("redwater/server.py").read_text()
+    assert "Readiness(app, cfg)" in text

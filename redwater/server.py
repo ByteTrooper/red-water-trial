@@ -552,6 +552,9 @@ def main(port: int | None = None) -> None:
 
     cfg = Config.load()
     app = create_app(cfg)
+    # the same readiness answer the hosted demo gives: a local run should not 404 on it
+    from redwater.basicauth import Readiness
+    app = Readiness(app, cfg)
     if cfg.stt == "local" and local_available()[0]:
         app.state.stt.preload()  # first turn must not pay the model load
     # loopback unless told otherwise; a container needs 0.0.0.0 to publish the port
