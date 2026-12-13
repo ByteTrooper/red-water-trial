@@ -34,3 +34,6 @@
 {"scenario": "live", "mode": "after", "source": "device", "ts": 1797151295.970075, "commit": "b41ee81", "response_ms": 1042.6, "note": "speech end 6442ms -> first audio 7485ms"}
 {"scenario": "live", "mode": "after", "source": "device", "ts": 1797151322.5477529, "commit": "b41ee81", "response_ms": 799.3, "note": "speech end 6393ms -> first audio 7193ms"}
 {"scenario": "live", "mode": "after", "source": "device", "ts": 1797151349.0837739, "commit": "b41ee81", "response_ms": 773.8, "note": "speech end 6402ms -> first audio 7175ms"}
+{"scenario": "live", "mode": "after", "source": "device", "ts": 1797165272.8710635, "commit": "f527140", "response_ms": 4133.0, "note": "speech end 14745ms -> first audio 18878ms"}
+{"scenario": "reconnect", "mode": "after", "source": "device", "ts": 1797165295.12076, "commit": "f527140", "reconnects_restored": 1, "reconnects_tried": 1, "note": "socket closed by the page, conversation resumed on a new socket"}
+{"scenario": "reconnect", "mode": "after", "source": "device", "ts": 1797165299.694586, "commit": "f527140", "reconnects_restored": 1, "reconnects_tried": 1, "note": "socket closed by the page, conversation resumed on a new socket"}

@@ -49,3 +49,15 @@ content. Use the sentences above, which are fictional.
 
 Say what you expected and keep going; a failed step that you name is stronger than a cut.
 If the microphone does not open, type the same sentence in the box and carry on.
+
+## The silent screen recordings
+
+Two silent, captioned screen recordings are in `docs/`, made by driving the real page and the
+real commands, so his ten minutes is a voice track laid over the picture:
+
+| file | length | what is on screen |
+| --- | --- | --- |
+| `docs/loom2.mp4` | 45 s | the local page: microphone opens, wake by name, a follow-up proposed, approve, undo, a recap, a socket drop and recovery, and the page's own metrics |
+| `docs/loom1.mp4` | 30 s | the team environment: the queue, `plan --fresh`, `teamctl demo` with one task landed and two stopped, and `teamctl stats` |
+
+Both are 1440x900, H.264, no audio. Captions are burned in, so they are watchable muted.
