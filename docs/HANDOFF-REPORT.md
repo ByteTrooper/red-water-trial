@@ -10,6 +10,14 @@ Environment for every result: this container, Python 3.10.12, a fresh venv at
 `/tmp/venv-pilot`, `pip install -e ".[dev,server,review]"` from `pilot-preview`, no keys set,
 no microphone, no browser.
 
+## After the merge
+
+`main` was merged into `pilot-preview` at `52e136e`, so this branch now carries the pilot
+code, the held-out evaluation set and the fixes from today. Everything below was re-run on
+the merged tree: ruff clean, 173 passed and 4 skipped, 7 of 7 evals pass (including the
+intent set at 15 of 15), check_responsiveness unchanged, the same 5 malformed Access
+configs refused, and the arm64 workflow green on that commit.
+
 ## The one blocker under all of it
 
 `showcase/` is not in this repository on any branch, and the pilot server needs it:
