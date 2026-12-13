@@ -242,7 +242,13 @@ class ChatBrain(RulesBrain):
             log.warning("brain fallback (%s): %s", self.engine, exc.reason)
         except Exception as exc:  # network, quota, shape: never crash the session
             base.fallback = _reason(exc, local=self.engine == "ollama")
-            log.warning("brain fallback (%s): %s: %s", self.engine, type(exc).__name__, exc)
+            detail = ""
+            if isinstance(exc, urllib.error.HTTPError):
+                try:
+                    detail = " " + exc.read()[:400].decode("utf-8", "replace")
+                except Exception:
+                    detail = ""
+            log.warning("brain fallback (%s): %s: %s%s", self.engine, type(exc).__name__, exc, detail)
         return base
 
     def _reply_text(self, system: str, user: str, max_tokens: int) -> str:
@@ -253,12 +259,8 @@ class ChatBrain(RulesBrain):
         req = urllib.request.Request(url, data=json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json",
                                               "User-Agent": "redwater/1.0", **headers})
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                return json.loads(resp.read(1_000_000))
-        except urllib.error.HTTPError as exc:  # keep the provider's own words
-            detail = exc.read()[:400].decode("utf-8", "replace")
-            raise RuntimeError(f"HTTP {exc.code} from the provider: {detail}") from None
+        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            return json.loads(resp.read(1_000_000))
 
 
 class OllamaBrain(ChatBrain):
