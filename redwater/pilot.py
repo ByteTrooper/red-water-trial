@@ -86,6 +86,8 @@ REVIEWER_SOCKETS = 2
 TOTAL_SOCKETS = 8
 SHARED_IDLE_SECONDS = 120
 BUSY_CLOSE_CODE = 1013
+# how long a refused socket stays open, so the client sees it open and then sees why it closed
+BUSY_GRACE_S = 0.25
 IDLE_CLOSE_CODE = 4001
 
 
@@ -211,6 +213,10 @@ class Pilot:
             # to deliver a browser-readable busy close, not to start an app session.
             await receive()
             await send({"type": "websocket.accept"})
+            # Hold the refused socket open for a moment before closing it. A close sent in
+            # the same breath as the accept reaches a browser as an abnormal 1006 with no
+            # reason, which is the unreadable state this branch exists to prevent.
+            await asyncio.sleep(BUSY_GRACE_S)
             await send({"type": "websocket.close", "code": BUSY_CLOSE_CODE, "reason": "Demo busy"})
             return
         self.connected[who] = self.connected.get(who, 0) + 1

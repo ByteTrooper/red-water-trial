@@ -304,7 +304,9 @@ def test_shared_demo_busy_close_is_readable_and_capacity_is_released(client):
             with client.websocket_connect(path, headers=headers) as busy:
                 with pytest.raises(WebSocketDisconnect) as refused:
                     busy.receive_json()
+                # a named busy close, not an abnormal one: the page shows "in use" from it
                 assert refused.value.code == BUSY_CLOSE_CODE
+                assert "busy" in (refused.value.reason or "").lower()
         with client.websocket_connect(path, headers=headers) as retry:
             retry.send_json({"type": "hello", "client_id": "retry"})
             assert retry.receive_json()["type"] == "ready"

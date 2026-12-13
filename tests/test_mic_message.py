@@ -26,3 +26,12 @@ def test_the_local_server_answers_readiness():
 
     text = Path("redwater/server.py").read_text()
     assert "Readiness(app, cfg)" in text
+
+
+def test_the_disclosure_sits_above_the_mic_button():
+    """A reviewer must not be able to press the mic before reading the disclosure."""
+    from pathlib import Path
+
+    for rel in ("showcase/index-codex.html", "extras/showcase/index-codex.html"):
+        html = Path(rel).read_text()
+        assert html.index('id="privacy-line"') < html.index('id="listen"'), rel

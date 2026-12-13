@@ -368,6 +368,12 @@
           pending=e.actions?.proposed;executed=e.actions?.executed;actions();
           connection('online');engineSend();loadBrain();resolve(expired);return;
         }
+        if(e.type==='busy'){
+          connecting=socket=null;ready=false;
+          connection('busy');phase('busy');
+          status('This link is in use. Try again in a minute.');
+          resolve(expired);return;
+        }
         receive(e);
       };
       ws.onclose=event=>{
