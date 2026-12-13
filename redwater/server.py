@@ -422,6 +422,11 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                         continue
                     nb = build_brain(engine, model=msg.get("model"))
                     nb.turns, nb.router = session.brain.turns, session.brain.router
+                    # a switched-in brain keeps the tools and the conversation memory
+                    if hasattr(nb, "registry"):
+                        nb.registry = getattr(session.brain, "registry", session.registry)
+                    if hasattr(nb, "memory"):
+                        nb.memory = list(getattr(session.brain, "memory", []))
                     session.brain = nb
                     if engine == "ollama":
                         chk = await asyncio.to_thread(nb.check)
@@ -454,6 +459,10 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                         elif family == "brain":
                             nb = build_brain(choice)
                             nb.turns, nb.router = session.brain.turns, session.brain.router
+                            if hasattr(nb, "registry"):
+                                nb.registry = getattr(session.brain, "registry", session.registry)
+                            if hasattr(nb, "memory"):
+                                nb.memory = list(getattr(session.brain, "memory", []))
                             session.brain = nb
                         await sock.send_text(json.dumps({
                             "type": "provider", "family": family, "id": choice, "ready": True,
