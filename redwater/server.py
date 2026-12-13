@@ -24,6 +24,7 @@ import asyncio
 import base64
 import binascii
 import json
+import logging
 import math
 import os
 import threading
@@ -42,8 +43,20 @@ from redwater.metrics import Metrics, Row
 from redwater.session import Session
 from redwater.stt import Stt, local_available
 from redwater.summary import meeting_notes
-from redwater.tts import Tts
+from redwater.tts import Tts, speakable
 from redwater.turns import AudioTurn
+
+log = logging.getLogger("redwater.server")
+
+def speech_form(ev: dict) -> dict:
+    """Add the spoken form to a speak event.
+
+    The transcript keeps exactly what the model wrote. The voice gets text a voice can
+    read, so a curly quote, an arrow or an em dash never reaches TTS.
+    """
+    if ev.get("type") == "speak":
+        ev["speech"] = speakable(ev.get("text", ""))
+    return ev
 
 WEB = Path(__file__).parent / "web"
 REVIEW_EVENTS = frozenset({
@@ -73,12 +86,21 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
     app.state.frames = 0
 
     tts_note = ""
-    try:
-        default_tts = Tts.build(cfg.tts)
-    except Exception as exc:  # piper missing or voice file absent: say so, speak in the browser
-        tts_note = f"{cfg.tts} voice unavailable ({type(exc).__name__}). Trying a browser voice."
+    if cfg.tts not in Tts.KINDS:
+        # A typo here once produced a 2.5x "improvement" that was really the browser voice.
+        # A missing package is a fallback; a name that does not exist is a mistake.
+        app.state.tts_unknown = cfg.tts
+        tts_note = (f"REDWATER_TTS={cfg.tts!r} is not a voice this build has "
+                    f"({', '.join(Tts.KINDS)}). The browser voice is speaking instead.")
+        log.error("redwater: %s", tts_note)  # lastResort prints this to stderr too
         default_tts = Tts.build("browser")
-        print(f"redwater: {tts_note}")
+    else:
+        try:
+            default_tts = Tts.build(cfg.tts)
+        except Exception as exc:  # piper missing or voice file absent: say so, speak in the browser
+            tts_note = f"{cfg.tts} voice unavailable ({type(exc).__name__}). Trying a browser voice."
+            default_tts = Tts.build("browser")
+            print(f"redwater: {tts_note}")
     # Shared preloaded defaults; the selected adapters below belong to a socket.
     app.state.tts = default_tts
 
@@ -209,7 +231,7 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
 
             def worker() -> None:
                 try:
-                    for chunk, mime in tts.synthesize_stream(ev["text"]):
+                    for chunk, mime in tts.synthesize_stream(ev.get("speech") or ev["text"]):
                         loop.call_soon_threadsafe(queue.put_nowait, (chunk, mime))
                 except Exception as exc:  # noqa: BLE001 - reported to the page, not raised
                     loop.call_soon_threadsafe(queue.put_nowait, exc)
@@ -246,6 +268,7 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
             """Send events; return how long the first reply took to synthesise."""
             tts_ms = None
             for ev in events:
+                speech_form(ev)
                 if ev.get("type") == "speak" and getattr(tts, "streaming", False):
                     await speak_streaming(ev)
                     continue
@@ -253,7 +276,7 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                     audio = None
                     t0 = time.perf_counter()
                     try:
-                        audio = await asyncio.to_thread(synthesise, tts, ev["text"])
+                        audio = await asyncio.to_thread(synthesise, tts, ev["speech"])
                     except Exception as exc:  # cloud TTS missing: fall back to the browser
                         ev["tts_error"] = type(exc).__name__
                     if tts_ms is None:

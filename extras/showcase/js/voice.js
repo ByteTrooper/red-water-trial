@@ -290,7 +290,7 @@
       case 'turn_timing':timing(e);break;
       case 'speak':
         if(previousRequest===examples[1].dataset.words&&turns.includes(examples[0].dataset.words))guide(2);
-        say(e.text,e.audio,tag(e.brain));break;
+        say(e.speech||e.text,e.audio,tag(e.brain));break;
       case 'stop':
         stopAudio();send('stop_ack');
         if(stream){speaking=true;quiet=count=0;lastVoice=performance.now();$('#end-turn').disabled=false}

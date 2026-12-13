@@ -12,6 +12,8 @@ import base64
 import io
 import json
 import os
+import re
+import unicodedata
 import urllib.request
 import wave
 from pathlib import Path
@@ -20,12 +22,51 @@ from pathlib import Path
 UA = "redwater/0.1 (+https://github.com/ByteTrooper/red-water-trial)"
 
 
+# What a model writes is not what a voice should read out. Curly quotes, arrows, em
+# dashes and emoji are typography, and every engine mangles them differently, so they
+# are normalised here, at the TTS boundary, whatever the model returned.
+SPEAKABLE = {
+    "\u2018": "'", "\u2019": "'", "\u201a": "'", "\u201b": "'",
+    "\u201c": '"', "\u201d": '"', "\u201e": '"', "\u2032": "'", "\u2033": '"',
+    "`": "'", "\u00b4": "'",
+    "\u2192": " to ", "\u21d2": " to ", "\u2190": " from ", "\u21d0": " from ",
+    "\u2194": " and ", "\u21d4": " and ", "\u2261": " equals ", "\u2248": " about ",
+    "\u2014": ", ", "\u2013": ", ", "\u2012": ", ", "\u2212": "-",
+    "\u2026": "...", "\u2022": " ", "\u00b7": " ", "\u00a0": " ", "\u2028": " ",
+    "\u00d7": " by ", "\u00f7": " divided by ", "\u2265": " at least ",
+    "\u2264": " at most ", "\u00b1": " plus or minus ", "\u2260": " not equal to ",
+    "&": " and ", "\u2192\u2192": " to ",
+}
+
+
+def speakable(text: str) -> str:
+    """Text a voice can read: straight quotes, no arrows or symbols, no em dashes."""
+    s = text or ""
+    for bad, good in SPEAKABLE.items():
+        s = s.replace(bad, good)
+    # anything else that is a symbol rather than a letter, digit or punctuation the voice
+    # can use: drop it instead of letting the engine spell it out
+    kept = []
+    for ch in s:
+        if unicodedata.category(ch) in ("So", "Sk", "Cf", "Cc") and ch not in "\n\t":
+            kept.append(" ")
+        else:
+            kept.append(ch)
+    s = "".join(kept)
+    s = re.sub(r"\s+", " ", s)
+    s = re.sub(r"\s+([,.;:!?])", r"\1", s)
+    s = re.sub(r"([,.;:!?])\1+", r"\1", s)
+    return s.strip()
+
+
 class Tts:
     name = "base"
 
     def synthesize(self, text: str) -> tuple[bytes, str] | None:
         """Return (audio_bytes, mime) or None when the client speaks it itself."""
         raise NotImplementedError
+
+    KINDS = ("browser", "piper", "espeak", "sarvam", "sarvam_stream", "elevenlabs")
 
     @classmethod
     def build(cls, kind: str) -> Tts:
@@ -42,7 +83,8 @@ class Tts:
             return SarvamStreamTts()
         if kind == "elevenlabs":
             return ElevenLabsTts()
-        raise ValueError(f"unknown tts backend {kind!r}")
+        known = ", ".join(cls.KINDS)
+        raise ValueError(f"unknown tts backend {kind!r}; known voices: {known}")
 
 
 class BrowserTts(Tts):
