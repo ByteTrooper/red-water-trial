@@ -253,8 +253,12 @@ class ChatBrain(RulesBrain):
         req = urllib.request.Request(url, data=json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json",
                                               "User-Agent": "redwater/1.0", **headers})
-        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-            return json.loads(resp.read(1_000_000))
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                return json.loads(resp.read(1_000_000))
+        except urllib.error.HTTPError as exc:  # keep the provider's own words
+            detail = exc.read()[:400].decode("utf-8", "replace")
+            raise RuntimeError(f"HTTP {exc.code} from the provider: {detail}") from None
 
 
 class OllamaBrain(ChatBrain):
