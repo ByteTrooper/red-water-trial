@@ -140,3 +140,28 @@ def test_the_socket_accepts_the_login(client):
 def test_another_host_name_is_refused(app):
     with TestClient(app, base_url="https://somebody-else.example.net") as stranger:
         assert stranger.get("/", auth=(USER, PASSWORD)).status_code == 403
+
+
+def test_switching_to_an_unavailable_provider_returns_the_servers_own_error(client):
+    with client.websocket_connect("wss://demo.example.org/ws",
+                                  headers={"origin": ORIGIN, "authorization": LOGIN}) as socket:
+        socket.send_json({"type": "hello", "client_id": "providers", "mode": "before"})
+        assert socket.receive_json()["type"] == "ready"
+        socket.send_json({"type": "provider", "family": "tts", "id": "piper"})
+        reply = socket.receive_json()
+    assert reply["type"] == "provider"
+    assert reply["ready"] is False
+    assert reply["id"] == "piper"
+    assert "piper" in reply["error"] or "package not installed" in reply["error"]
+    assert reply["live"]["tts"] == "browser"      # nothing was switched
+    assert "still using browser" in reply["note"]
+
+
+def test_switching_to_an_available_provider_reports_what_is_live(client):
+    with client.websocket_connect("wss://demo.example.org/ws",
+                                  headers={"origin": ORIGIN, "authorization": LOGIN}) as socket:
+        socket.send_json({"type": "hello", "client_id": "providers2", "mode": "before"})
+        socket.receive_json()
+        socket.send_json({"type": "provider", "family": "brain", "id": "rules"})
+        reply = socket.receive_json()
+    assert reply["ready"] is True and reply["live"]["brain"] == "rules"

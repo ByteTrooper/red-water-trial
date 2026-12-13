@@ -145,7 +145,7 @@ class Pilot:
             return await HTMLResponse(self.html)(scope, receive, secure)
         if path in self.assets:
             return await FileResponse(self.assets[path])(scope, receive, secure)
-        if path == "/brain" or (not self.access and path in (
+        if path in ("/brain", "/providers") or (not self.access and path in (
                 "/health", "/metrics/raw", "/metrics/summary", "/device/",
                 "/static/app.js", "/static/styles.css")):
             if path == "/device/":

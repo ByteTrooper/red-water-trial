@@ -366,6 +366,16 @@ http://127.0.0.1:8795/</pre>
 <div class="card"><h3 style="margin-top:0">Trial deliverables</h3><ul><li>Overnight unattended run (needs go)</li><li>Looms: show a failure; "caught an error" candidates: simulator wait, wake gate two-error bug, the 81.8% sherpa claim, a double-feed bug in my own echo test</li><li>One-page diagram, "what you used" (several rows TBD)</li><li>Agreement dates and signature; MustMate tracked hours</li></ul></div>
 <div class="card"><h3 style="margin-top:0">Hygiene</h3><ul><li>PR from <code>all-in-one</code> to <code>main</code></li><li>No scratch notes, test scripts or audio in the repo</li><li>Stop <code>redwater-pi*</code> containers when done; ARM64 binfmt lasts until reboot</li></ul></div></div>
 </section>
+<section id="providers"><h2>What is behind the page</h2>
+<p class="sub">Every implementation in this build, not only the one that is switched on. Nothing is hidden because it does not work: each one says whether it is available on this server, the server's own reason when it is not, and what it would cost. Selecting one switches it for this session; if the server refuses, its exact error is shown below and nothing changes.</p>
+<div class="grid g3">
+<div class="card"><h3 style="margin-top:0">Recogniser</h3><select id="pick-stt" aria-label="Recogniser"></select><p class="cap" id="note-stt">Loading…</p></div>
+<div class="card"><h3 style="margin-top:0">Voice</h3><select id="pick-tts" aria-label="Voice"></select><p class="cap" id="note-tts">Loading…</p></div>
+<div class="card"><h3 style="margin-top:0">Brain</h3><select id="pick-brain" aria-label="Brain"></select><p class="cap" id="note-brain">Loading…</p></div>
+</div>
+<p class="cap" id="provider-live">Live: recogniser local, voice browser, brain rules.</p>
+<p class="cap warn" id="provider-error" role="status" hidden></p>
+</section>
 <section id="where"><h2>Where everything is</h2>
 <div class="tw"><table><tr><th>What</th><th>Where in the repo</th></tr>
 <tr><td>Code</td><td><code>redwater/</code>: server, session, wake gate, echo canceller, brains, tools</td></tr>

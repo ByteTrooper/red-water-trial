@@ -297,6 +297,14 @@
           e.action.state==='undone'?'Task undone.':'Original proposal cancelled.');break;
       case 'recap':renderNotes(new Map(Object.entries(e.groups)));break;
       case 'clip_done':endUpload();break;
+      case 'provider':
+        if(e.live)Object.assign(liveProviders,e.live);
+        if(e.ready){providerError('','','');providerLive();}
+        else{
+          providerError(e.family,e.id,e.error||'refused');
+          const pick=$('#pick-'+e.family);if(pick&&liveProviders[e.family])pick.value=liveProviders[e.family];
+        }
+        break;
       case 'error':
         if(busy)endUpload();
         actions();newTurn();phase(stream?'idle':'off');status('The service could not finish that request. Try again or type below.');break;
@@ -327,6 +335,7 @@
           const expired=!e.resumed_session&&!!(turns.length||pending||executed);
           if(expired)forgetMeeting();
           serverNotes=!!e.meeting_notes;ready=true;adaptive=e.endpoint==='server';clips=e.clip_upload===true;speechOK=!e.stt_note;
+          liveProviders.stt=e.stt;liveProviders.tts=e.tts;liveProviders.brain=e.llm;providerLive();
           if(e.stt_note)status('Speech recognition is unavailable. You can still type.');
           pending=e.actions?.proposed;executed=e.actions?.executed;actions();
           connection('online');engineSend();loadBrain();resolve(expired);return;
@@ -655,4 +664,58 @@
   };
   $('.actions .btn').onclick=()=>$('#actual').click();
   toggle(true);clear();
+
+  // ---- providers panel -------------------------------------------------------
+  // Every implementation in the build, including the ones this server cannot run. The
+  // server decides and answers; its own error text is shown, never a generic message,
+  // and a refused switch leaves the previous provider live and says so.
+  const families=['stt','tts','brain'];
+  const liveProviders={stt:'local',tts:'browser',brain:'rules'};
+  function providerError(family,id,text){
+    const el=$('#provider-error');if(!el)return;
+    el.hidden=!text;el.textContent=text?`${family} → ${id}: ${text}`:'';
+  }
+  function providerLive(){
+    const el=$('#provider-live');
+    if(el)el.textContent=`Live now: recogniser ${liveProviders.stt}, voice ${liveProviders.tts}, brain ${liveProviders.brain}.`;
+  }
+  async function loadProviders(){
+    try{
+      const r=await fetch('/providers',{credentials:'same-origin'});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      const data=await r.json();
+      families.forEach(f=>{
+        const sel=$('#pick-'+f);if(!sel)return;
+        sel.textContent='';
+        (data[f]||[]).forEach(p=>{
+          const o=document.createElement('option');
+          o.value=p.id;
+          o.textContent=p.label+(p.available?'':' — unavailable: '+p.reason);
+          sel.append(o);
+        });
+        sel.value=liveProviders[f];
+        const note=$('#note-'+f);
+        if(note){
+          note.textContent='';
+          (data[f]||[]).forEach(p=>{
+            const line=document.createElement('div');
+            line.textContent=(p.available?'available':'unavailable')+' · '+p.label+' · '+p.cost+(p.available?'':' — '+p.reason);
+            note.append(line);
+          });
+        }
+        sel.onchange=async()=>{
+          const id=sel.value;
+          if(socket?.readyState!==WebSocket.OPEN){
+            try{await connect()}
+            catch{providerError(f,id,'the voice server is not reachable, so nothing was switched');sel.value=liveProviders[f];return}
+          }
+          if(!send('provider',{family:f,id})){providerError(f,id,'the socket is not open, so nothing was switched');sel.value=liveProviders[f];}
+        };
+      });
+      providerLive();
+    }catch(err){
+      providerError('providers','list','could not read the provider list: '+err.message);
+    }
+  }
+  loadProviders();
 })();

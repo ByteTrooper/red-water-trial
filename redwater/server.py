@@ -34,6 +34,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from redwater import providers
 from redwater.brain import ENGINES, HostedBrain, OllamaBrain
 from redwater.brain import build as build_brain
 from redwater.config import Config
@@ -48,6 +49,7 @@ WEB = Path(__file__).parent / "web"
 REVIEW_EVENTS = frozenset({
     "hello", "brain", "audio", "speech_end", "button", "text", "first_audio", "speech_done",
     "stop_ack", "approve", "reject", "undo", "idle", "clear", "discard_audio", "recap",
+    "provider",
 })
 
 
@@ -77,6 +79,8 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
         tts_note = f"{cfg.tts} voice unavailable ({type(exc).__name__}). Trying a browser voice."
         tts = Tts.build("browser")
         print(f"redwater: {tts_note}")
+    # Swappable at runtime by the providers panel; the session reads it through here.
+    app.state.tts = tts
 
     # An abandoned worker can finish after cancellation. Protect stateful decoders there.
     stt_lock, tts_lock = threading.Lock(), threading.Lock()
@@ -92,7 +96,7 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
 
     def synthesise(text):
         with tts_lock:
-            return tts.synthesize(text)
+            return app.state.tts.synthesize(text)
 
     @app.get("/health")
     def health():
@@ -103,6 +107,11 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                 "llm": cfg.llm, "tts": "browser" if tts_note else cfg.tts, "tts_note": tts_note,
                 "sessions_held": len(app.state.sessions),
                 "audio_frames": app.state.frames}
+
+    @app.get("/providers")
+    def provider_catalog():
+        """Every implementation in the tree, with whether it works here and why not."""
+        return JSONResponse(providers.describe(review))
 
     @app.get("/metrics/summary")
     def metrics_summary():
@@ -424,6 +433,37 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                         ready, note = True, "Rules run on the voice server."
                     await sock.send_text(json.dumps({"type": "brain", "engine": engine,
                                                      "ready": bool(ready), "note": note}))
+                elif kind == "provider":
+                    family = str(msg.get("family", ""))
+                    choice = str(msg.get("id", ""))
+
+                    def live_now():
+                        return {"stt": app.state.stt.name, "tts": app.state.tts.name,
+                                "brain": getattr(session.brain, "engine", "rules")}
+
+                    try:
+                        reason = providers.reason_for(family, choice, review)
+                        if reason:
+                            raise RuntimeError(reason)
+                        if family == "stt":
+                            stt = await asyncio.to_thread(Stt.build, choice, cfg.stt_model)
+                            await asyncio.to_thread(stt.preload)
+                            app.state.stt = stt
+                        elif family == "tts":
+                            app.state.tts = await asyncio.to_thread(Tts.build, choice)
+                        elif family == "brain":
+                            nb = build_brain(choice)
+                            nb.turns, nb.router = session.brain.turns, session.brain.router
+                            session.brain = nb
+                        await sock.send_text(json.dumps({
+                            "type": "provider", "family": family, "id": choice, "ready": True,
+                            "live": live_now(), "error": ""}))
+                    except Exception as exc:
+                        live = live_now()
+                        await sock.send_text(json.dumps({
+                            "type": "provider", "family": family, "id": choice, "ready": False,
+                            "error": f"{type(exc).__name__}: {exc}", "live": live,
+                            "note": f"nothing was switched; still using {live.get(family, '?')}"}))
                 elif kind == "persona":
                     await emit(session.on_persona(msg.get("name", ""), now_ms()))
                 elif kind == "approve":
