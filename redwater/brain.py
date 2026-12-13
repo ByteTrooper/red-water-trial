@@ -45,6 +45,7 @@ class RulesBrain:
     def __init__(self, router: personas.Router | None = None):
         self.router = router or personas.Router()
         self.turns: list[Turn] = []
+        self.heard: list[str] = []          # what the person said to it, for recall
 
     def observe(self, speaker: str, text: str, t: float = 0.0) -> None:
         self.turns.append(Turn(speaker=speaker, text=text, t=t))
@@ -53,6 +54,11 @@ class RulesBrain:
     def respond(self, instruction: str, summary: Summary | None = None) -> Reply:
         route = self.router.route(instruction)
         low = instruction.lower().strip()
+        # what the person says is kept for recall, separately from the meeting turns:
+        # a question is not meeting speech, and the summary must not learn it as one
+        if low and (not self.heard or self.heard[-1].strip().lower() != low):
+            self.heard.append(instruction.strip())
+            del self.heard[:-200]
         s = summary or summarise(self.turns)
 
         # A follow-up is secretary work whatever the last turn did to the soul: routing a
@@ -123,7 +129,38 @@ class RulesBrain:
             return ("Owner so far: " + owners[-1]) if owners else "I didn't hear an owner for that."
         if "time" in low:
             return "I can hold a timer, but this build does not read a clock."
+        recall = self._recall(low)
+        if recall:
+            return recall
         return "I heard you. Ask for the summary, a decision, or a follow-up."
+
+    # ---- recall --------------------------------------------------------
+    RECALL = re.compile(r"\b(?:what did i (?:just )?(?:say|give|tell|mention)|"
+                        r"do you remember|what was (?:the|my) \w+|repeat that|say that back)\b", re.I)
+
+    def _recall(self, low: str) -> str | None:
+        """Answer a "what did I say" question from the transcript, with no model.
+
+        A detail stated a few turns ago is exactly what a session is supposed to hold, and
+        the no-key brain can quote it without guessing: it reads the turns it kept.
+        """
+        if not self.RECALL.search(low):
+            return None
+        said = [t for t in self.heard if t.strip() and not self.RECALL.search(t)]
+        if not said:
+            said = [f"{t.speaker}: {t.text}" for t in self.turns
+                    if t.text.strip() and not self.RECALL.search(t.text)]
+        if not said:
+            return "Nothing yet: you have not told me anything in this session."
+        wanted = [w for w in re.findall(r"[a-z]{4,}", low)
+                  if w not in ("what", "that", "this", "give", "gave", "tell", "said", "say",
+                               "back", "repeat", "remember", "just", "your", "with")]
+        # prefer a turn that carries the word they asked about, or a number they dictated
+        for turn in reversed(said):
+            body = turn.lower()
+            if any(w in body for w in wanted) or re.search(r"\d{3,}", body):
+                return f'You said: "{turn.strip()}"'
+        return f'You said: "{said[-1].strip()}"'
 
     # ---- pm ------------------------------------------------------------
     def _pm(self, low: str, s: Summary) -> str:
@@ -298,6 +335,9 @@ class ChatBrain(RulesBrain):
             return Reply(text, route.soul, engine=self.engine, used=self.engine, tools=fresh)
         except _Failure as exc:
             base.fallback = exc.reason
+            base.used = "rules"
+            base.text = (f"{base.text} (the {self.engine} model did not answer: {exc.reason}; "
+                         "this is the local rules answer)")
             log.warning("brain fallback (%s): %s", self.engine, exc.reason)
         except Exception as exc:  # network, quota, shape: never crash the session
             base.fallback = _reason(exc, local=self.engine == "ollama")
@@ -308,6 +348,9 @@ class ChatBrain(RulesBrain):
                 except Exception:
                     detail = ""
             log.warning("brain fallback (%s): %s: %s%s", self.engine, type(exc).__name__, exc, detail)
+            base.used = "rules"
+            base.text = (f"{base.text} (the {self.engine} model did not answer: {base.fallback}; "
+                         "this is the local rules answer)")
         return base
 
     def _reply_text(self, system: str, user: str, max_tokens: int) -> str:
