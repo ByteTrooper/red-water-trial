@@ -34,7 +34,7 @@ Every timed comparison favored a single BLAS thread on this eight-logical-CPU la
 | 256 ms | 546 ms | 769 ms | 38 | 42 / 302 |
 | 224 ms | 513 ms | 961 ms | 44 | 42 / 302 |
 
-No clip was cut and none needed the fallback. The default is 256 ms: shorter pauses add decode attempts without fewer word edits. Real speakers pause differently, so this needs a held-out check with recorded speech.
+No clip was cut and none needed the fallback. The default is 256 ms: shorter pauses add decode attempts without fewer word edits. Real speakers pause differently, so this needs a held-out check with recorded speech. The 8 bundled real clips (one 11 s public-domain speech, no wake phrase) can't serve as that check: the turn ended mid-speech on all 8 at all three settings (natural pauses of about 600 ms), so the pause value made no difference there (143-146 word edits of 176).
 
 ## Repeat locally
 

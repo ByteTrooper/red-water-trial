@@ -70,7 +70,7 @@ async def run(args):
     import threading
 
     clips = [item for item in json.loads((SET_DIR / "manifest.json").read_text())["clips"]
-             if item["file"].startswith("synth-")][args.offset:args.offset+args.count]
+             if item["file"].startswith(args.prefix)][args.offset:args.offset+args.count]
     if not clips:
         raise ValueError("No clips in selection")
     # Match the server's single speech worker, including abandoned drafts.
@@ -99,6 +99,7 @@ async def run(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pauses", nargs="+", type=int, default=[320, 224])
+    parser.add_argument("--prefix", default="synth-")
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--count", type=int, default=24)
     args = parser.parse_args()
