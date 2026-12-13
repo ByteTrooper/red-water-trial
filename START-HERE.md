@@ -38,6 +38,13 @@ local recogniser, nothing leaving the box. The deployed page behind the login is
 review build for other people's browsers, and its numbers are the ones in `evidence.md`, not
 this machine's. Say which one you are showing before you show it.
 
+## Two different pages, on purpose
+
+`make redwater` gives you the local page on 127.0.0.1:8765: your machine, your microphone, the
+local recogniser, nothing leaving the box. The deployed page behind the login is a smaller
+review build for other people's browsers, and its numbers are the ones in `evidence.md`, not
+this machine's. Say which one you are showing before you show it.
+
 ## If something looks broken while you are on the call
 
 `main` is where I keep working, so its head can be mid-change. The last commit that
