@@ -380,7 +380,11 @@ class HostedBrain(ChatBrain):
             body["reasoning_effort"] = "low"
         else:
             body["reasoning_effort"] = None
-        data = self._post(self.url, body, {"Authorization": f"Bearer {key}"})
+        try:
+            data = self._post(self.url, body, {"Authorization": f"Bearer {key}"})
+        except urllib.error.HTTPError as exc:
+            log.warning("hosted request rejected: %s body=%s", exc, json.dumps(body)[:1200])
+            raise
         return data["choices"][0]["message"] or {}
 
     def status(self) -> dict:
