@@ -33,17 +33,18 @@ screen. Everything else is linked from the bottom.
 
 ## Two different pages, on purpose
 
-`make redwater` gives you the local page on 127.0.0.1:8765: your machine, your microphone, the
-local recogniser, nothing leaving the box. The deployed page behind the login is a smaller
-review build for other people's browsers, and its numbers are the ones in `evidence.md`, not
-this machine's. Say which one you are showing before you show it.
+| | the local page | the deployed page |
+| --- | --- | --- |
+| Built from | this repo, `make redwater` | a separate deployment tree, not this repo |
+| Runs on | your machine, 127.0.0.1:8765 | a hosted URL behind a login |
+| Uses | your microphone, the local recogniser, nothing leaves the box | the hosted build's recogniser and voice |
+| Numbers | the ones in `evidence.md`, measured on this machine | the build's own, which this repo cannot reproduce |
+| For | your pitch and the Looms, because you can show the real microphone | a reviewer who only has a browser |
 
-## Two different pages, on purpose
-
-`make redwater` gives you the local page on 127.0.0.1:8765: your machine, your microphone, the
-local recogniser, nothing leaving the box. The deployed page behind the login is a smaller
-review build for other people's browsers, and its numbers are the ones in `evidence.md`, not
-this machine's. Say which one you are showing before you show it.
+Show the local page in the pitch and in both Looms: it is the thing you can defend line by line.
+Point a reviewer at the deployed page when they want to try it themselves, and say plainly that
+it is a different build with its own numbers. If a figure on the deployed page is not in
+`evidence.md`, treat it as that build's claim and not as yours.
 
 ## If something looks broken while you are on the call
 

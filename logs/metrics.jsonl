@@ -31,3 +31,6 @@
 {"scenario": "live", "mode": "after", "source": "device", "ts": 1797150864.7298791, "commit": "2ddc218", "response_ms": 1552.7, "note": "speech end 6364ms -> first audio 7917ms"}
 {"scenario": "live", "mode": "after", "source": "device", "ts": 1797150891.4200332, "commit": "2ddc218", "response_ms": 1593.7, "note": "speech end 6400ms -> first audio 7993ms"}
 {"scenario": "live", "mode": "after", "source": "device", "ts": 1797150919.241095, "commit": "2ddc218", "response_ms": 2919.1, "note": "speech end 6348ms -> first audio 9267ms"}
+{"scenario": "live", "mode": "after", "source": "device", "ts": 1797151295.970075, "commit": "b41ee81", "response_ms": 1042.6, "note": "speech end 6442ms -> first audio 7485ms"}
+{"scenario": "live", "mode": "after", "source": "device", "ts": 1797151322.5477529, "commit": "b41ee81", "response_ms": 799.3, "note": "speech end 6393ms -> first audio 7193ms"}
+{"scenario": "live", "mode": "after", "source": "device", "ts": 1797151349.0837739, "commit": "b41ee81", "response_ms": 773.8, "note": "speech end 6402ms -> first audio 7175ms"}

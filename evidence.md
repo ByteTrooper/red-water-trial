@@ -299,6 +299,7 @@ play. That is the number the page shows as `response`.
 | one 3.4 s sentence, after the endpoint change below | 3 | **1552.7, 1593.7, 2919.1 ms**, median **1593.7 ms** |
 | one 3.4 s sentence, before it (25-frame window) | 1 | 1716.5 ms |
 | the same sentence repeated six times (20 s of audio) | 3 | 3130.1, 4793.2, 5015.3 ms |
+| one 3.4 s sentence, browser voice instead of the cloud voice (`REDWATER_TTS=browser`) | 3 | **1042.6, 799.3, 773.8 ms**, median **799.3 ms** |
 
 Where the time goes, read off a timeline captured every 50 ms during a run:
 
@@ -315,6 +316,12 @@ recogniser and the client's playback start. Through the browser, end to end, the
 is **1.6 s median** for a short sentence on this machine, and 3 to 5 s when the utterance is
 long, because recognition runs on the whole utterance. The 0.97 s cannot be reproduced as a
 response time through the browser, and this file no longer presents it as one.
+
+The cloud voice is the other big cost: with the browser's own voice the same sentence answers in
+**0.8 s median** through the same path, so roughly 800 ms of the 1.6 s is the round trip to
+Sarvam and not the product. The trade is voice quality against 0.8 s; both numbers are measured
+the same way and both are in the table. Streaming recognition would take the remaining ~0.5 s of
+recognition off, but that is a build rather than a setting, so it is not done here.
 
 The endpoint window is the one change made from this measurement: 25 frames of quiet (~800 ms)
 was the largest single cost, and 18 frames (~580 ms) took roughly 150 ms off the response
