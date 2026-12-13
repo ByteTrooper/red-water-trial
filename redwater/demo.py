@@ -31,7 +31,11 @@ from redwater.basicauth import (
     MissingCredentials,
     Readiness,
     SignOut,
+    TurnLimit,
+    auth_enabled,
     credentials,
+    turn_limit,
+    window_seconds,
 )
 from redwater.config import Config
 from redwater.pilot import Pilot
@@ -80,7 +84,12 @@ def build_app(site: Path, cfg: Config, user: str, password: str, public_origin: 
               hosted: bool = False):
     """The whole stack, outermost first: sign-out, health, readiness, login, page and socket."""
     pilot = Pilot(site, cfg, public_origin=public_origin, hosted=hosted)
-    return SignOut(Readiness(HealthFirst(BasicAuth(pilot, user, password)), cfg,
+    # The login is a setting, not a code path: off opens the door for a public demo,
+    # anything else keeps it. The turn limit is always on, because an open page spends
+    # real quota whether or not a password is in front of it.
+    door = BasicAuth(pilot, user, password) if auth_enabled() else pilot
+    return SignOut(Readiness(HealthFirst(TurnLimit(door, turns=turn_limit(),
+                                                  window_s=window_seconds())), cfg,
                              review=not hosted)), pilot
 
 
@@ -109,7 +118,7 @@ def main(argv=None) -> int:
     p.add_argument("--log", default=os.environ.get("REDWATER_LOG", "logs/pilot.jsonl"))
     args = p.parse_args(argv)
     try:
-        user, password = credentials()
+        user, password = credentials() if auth_enabled() else ("", "")
         public_origin = origin()
     except (MissingCredentials, MissingOrigin) as exc:
         print(f"redwater demo: {exc}", file=sys.stderr)

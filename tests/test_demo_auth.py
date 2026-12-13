@@ -346,3 +346,61 @@ def test_readiness_calls_an_unknown_voice_a_problem():
     voice = body["components"]["voice"]
     assert voice["ok"] is False
     assert "sarvam_stram" in voice["reason"] and "sarvam_stream" in voice["reason"]
+
+
+def test_the_door_opens_when_the_environment_says_so(site, monkeypatch):
+    """REDWATER_DEMO_AUTH=off serves the page with no credentials at all."""
+    monkeypatch.setenv("REDWATER_DEMO_ORIGIN", ORIGIN)
+    monkeypatch.setenv("REDWATER_DEMO_USER", USER)
+    monkeypatch.setenv("REDWATER_DEMO_PASSWORD", PASSWORD)
+    monkeypatch.setenv("REDWATER_DEMO_AUTH", "off")
+    app, _ = build_app(site, Config(), USER, PASSWORD, ORIGIN)
+    anon = TestClient(app, base_url=ORIGIN)
+    assert anon.get("/").status_code == 200
+    # Health still answers without the login, and the page is the review page.
+    assert anon.get("/health").status_code == 200
+
+
+def test_the_login_stays_on_for_every_other_value(site, monkeypatch):
+    monkeypatch.setenv("REDWATER_DEMO_ORIGIN", ORIGIN)
+    monkeypatch.setenv("REDWATER_DEMO_USER", USER)
+    monkeypatch.setenv("REDWATER_DEMO_PASSWORD", PASSWORD)
+    for value in ("", "on", "offf", "0.0"):
+        monkeypatch.setenv("REDWATER_DEMO_AUTH", value)
+        app, _ = build_app(site, Config(), USER, PASSWORD, ORIGIN)
+        assert TestClient(app, base_url=ORIGIN).get("/").status_code == 401
+
+
+def test_the_turn_limit_refuses_the_eleventh_turn_with_a_sentence():
+    """Ten turns an hour, then a message a person can read, not a hang."""
+    import asyncio
+
+    seen = []
+
+    async def app(scope, receive, send):
+        while True:
+            message = await receive()
+            if message.get("type") == "websocket.disconnect":
+                return
+            seen.append(message.get("text"))
+
+    limit = basicauth.TurnLimit(app, turns=10, window_s=3600.0, clock=lambda: 0.0)
+    sent = []
+
+    async def send(message):
+        sent.append(message)
+
+    queue = [{"type": "websocket.receive", "text": '{"type":"text","text":"hello"}'}
+             for _ in range(11)] + [{"type": "websocket.disconnect"}]
+
+    async def receive():
+        return queue.pop(0)
+
+    asyncio.run(limit({"type": "websocket", "client": ("203.0.113.9", 51234)}, receive, send))
+
+    assert len(seen) == 11
+    assert sum(1 for t in seen if t and '"noop"' in t) == 1
+    notice = [m for m in sent if m.get("type") == "websocket.send"]
+    assert len(notice) == 1
+    body = notice[0]["text"]
+    assert '"limited"' in body and "10 requests an hour" in body and "Try again in about" in body

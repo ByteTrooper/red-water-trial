@@ -331,6 +331,9 @@
           const pick=$('#pick-'+e.family);if(pick&&liveProviders[e.family])pick.value=liveProviders[e.family];
         }
         break;
+      case 'limited':
+        status(e.text||'This demo is rate limited. Try again shortly.');
+        ui.state('busy',e.text||'Rate limited');break;
       case 'error':
         if(busy)endUpload();
         actions();newTurn();phase(stream?'idle':'off');status('The service could not finish that request. Try again or type below.');break;

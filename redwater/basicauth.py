@@ -21,10 +21,14 @@ import binascii
 import json
 import os
 import secrets
+import time
 
 REALM = "Red Water demo"
 USER_VAR = "REDWATER_DEMO_USER"
 PASSWORD_VAR = "REDWATER_DEMO_PASSWORD"
+AUTH_VAR = "REDWATER_DEMO_AUTH"
+TURNS_VAR = "REDWATER_RATE_LIMIT_TURNS"
+WINDOW_VAR = "REDWATER_RATE_LIMIT_WINDOW"
 # A wrong guess costs a second. Cheap, stateless, and enough to make guessing the
 # password over the internet pointless rather than merely rude.
 FAILURE_DELAY_S = 1.0
@@ -46,6 +50,94 @@ def credentials(environ=None) -> tuple[str, str]:
             "There is deliberately no default."
         )
     return user, password
+
+
+def auth_enabled(environ=None) -> bool:
+    """The shared login is on unless the environment opens the door.
+
+    One setting, no code change: the demo can be handed out openly and closed again
+    by setting REDWATER_DEMO_AUTH=off and back to anything else. Off is the only way
+    to open it, so a typo or a missing variable keeps the login rather than dropping it.
+    """
+    env = os.environ if environ is None else environ
+    return env.get(AUTH_VAR, "on").strip().lower() not in ("off", "open", "none", "0", "false", "no")
+
+
+def turn_limit(environ=None) -> int:
+    env = os.environ if environ is None else environ
+    try:
+        return max(0, int(env.get(TURNS_VAR, "10")))
+    except ValueError:
+        return 10
+
+
+def window_seconds(environ=None) -> float:
+    env = os.environ if environ is None else environ
+    try:
+        return max(60.0, float(env.get(WINDOW_VAR, "3600")))
+    except ValueError:
+        return 3600.0
+
+
+class TurnLimit:
+    """A per-address ceiling on typed turns, so an open page cannot spend the keys.
+
+    Only `text` messages are counted: those are the ones that cost a model call. Over
+    the ceiling the page is told why in a frame it renders, and the turn is dropped
+    rather than queued. A silent hang reads as a broken demo, which is worse than a
+    plain sentence saying to come back later.
+    """
+
+    def __init__(self, app, turns: int = 10, window_s: float = 3600.0, clock=time.monotonic):
+        self.app = app
+        self.turns = turns
+        self.window_s = window_s
+        self.clock = clock
+        self.seen: dict[str, list[float]] = {}
+
+    @staticmethod
+    def client(scope) -> str:
+        peer = scope.get("client") or ("unknown", 0)
+        return str(peer[0])
+
+    def take(self, who: str) -> tuple[bool, int]:
+        """Count one turn for `who`, or say how long to wait. Never raises."""
+        now = self.clock()
+        recent = [t for t in self.seen.get(who, []) if now - t < self.window_s]
+        if self.turns and len(recent) >= self.turns:
+            self.seen[who] = recent
+            return False, max(1, int((self.window_s - (now - recent[0])) / 60) + 1)
+        recent.append(now)
+        self.seen[who] = recent
+        return True, 0
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "websocket" or not self.turns:
+            return await self.app(scope, receive, send)
+        who = self.client(scope)
+
+        async def limited():
+            message = await receive()
+            if message.get("type") != "websocket.receive" or "text" not in message:
+                return message
+            try:
+                data = json.loads(message["text"])
+            except (TypeError, ValueError):
+                return message
+            if not isinstance(data, dict) or data.get("type") != "text":
+                return message
+            allowed, wait = self.take(who)
+            if allowed:
+                return message
+            await send({"type": "websocket.send", "text": json.dumps({
+                "type": "limited",
+                "text": (f"This demo allows {self.turns} requests an hour from one "
+                         f"address. Try again in about {wait} minute"
+                         f"{'s' if wait != 1 else ''}.")})})
+            # Hand the app something it ignores, so the refused turn is not answered.
+            return {"type": "websocket.receive", "text": json.dumps({"type": "noop"})}
+
+        await self.app(scope, receive=limited, send=send)
 
 
 class BasicAuth:
