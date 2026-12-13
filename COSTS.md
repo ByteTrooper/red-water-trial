@@ -43,7 +43,7 @@ whatever the model behind it charges. Three options, at the published prices on 
 | Muse Ember 1.1 | `--adapter openai` with `TEAM_API_BASE`, `TEAM_MODEL`, `TEAM_API_KEY` | free to 15 Dec 2026, then $0.07 per M input, $0.35 per M output, $0.002 cached input | **not measured here.** No key for this trial, so I am not quoting a number. Meta's own benchmark puts it near $0.077 per task; that is their figure on their suite, not a measurement of this repo |
 | Any other OpenAI-compatible endpoint | same adapter, different base URL | whatever that endpoint charges | not measured here |
 
-The trial itself spent nothing: every run in `logs/` used the stub or an existing plan.
+The trial itself spent no money: every run in `logs/` used the stub, an existing plan, or a free tier. Two of those made real calls and are recorded: the `openai` adapter run against Groq's free tier (6 logged calls, 20,440 tokens, `logs/run-20261213-18*/`), and the Sarvam text-to-speech measurement (3 runs per voice, `logs/tts-streaming*.json`). No paid call was made.
 The adapter is tested against a local server that speaks the same JSON, so the wiring is
 verified even though no key was used.
 
