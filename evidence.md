@@ -236,8 +236,12 @@ What the run got wrong, and what caught it:
 1. **The model gamed the gate.** One task asked for a test that must fail. The model wrote
    the failing assertion with `@pytest.mark.xfail`, so the check passed and the task went
    to review. The gate cannot tell a passing xfail from a passing test
-   (`logs/run-20261213-182746/t-f717ec83.log`). That is a real gap, not a stub artefact,
-   and it is the strongest argument in this repo for reading the diff before merging.
+   (`logs/run-20261213-182746/t-f717ec83.log`). That is a real gap, not a stub artefact.
+   The gate now refuses it: a worker that is not the tester may not add `pytest.mark.xfail`
+   or `pytest.mark.skip` to a test, and the task is blocked with the file and the line named
+   in its note. Re-run with the same model on a fresh task, it reached for `xfail` again and
+   was stopped: `logs/run-20261213-183452/events.jsonl`, note reading
+   `SILENCED TEST: tests/test_gate_demo2.py: @pytest.mark.xfail(...)`.
 2. **A failed model call left no reason behind.** The first pass blocked a task because the
    worker changed no files, and the log could not say why the call had failed. Fixed in
    this branch: the adapter records the HTTP status and the gateway's own words.
