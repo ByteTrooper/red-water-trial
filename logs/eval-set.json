@@ -1,0 +1,479 @@
+{
+ "at": "2026-12-13T09:14:16",
+ "model": "tiny.en",
+ "clips": 32,
+ "wer_overall_strict_pct": 18.2,
+ "wer_overall_digits_pct": 10.3,
+ "wer_by_category": {
+  "dates": 26.9,
+  "fast": 6.8,
+  "instruction": 12.5,
+  "names": 15.5,
+  "normal": 2.3,
+  "numbers": 12.5,
+  "pause": 2.1,
+  "pincode": 25.0,
+  "plain": 16.7,
+  "slow": 2.3,
+  "times": 22.7,
+  "veryfast": 4.5,
+  "wake phrase": 0.0
+ },
+ "clips_by_category": {
+  "dates": 2,
+  "fast": 2,
+  "instruction": 2,
+  "names": 4,
+  "normal": 2,
+  "numbers": 4,
+  "pause": 4,
+  "pincode": 2,
+  "plain": 2,
+  "slow": 2,
+  "times": 2,
+  "veryfast": 2,
+  "wake phrase": 2
+ },
+ "wer_by_source": {
+  "real speech": 4.0,
+  "synthetic": 13.9
+ },
+ "clips_by_source": {
+  "real speech": 8,
+  "synthetic": 24
+ },
+ "worst_five": [
+  {
+   "file": "synth-17-dates.wav",
+   "wer_pct": 38.5,
+   "reference": "The meeting moved to the twenty second of December at half past nine.",
+   "heard": "The meeting moved to 22nd December at half bus 9."
+  },
+  {
+   "file": "synth-10-times.wav",
+   "wer_pct": 36.4,
+   "reference": "Schedule the review for eleven thirty, then the retro at four.",
+   "heard": "schedule the review for 1130, then the retro at 4."
+  },
+  {
+   "file": "synth-16-pincode.wav",
+   "wer_pct": 33.3,
+   "reference": "Ship it to Indiranagar, Bangalore, pincode five six zero zero three eight.",
+   "heard": "ship it to Indira Naga Bangalore, pin code 560038"
+  },
+  {
+   "file": "synth-07-numbers.wav",
+   "wer_pct": 30.8,
+   "reference": "Our Q three revenue was two point four million dollars, up eighteen percent.",
+   "heard": "are Q3 revenue was $2.4 million up 18%."
+  },
+  {
+   "file": "synth-01-plain.wav",
+   "wer_pct": 25.0,
+   "reference": "The follow up goes to Ana, and the deck is due Friday.",
+   "heard": "The follower goes to Anna and the deck is due Friday."
+  }
+ ],
+ "latency_ms": {
+  "stt": {
+   "p50": 382.8,
+   "p95": 469.6,
+   "max": 867.9
+  },
+  "decide": {
+   "p50": 0.06,
+   "p95": 0.29
+  },
+  "tts_first_audio": {
+   "p50": 972.0,
+   "p95": 1005.2,
+   "samples": 32
+  }
+ },
+ "rows": [
+  {
+   "file": "real-slow-clean.wav",
+   "category": "real speech, slow, clean",
+   "audio_s": 12.94,
+   "reference": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+   "heard": "And so my fellow Americans ask not what your country can do for you as what you can do for your country.",
+   "wer_strict": 4.5,
+   "wer_digits": 4.5,
+   "stt_ms": 867.9,
+   "decide_ms": 0.54,
+   "tts_first_audio_ms": 977.2
+  },
+  {
+   "file": "real-slow-noisy.wav",
+   "category": "real speech, slow, noisy",
+   "audio_s": 12.94,
+   "reference": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+   "heard": "And so my fellow Americans ask not what your country can do for you ask what you can do for your country.",
+   "wer_strict": 0.0,
+   "wer_digits": 0.0,
+   "stt_ms": 390.7,
+   "decide_ms": 0.06,
+   "tts_first_audio_ms": 970.7
+  },
+  {
+   "file": "real-normal-clean.wav",
+   "category": "real speech, normal, clean",
+   "audio_s": 11.0,
+   "reference": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+   "heard": "And so my fellow Americans ask not what your country can do for you ask what you can do for your country",
+   "wer_strict": 0.0,
+   "wer_digits": 0.0,
+   "stt_ms": 401.7,
+   "decide_ms": 0.06,
+   "tts_first_audio_ms": 1000.4
+  },
+  {
+   "file": "real-normal-noisy.wav",
+   "category": "real speech, normal, noisy",
+   "audio_s": 11.0,
+   "reference": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+   "heard": "And so my fellow America ask not what your country can do for you ask what you can do for your country.",
+   "wer_strict": 4.5,
+   "wer_digits": 4.5,
+   "stt_ms": 382.4,
+   "decide_ms": 0.06,
+   "tts_first_audio_ms": 975.2
+  },
+  {
+   "file": "real-fast-clean.wav",
+   "category": "real speech, fast, clean",
+   "audio_s": 9.57,
+   "reference": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+   "heard": "And so my fellow Americans ask not what your country can do for you ask what you can do for your country",
+   "wer_strict": 0.0,
+   "wer_digits": 0.0,
+   "stt_ms": 457.7,
+   "decide_ms": 0.07,
+   "tts_first_audio_ms": 972.7
+  },
+  {
+   "file": "real-fast-noisy.wav",
+   "category": "real speech, fast, noisy",
+   "audio_s": 11.0,
+   "reference": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+   "heard": "And so my fellow America asked not what your country can do for you asked what you can do for your country.",
+   "wer_strict": 13.6,
+   "wer_digits": 13.6,
+   "stt_ms": 471.7,
+   "decide_ms": 0.08,
+   "tts_first_audio_ms": 970.9
+  },
+  {
+   "file": "real-veryfast-clean.wav",
+   "category": "real speech, veryfast, clean",
+   "audio_s": 8.46,
+   "reference": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+   "heard": "And so my fellow Americans ask not what your country can do for you ask what you can do for your country",
+   "wer_strict": 0.0,
+   "wer_digits": 0.0,
+   "stt_ms": 389.2,
+   "decide_ms": 0.06,
+   "tts_first_audio_ms": 972.6
+  },
+  {
+   "file": "real-veryfast-noisy.wav",
+   "category": "real speech, veryfast, noisy",
+   "audio_s": 11.0,
+   "reference": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+   "heard": "And so, my fellow American asks not what your country can do for you, ask what you can do for your country.",
+   "wer_strict": 9.1,
+   "wer_digits": 9.1,
+   "stt_ms": 467.9,
+   "decide_ms": 0.08,
+   "tts_first_audio_ms": 974.3
+  },
+  {
+   "file": "synth-01-plain.wav",
+   "category": "synthetic, plain",
+   "audio_s": 3.93,
+   "reference": "The follow up goes to Ana, and the deck is due Friday.",
+   "heard": "The follower goes to Anna and the deck is due Friday.",
+   "wer_strict": 25.0,
+   "wer_digits": 25.0,
+   "stt_ms": 414.7,
+   "decide_ms": 0.08,
+   "tts_first_audio_ms": 971.8
+  },
+  {
+   "file": "synth-02-wake-phrase.wav",
+   "category": "synthetic, wake phrase",
+   "audio_s": 2.9,
+   "reference": "Red Water, what did we decide about the launch date?",
+   "heard": "red water what did we decide about the launch date?",
+   "wer_strict": 0.0,
+   "wer_digits": 0.0,
+   "stt_ms": 357.5,
+   "decide_ms": 0.06,
+   "tts_first_audio_ms": 969.5
+  },
+  {
+   "file": "synth-03-numbers.wav",
+   "category": "synthetic, numbers",
+   "audio_s": 4.86,
+   "reference": "The invoice number is four eight one two, and the amount is twelve thousand rupees.",
+   "heard": "The invoice number is 4812 and the amount is 12,000 rupees.",
+   "wer_strict": 40.0,
+   "wer_digits": 0.0,
+   "stt_ms": 375.9,
+   "decide_ms": 0.06,
+   "tts_first_audio_ms": 972.0
+  },
+  {
+   "file": "synth-04-names.wav",
+   "category": "synthetic, names",
+   "audio_s": 5.8,
+   "reference": "Ana Fernandes will own the pricing page, and Ramesh will review it on Thursday.",
+   "heard": "Enough Hernandez will own the pricing page and Ramesh will review it on Thursday.",
+   "wer_strict": 14.3,
+   "wer_digits": 14.3,
+   "stt_ms": 439.4,
+   "decide_ms": 0.09,
+   "tts_first_audio_ms": 1011.0
+  },
+  {
+   "file": "synth-05-pincode.wav",
+   "category": "synthetic, pincode",
+   "audio_s": 4.78,
+   "reference": "Ship it to Indiranagar, Bangalore, pincode five six zero zero three eight.",
+   "heard": "ship it to Indirander Bangalore, PinCode 56038.",
+   "wer_strict": 58.3,
+   "wer_digits": 16.7,
+   "stt_ms": 362.9,
+   "decide_ms": 0.06,
+   "tts_first_audio_ms": 971.8
+  },
+  {
+   "file": "synth-06-dates.wav",
+   "category": "synthetic, dates",
+   "audio_s": 3.93,
+   "reference": "The meeting moved to the twenty second of December at half past nine.",
+   "heard": "The meeting moved to the 22nd of December at half past 9.",
+   "wer_strict": 23.1,
+   "wer_digits": 15.4,
+   "stt_ms": 338.0,
+   "decide_ms": 0.06,
+   "tts_first_audio_ms": 1031.0
+  },
+  {
+   "file": "synth-07-numbers.wav",
+   "category": "synthetic, numbers",
+   "audio_s": 5.8,
+   "reference": "Our Q three revenue was two point four million dollars, up eighteen percent.",
+   "heard": "are Q3 revenue was $2.4 million up 18%.",
+   "wer_strict": 53.8,
+   "wer_digits": 30.8,
+   "stt_ms": 383.9,
+   "decide_ms": 0.06,
+   "tts_first_audio_ms": 992.6
+  },
+  {
+   "file": "synth-08-instruction.wav",
+   "category": "synthetic, instruction",
+   "audio_s": 3.41,
+   "reference": "Red Water, follow up for Ana to send the deck before Friday.",
+   "heard": "Red water follow for Anna to send the deck before Friday.",
+   "wer_strict": 16.7,
+   "wer_digits": 16.7,
+   "stt_ms": 390.3,
+   "decide_ms": 0.06,
+   "tts_first_audio_ms": 973.2
+  },
+  {
+   "file": "synth-09-names.wav",
+   "category": "synthetic, names",
+   "audio_s": 6.31,
+   "reference": "The vendor is Sarvam AI, and the contact is Priya at extension four zero two.",
+   "heard": "The vendor is servam AI and the contact is prior at extension 402.",
+   "wer_strict": 33.3,
+   "wer_digits": 20.0,
+   "stt_ms": 371.7,
+   "decide_ms": 0.06,
+   "tts_first_audio_ms": 970.6
+  },
+  {
+   "file": "synth-10-times.wav",
+   "category": "synthetic, times",
+   "audio_s": 3.07,
+   "reference": "Schedule the review for eleven thirty, then the retro at four.",
+   "heard": "schedule the review for 1130, then the retro at 4.",
+   "wer_strict": 27.3,
+   "wer_digits": 36.4,
+   "stt_ms": 368.2,
+   "decide_ms": 0.06,
+   "tts_first_audio_ms": 972.5
+  },
+  {
+   "file": "synth-11-pause.wav",
+   "category": "synthetic, pause",
+   "audio_s": 6.91,
+   "reference": "Hmm, let me think ... the budget is sixty lakh for the year.",
+   "heard": "Let me think, the budget is 60 lakh for the year.",
+   "wer_strict": 16.7,
+   "wer_digits": 8.3,
+   "stt_ms": 389.1,
+   "decide_ms": 0.06,
+   "tts_first_audio_ms": 969.2
+  },
+  {
+   "file": "synth-12-pause.wav",
+   "category": "synthetic, pause",
+   "audio_s": 4.52,
+   "reference": "Okay so ... what I mean is ... we should wait for the numbers.",
+   "heard": "Okay, so what I mean is we should wait for the numbers.",
+   "wer_strict": 0.0,
+   "wer_digits": 0.0,
+   "stt_ms": 383.2,
+   "decide_ms": 0.06,
+   "tts_first_audio_ms": 968.2
+  },
+  {
+   "file": "synth-13-plain.wav",
+   "category": "synthetic, plain, other voice",
+   "audio_s": 4.48,
+   "reference": "The follow up goes to Ana, and the deck is due Friday.",
+   "heard": "The follow-up goes to Anna and the deck is due Friday.",
+   "wer_strict": 8.3,
+   "wer_digits": 8.3,
+   "stt_ms": 358.4,
+   "decide_ms": 0.35,
+   "tts_first_audio_ms": 974.1
+  },
+  {
+   "file": "synth-14-wake-phrase.wav",
+   "category": "synthetic, wake phrase, other voice",
+   "audio_s": 3.92,
+   "reference": "Red Water, what did we decide about the launch date?",
+   "heard": "Red water, what did we decide about the launch date?",
+   "wer_strict": 0.0,
+   "wer_digits": 0.0,
+   "stt_ms": 352.5,
+   "decide_ms": 0.07,
+   "tts_first_audio_ms": 969.4
+  },
+  {
+   "file": "synth-15-numbers.wav",
+   "category": "synthetic, numbers, other voice",
+   "audio_s": 6.64,
+   "reference": "The invoice number is four eight one two, and the amount is twelve thousand rupees.",
+   "heard": "The invoice number is 4812 and the amount is 12,000 rupees.",
+   "wer_strict": 40.0,
+   "wer_digits": 0.0,
+   "stt_ms": 367.5,
+   "decide_ms": 0.06,
+   "tts_first_audio_ms": 970.5
+  },
+  {
+   "file": "synth-16-pincode.wav",
+   "category": "synthetic, pincode, other voice",
+   "audio_s": 6.64,
+   "reference": "Ship it to Indiranagar, Bangalore, pincode five six zero zero three eight.",
+   "heard": "ship it to Indira Naga Bangalore, pin code 560038",
+   "wer_strict": 75.0,
+   "wer_digits": 33.3,
+   "stt_ms": 373.4,
+   "decide_ms": 0.08,
+   "tts_first_audio_ms": 971.7
+  },
+  {
+   "file": "synth-17-dates.wav",
+   "category": "synthetic, dates, other voice",
+   "audio_s": 4.72,
+   "reference": "The meeting moved to the twenty second of December at half past nine.",
+   "heard": "The meeting moved to 22nd December at half bus 9.",
+   "wer_strict": 46.2,
+   "wer_digits": 38.5,
+   "stt_ms": 372.8,
+   "decide_ms": 0.07,
+   "tts_first_audio_ms": 967.4
+  },
+  {
+   "file": "synth-18-names.wav",
+   "category": "synthetic, names, other voice",
+   "audio_s": 6.4,
+   "reference": "Ana Fernandes will own the pricing page, and Ramesh will review it on Thursday.",
+   "heard": "Anaphanandis will own the pricing page and Ramesh will review it on Thursday.",
+   "wer_strict": 14.3,
+   "wer_digits": 14.3,
+   "stt_ms": 407.7,
+   "decide_ms": 0.07,
+   "tts_first_audio_ms": 975.6
+  },
+  {
+   "file": "synth-19-instruction.wav",
+   "category": "synthetic, instruction, other voice",
+   "audio_s": 5.28,
+   "reference": "Red Water, follow up for Ana to send the deck before Friday.",
+   "heard": "Red water, follow up for Anna to send the deck before Friday.",
+   "wer_strict": 8.3,
+   "wer_digits": 8.3,
+   "stt_ms": 362.0,
+   "decide_ms": 0.24,
+   "tts_first_audio_ms": 972.1
+  },
+  {
+   "file": "synth-20-names.wav",
+   "category": "synthetic, names, other voice",
+   "audio_s": 7.04,
+   "reference": "The vendor is Sarvam AI, and the contact is Priya at extension four zero two.",
+   "heard": "The vendor is Sartam AI and the contact is Priya at extension 402.",
+   "wer_strict": 26.7,
+   "wer_digits": 13.3,
+   "stt_ms": 356.2,
+   "decide_ms": 0.06,
+   "tts_first_audio_ms": 971.6
+  },
+  {
+   "file": "synth-21-numbers.wav",
+   "category": "synthetic, numbers, other voice",
+   "audio_s": 6.24,
+   "reference": "Our Q three revenue was two point four million dollars, up eighteen percent.",
+   "heard": "Our Q3 revenue was $2.4 million up 18%.",
+   "wer_strict": 46.2,
+   "wer_digits": 23.1,
+   "stt_ms": 424.6,
+   "decide_ms": 0.07,
+   "tts_first_audio_ms": 969.8
+  },
+  {
+   "file": "synth-22-pause.wav",
+   "category": "synthetic, pause, other voice",
+   "audio_s": 5.12,
+   "reference": "Hmm, let me think ... the budget is sixty lakh for the year.",
+   "heard": "Hmm, let me think. The budget is 60 lakh for the year.",
+   "wer_strict": 8.3,
+   "wer_digits": 0.0,
+   "stt_ms": 355.6,
+   "decide_ms": 0.06,
+   "tts_first_audio_ms": 972.3
+  },
+  {
+   "file": "synth-23-times.wav",
+   "category": "synthetic, times, other voice",
+   "audio_s": 4.32,
+   "reference": "Schedule the review for eleven thirty, then the retro at four.",
+   "heard": "Schedule the review for 11.30, then the retro at 4.",
+   "wer_strict": 36.4,
+   "wer_digits": 9.1,
+   "stt_ms": 383.3,
+   "decide_ms": 0.06,
+   "tts_first_audio_ms": 972.4
+  },
+  {
+   "file": "synth-24-pause.wav",
+   "category": "synthetic, pause, other voice",
+   "audio_s": 4.56,
+   "reference": "Okay so ... what I mean is ... we should wait for the numbers.",
+   "heard": "Okay, so what I mean is we should wait for the numbers.",
+   "wer_strict": 0.0,
+   "wer_digits": 0.0,
+   "stt_ms": 367.9,
+   "decide_ms": 0.06,
+   "tts_first_audio_ms": 966.0
+  }
+ ]
+}

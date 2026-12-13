@@ -1,0 +1,63 @@
+{
+  "at": "2026-12-13T09:10:59",
+  "ok": false,
+  "duration_s": 0.07,
+  "results": [
+    {
+      "name": "wake_precision",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": "== 100%",
+      "passed": true,
+      "detail": "0 false wakes on 6 idle lines, 6/6 wake lines recognised"
+    },
+    {
+      "name": "persona_routing",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": ">= 80%",
+      "passed": true,
+      "detail": "all cases routed as labelled"
+    },
+    {
+      "name": "interruptions_carry_on",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": ">= 90%",
+      "passed": true,
+      "detail": "20/20 carried on, median detect 40 ms"
+    },
+    {
+      "name": "reconnects_restored",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": "== 100%",
+      "passed": true,
+      "detail": "10/10 kept the utterance"
+    },
+    {
+      "name": "summary_extraction",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": "== 100%",
+      "passed": true,
+      "detail": "decision=ok, action=ok, question=ok"
+    },
+    {
+      "name": "permission_flow",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": "== 100%",
+      "passed": true,
+      "detail": "proposed=True wrote_on_approve=True undo_restored=True"
+    },
+    {
+      "name": "intent_and_arguments",
+      "value": 73.3,
+      "unit": "%",
+      "threshold": ">= 80%",
+      "passed": false,
+      "detail": "intent 11/15, arguments 4/8 | misses: 'follow up about the pricing page' -> pm, wanted tool; 'follow up about the pricing page' -> title='' owner=None, wanted 'the pricing page'/None; 'task for Ramesh to review the deck' -> pm, wanted tool; 'task for Ramesh to review the deck' -> title='' owner=None, wanted 'review the deck'/'Ramesh'; 'follow up with Sam on the numbers' -> title='with sam on the numbers' owner=None, wanted 'on the numbers'/'Sam'; 'follow up for me to send the deck' -> title='me to send the deck' owner=None, wanted 'send the deck'/None; 'what did we decide about the follow up to Ana?' -> tool, wanted answer; 'remind me what the budget was' -> tool, wanted answer"
+    }
+  ]
+}

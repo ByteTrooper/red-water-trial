@@ -43,6 +43,35 @@ make check                             # lint, the whole test suite, and 6 evals
 make redwater                          # http://127.0.0.1:8765
 ```
 
+Everything is chosen by env var, and every default needs no key:
+
+| Variable | Default | Other values |
+| --- | --- | --- |
+| `REDWATER_STT` | `local` | `deepgram`, `sarvam`, `injected` |
+| `REDWATER_STT_MODEL` | `tiny.en` | any faster-whisper model |
+| `REDWATER_LLM` | `rules` | `groq`, `sarvam` |
+| `REDWATER_LLM_MODEL` | the provider's default below | any model id the provider serves |
+| `REDWATER_TTS` | `browser` | `sarvam`, `sarvam_stream`, `elevenlabs` |
+| `REDWATER_PORT` | `8765` | any free port |
+
+Keys, only if you use a hosted backend: `GROQ_API_KEY`, `SARVAM_API_KEY`,
+`DEEPGRAM_API_KEY`, `ELEVENLABS_API_KEY`, in the environment or in a `.env` file
+(gitignored; see [`docs/KEYS.md`](docs/KEYS.md)). The model ids this code ships with, all checked with a live call on
+2026-12-12: Groq `openai/gpt-oss-120b`, Sarvam LLM `sarvam-105b`, Sarvam TTS `bulbul:v3`
+with speaker `priya`, ElevenLabs `eleven_turbo_v2_5` with the premade voice `Sarah`.
+
+`REDWATER_TTS=sarvam_stream` uses Sarvam's streaming endpoint: the page starts playing the
+first chunk while the rest of the clip is still being made, 0.97 s instead of 2.67 s for the
+same sentence. If the network or the key fails, the page speaks the reply itself.
+
+Model ids retire, so there is one command that asks each configured provider whether it
+still answers. It is not part of `make check`, because a clone with no keys has to stay
+green:
+
+```bash
+make providers        # one small call per configured provider: pass, fail or skipped
+```
+
 Open the page, press **Start listening**, then say *"Red Water, what did we decide?"*
 Voice input needs the `stt` extra (local `faster-whisper`, no key) or a Deepgram/Sarvam
 key in `.env`. Without either, type in the box: every behaviour except the microphone

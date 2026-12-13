@@ -1,0 +1,34 @@
+{
+  "ok": false,
+  "summary": "lint=pass, test=FAIL",
+  "results": [
+    {
+      "check": "lint",
+      "passed": true,
+      "ms": 19,
+      "tail": [
+        "All checks passed!"
+      ]
+    },
+    {
+      "check": "test",
+      "passed": false,
+      "ms": 12046,
+      "tail": [
+        "        b = board.add(\"edit wake too\", \"builder\", [\"redwater/wake.py\"])",
+        "        assert board.claim(a.id, \"agent-1\") is not None",
+        ">       assert board.claim(b.id, \"agent-2\") is None, \"second claim must be refused\"",
+        "E       AssertionError: second claim must be refused",
+        "E       assert Task(id='t-cb4a41f0', title='edit wake too', role='builder', files=['redwater/wake.py'], action='noop', payload={}, st...agent-2', branch='agent/t-cb4a41f0', attempts=1, notes=[], claimed_at=1797102294.953477, finished_at=None, commit=None) is None",
+        "E        +  where Task(id='t-cb4a41f0', title='edit wake too', role='builder', files=['redwater/wake.py'], action='noop', payload={}, st...agent-2', branch='agent/t-cb4a41f0', attempts=1, notes=[], claimed_at=1797102294.953477, finished_at=None, commit=None) = claim('t-cb4a41f0', 'agent-2')",
+        "E        +    where claim = <team.board.Board object at 0x7f7ed30bdff0>.claim",
+        "E        +    and   't-cb4a41f0' = Task(id='t-cb4a41f0', title='edit wake too', role='builder', files=['redwater/wake.py'], action='noop', payload={}, status='todo', owner=None, branch=None, attempts=0, notes=[], claimed_at=None, finished_at=None, commit=None).id",
+        "",
+        "tests/test_board.py:21: AssertionError",
+        "=========================== short test summary info ============================",
+        "FAILED tests/test_board.py::test_two_tasks_on_one_file_cannot_both_run - Asse..."
+      ]
+    }
+  ],
+  "at": 1797102306.4802353
+}

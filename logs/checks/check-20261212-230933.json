@@ -1,0 +1,26 @@
+{
+  "ok": false,
+  "summary": "lint=FAIL",
+  "results": [
+    {
+      "check": "lint",
+      "passed": false,
+      "ms": 22,
+      "tail": [
+        "   |            ^^",
+        "80 |     import urllib.request",
+        "   |",
+        "help: Remove unused import: `io`",
+        "   |",
+        "78 |     \"\"\"Sent as a multipart file, Deepgram answers 400 'corrupt or unsupported data'.\"\"\"",
+        "   -     import io",
+        "79 |     import urllib.request",
+        "   |",
+        "",
+        "Found 1 error.",
+        "[*] 1 fixable with `--fix`."
+      ]
+    }
+  ],
+  "at": 1797097173.9268937
+}

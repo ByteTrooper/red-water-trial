@@ -1,0 +1,105 @@
+{
+  "at": "2026-12-13T09:25:32",
+  "rows": [
+    {
+      "n": 1,
+      "defect": "lease scope check disabled",
+      "file": "team/board.py",
+      "result": "caught",
+      "note": "",
+      "exit": 1,
+      "summary": "F",
+      "seconds": 12.4
+    },
+    {
+      "n": 2,
+      "defect": "wake gate never matches",
+      "file": "redwater/wake.py",
+      "result": "caught",
+      "note": "check timed out, which is not green",
+      "exit": 124,
+      "summary": "check did not finish in 45s",
+      "seconds": 45.0
+    },
+    {
+      "n": 3,
+      "defect": "barge-in comparison inverted",
+      "file": "redwater/bargein.py",
+      "result": "caught",
+      "note": "",
+      "exit": 1,
+      "summary": "F",
+      "seconds": 12.2
+    },
+    {
+      "n": 4,
+      "defect": "persona router always secretary",
+      "file": "redwater/personas.py",
+      "result": "caught",
+      "note": "",
+      "exit": 1,
+      "summary": "F",
+      "seconds": 12.2
+    },
+    {
+      "n": 5,
+      "defect": "summary loses decisions",
+      "file": "redwater/summary.py",
+      "result": "caught",
+      "note": "",
+      "exit": 1,
+      "summary": "F",
+      "seconds": 12.2
+    },
+    {
+      "n": 6,
+      "defect": "approval never executes the action",
+      "file": "redwater/tools.py",
+      "result": "caught",
+      "note": "",
+      "exit": 1,
+      "summary": "F",
+      "seconds": 12.3
+    },
+    {
+      "n": 7,
+      "defect": "reconnect loses the conversation",
+      "file": "redwater/server.py",
+      "result": "caught",
+      "note": "",
+      "exit": 1,
+      "summary": "F",
+      "seconds": 12.1
+    },
+    {
+      "n": 8,
+      "defect": "merge path skips the gate",
+      "file": "team/cli.py",
+      "result": "caught",
+      "note": "",
+      "exit": 1,
+      "summary": "F",
+      "seconds": 12.2
+    },
+    {
+      "n": 9,
+      "defect": "stop clock reports zero",
+      "file": "redwater/session.py",
+      "result": "caught",
+      "note": "",
+      "exit": 1,
+      "summary": "F",
+      "seconds": 12.2
+    },
+    {
+      "n": 10,
+      "defect": "lint is broken",
+      "file": "redwater/config.py",
+      "result": "caught",
+      "note": "",
+      "exit": 1,
+      "summary": "F",
+      "seconds": 0.1
+    }
+  ]
+}

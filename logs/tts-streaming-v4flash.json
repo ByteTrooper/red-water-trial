@@ -1,0 +1,17 @@
+{
+  "text": "Red Water here. The follow up goes to Ana, and the deck is due Friday.",
+  "runs": 3,
+  "rest_full_clip_s": [
+    2.433,
+    2.105,
+    3.054
+  ],
+  "stream_first_chunk_s": [
+    0.824,
+    0.831,
+    0.82
+  ],
+  "rest_median_s": 2.433,
+  "stream_median_s": 0.824,
+  "faster_by": 2.95
+}

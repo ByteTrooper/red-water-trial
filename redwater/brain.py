@@ -50,20 +50,25 @@ class RulesBrain:
         low = instruction.lower().strip()
         s = summary or summarise(self.turns)
 
-        if route.soul == personas.PM:
-            return Reply(self._pm(low, s), personas.PM)
-
+        # A follow-up is secretary work whatever the last turn did to the soul: routing a
+        # "task for Ramesh" to the pm because the previous question was about pricing means
+        # the task never gets proposed at all.
         call = self._proposed_action(low)
         if call:
             owner = call["args"]["owner"]
             who = f" for {owner}" if owner else ""
             return Reply(f"Create a follow-up{who} to {call['args']['title']}? Say approve or reject.",
                          personas.SECRETARY, tool_call=call)
+
+        if route.soul == personas.PM:
+            return Reply(self._pm(low, s), personas.PM)
         return Reply(self._secretary(low, s), personas.SECRETARY)
 
     @staticmethod
     def _proposed_action(low: str) -> dict | None:
-        m = re.match(r"^(?:(?:please|can you|could you|would you)\s+)*"
+        # a wake-gated turn can still carry the wake words into the instruction
+        m = re.match(r"^(?:(?:ok|okay|hey|hi)?\s*(?:red\s*water|redwater)[,: ]+)?"
+                     r"(?:(?:please|can you|could you|would you)\s+)*"
                      r"(?:(?:create|add|schedule|set|make)\s+(?:a\s+)?)?"
                      r"(?:follow[- ]?up|task|remind me|reminder)\b[,: ]+"
                      r"(?:(?:for|to|about)\s+)?(.+)", low)
@@ -72,15 +77,25 @@ class RulesBrain:
         title = m.group(1).strip(" .?!")
         if not title:
             return None
+        # "remind me what the budget was" asks for a fact; it is not a task
+        if title.split()[0] in ("what", "why", "how", "who", "when", "where", "which",
+                                "whether", "if", "that"):
+            return None
         owner = None
-        named = re.search(r"\b(?:follow[- ]?up|task|reminder)\s+for\s+([a-z][a-z'\-]+)\b", low)
+        named = re.search(r"\b(?:for|with)\s+([a-z][a-z'\-]+)\b", low)
         if named and named.group(1) not in ("the", "a", "me", "this", "that"):
             owner = named.group(1).capitalize()
-            # "follow up for ana to send the deck": the owner is not part of the title
+        if owner:
+            # "follow up for Ana to send the deck": the name is the owner, not the task,
+            # and the same holds when the phrase is "with Sam on the numbers"
+            title = re.sub(rf"^(?:with|for)\s+{re.escape(owner)}\b", "", title, flags=re.I)
             if title.lower().startswith(owner.lower()):
-                title = title[len(owner):].lstrip()
-                if title.lower().startswith("to "):
-                    title = title[3:]
+                title = title[len(owner):]
+            title = title.strip()
+        # "follow up for me to send the deck": "me" is the speaker, not the task
+        title = re.sub(r"^me\s+to\s+", "", title, flags=re.I).strip()
+        if title.lower().startswith("to "):
+            title = title[3:].strip()
         if not title:
             return None
         return {"tool": "create_followup", "args": {"title": title, "owner": owner}}
@@ -125,7 +140,6 @@ GROUND = (" Answer only from the transcript below. If it does not say, answer th
           "infer with '(inferred)'. Keep it brief and spoken-friendly. If the instruction is a direct "
           "question, answer it in the first sentence.")
 DIRECT = re.compile(r"^\s*(who|what|when|where|which|how many|how much|is|are|did|does|do)\b", re.I)
-
 
 class _Failure(Exception):
     def __init__(self, reason: str):
@@ -244,7 +258,9 @@ class HostedBrain(ChatBrain):
         if self.provider not in self.ENDPOINTS:
             self.provider = "groq"
         self.url, self.model, self.key_name = self.ENDPOINTS[self.provider]
-        self.model = os.environ.get("REDWATER_HOSTED_MODEL") or self.model
+        # two names for the same override: the pilot branch added one, the docs use the other
+        self.model = (os.environ.get("REDWATER_HOSTED_MODEL")
+                      or os.environ.get("REDWATER_LLM_MODEL") or self.model)
 
     def configured(self) -> bool:
         return bool(os.environ.get(self.key_name))
@@ -278,3 +294,4 @@ def build(kind: str, router: personas.Router | None = None, model: str | None = 
     if kind == "hosted":
         return HostedBrain(router)
     return HostedBrain(router, provider=kind)
+

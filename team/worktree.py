@@ -66,7 +66,10 @@ def commit_all(wt: str | Path, message: str) -> str:
     staged = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=str(wt))
     if staged.returncode == 0:
         return ""
-    _run(["git", "commit", "-m", message], wt)
+    # a machine with no global git identity cannot commit, and the harness must not
+    # depend on whoever runs it having configured git
+    _run(["git", "-c", "user.name=Red Water", "-c", "user.email=harness@redwater.invalid",
+          "commit", "-m", message], wt)
     return _run(["git", "rev-parse", "--short", "HEAD"], wt)
 
 

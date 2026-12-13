@@ -5,28 +5,29 @@ screen. Everything else is linked from the bottom.
 
 ## 9:30 to 10:00, in this order
 
-1. **Sign the agreement and reply to Chandra.** It was blank and view-only as sent; fill
-   your name, the position and both dates (12 and 13 December), then confirm by email.
-   Nothing else matters until this is done.
+1. **Prove the tooling and the device on your own machine, in three commands.**
+   ```bash
+   make providers   # which keys are set, and whether each model id still answers
+   make redwater    # then open http://127.0.0.1:8765
+   teamctl demo     # three throwaway tasks: one lands, one stopped by the gate, one by its file scope
+   ```
+   Keys are optional. With none set the product runs on the local path and `make providers`
+   says which ones are missing instead of failing.
 2. **Start the MustMate timer** when work starts. Their rule: 45% activity minimum while
    tracked, and nothing automated may touch that app.
 3. **Onboarding call.** The two things to get: the Pi's AnyDesk ID (take theirs, connect
    out; do not send your own), and whether the repo link and the Looms go before or after
    the pitch.
-4. **See the loop work, in twelve seconds, without touching anything.**
+4. **Check what is installed before you trust a green run.**
    ```bash
    teamctl doctor   # what is installed, and the command that fixes what is not
-   teamctl demo
    ```
-   Three throwaway tasks in a scratch clone: one lands, one is stopped by the gate, one
-   by its file scope. If any of them misbehaves the command says so and exits non-zero.
-5. **Prove the loop on your laptop before anything else.**
+5. **Run the gate once, then use the page.**
    ```bash
    pip install -e ".[dev,server,stt]"
    make check                      # green means the repo is healthy before you change it
-   make redwater                   # then open http://127.0.0.1:8765
    ```
-   Press *Start listening*, call it by name, cut in on it once. If the microphone is
+   On the page, press *Start listening*, call it by name, cut in on it once. If the microphone is
    silent, type in the box and keep moving; the voice path is a fix, not a blocker.
 
 ## If something looks broken while you are on the call
@@ -71,5 +72,5 @@ turns, read five sentences aloud, press the reconnect test, in `before` mode and
 
 ## What only you can do
 
-Sign the agreement. Take the AnyDesk ID. Run the measurement session with a microphone.
-Record the two Looms. Deliver the pitch.
+Take the AnyDesk ID. Run the measurement session with a microphone. Record the two
+Looms. Deliver the pitch.
