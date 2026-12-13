@@ -82,7 +82,9 @@ class OpenAiAdapter(Adapter):
                          {"role": "user", "content": prompt}],
             "temperature": 0.2,
         }
-        headers = {"Content-Type": "application/json"}
+        # Some gateways (Cloudflare in front of Groq, for one) answer the bare
+        # urllib user agent with a 403 that looks like a bad key. Name ourselves.
+        headers = {"Content-Type": "application/json", "User-Agent": "teamctl/1.0"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         req = urllib.request.Request(f"{self.base_url}/chat/completions",
