@@ -135,10 +135,16 @@ class RulesBrain:
 ENGINES = ("rules", "ollama", "hosted")
 MAX_TURNS, MAX_CHARS = 12, 2000
 MODEL_NAME = re.compile(r"^[A-Za-z0-9._:/-]{1,80}$")
-GROUND = (" Answer only from the transcript below. If it does not say, answer that it was not said. "
-          "Quote a short phrase when you state a decision or an owner, and mark anything you "
-          "infer with '(inferred)'. Keep it brief and spoken-friendly. If the instruction is a direct "
-          "question, answer it in the first sentence.")
+GROUND = (" How to answer. For a question about this meeting (a decision, an owner, what was said), "
+          "use the transcript below, quote a short phrase when you state a decision or an owner, and "
+          "mark anything you infer with '(inferred)'. If the meeting did not cover it, say the meeting "
+          "did not cover it; never tell someone their question is not in the transcript. For anything "
+          "else (a general question, what you can do, the date), answer plainly from what you know. "
+          "Only say you cannot answer when you truly have no way to know, and then say what you would "
+          "need rather than blaming the notes. You have no clock and no calendar unless one is wired "
+          "in: when asked the date or the time, say in one sentence that you do not read a clock. "
+          "Never invent an owner, a date or a number. Keep it brief and spoken-friendly, and answer a "
+          "direct question in the first sentence.")
 DIRECT = re.compile(r"^\s*(who|what|when|where|which|how many|how much|is|are|did|does|do)\b", re.I)
 
 class _Failure(Exception):
