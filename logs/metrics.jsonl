@@ -23,3 +23,7 @@
 {"scenario": "reconnect", "mode": "after", "source": "device", "ts": 1797031867.4334714, "commit": "36a92ff", "reconnects_restored": 1, "reconnects_tried": 1, "note": "socket closed by the page, conversation resumed on a new socket"}
 {"scenario": "reconnect", "mode": "after", "source": "device", "ts": 1797031868.6817348, "commit": "36a92ff", "reconnects_restored": 1, "reconnects_tried": 1, "note": "socket closed by the page, conversation resumed on a new socket"}
 {"scenario": "reconnect", "mode": "after", "source": "device", "ts": 1797031869.9351885, "commit": "36a92ff", "reconnects_restored": 1, "reconnects_tried": 1, "note": "socket closed by the page, conversation resumed on a new socket"}
+{"scenario": "live", "mode": "after", "source": "device", "ts": 1797150530.4409213, "commit": "206c31c", "response_ms": 1913.3, "note": "speech end 6379ms -> first audio 8292ms"}
+{"scenario": "live", "mode": "after", "source": "device", "ts": 1797150613.158602, "commit": "206c31c", "response_ms": 3130.1, "note": "speech end 13296ms -> first audio 16426ms"}
+{"scenario": "live", "mode": "after", "source": "device", "ts": 1797150662.4106936, "commit": "206c31c", "response_ms": 4793.2, "note": "speech end 23413ms -> first audio 28207ms"}
+{"scenario": "live", "mode": "after", "source": "device", "ts": 1797150699.7814543, "commit": "206c31c", "response_ms": 5015.3, "note": "speech end 23493ms -> first audio 28508ms"}

@@ -284,6 +284,33 @@ make redwater                     # then open http://127.0.0.1:8765
 5. `curl -s localhost:8765/metrics/summary | python -m json.tool` and copy the two
    blocks into the table above. Every row carries the commit it came from.
 
+## Measured through the browser, on this machine
+
+Method: headless Chrome on this machine, `--use-fake-device-for-media-stream` with
+`--use-file-for-fake-audio-capture=<clip>%noloop`, the page at `http://127.0.0.1:8765` with
+echo cancellation on (`mode=after`), local `tiny.en` recognition, Sarvam's streaming voice.
+The clip is a synthesised sentence ("Red Water, follow up for Ana to send the deck"), repeated
+so the microphone keeps talking. The number comes from the page's own clock: end of the user's
+speech to the first audio frame. Four runs, same machine, nothing else loaded.
+
+| run | response, speech end to first audio |
+| --- | --- |
+| 1 | 1913.3 ms |
+| 2 | 3130.1 ms |
+| 3 | 4793.2 ms |
+| 4 | 5015.3 ms |
+
+Median of those four: **3961.2 ms**. That is two to five seconds, not the 0.97 s the
+in-process harness reports, and the gap is the real path: the page records the whole utterance,
+the server recognises it, the rules decide, and the voice answers over the network. Four
+samples on one machine with a synthetic speaker is an order of magnitude, not a percentile.
+
+What this path still cannot measure here, and why: **stop time** needs a cut-in while the
+assistant is speaking, and a scripted microphone cannot be paused mid-reply, so the page never
+left `speaking` before the clip ran out in these runs; **words heard** compares against a
+sentence shown on the page, which a scripted microphone cannot read. Both need a real
+microphone or a loopback of the assistant's own audio.
+
 ## The held-out set: 32 clips, and what it says
 
 Built by `scripts/make_eval_set.py`, references in `evals/audio/eval-set/manifest.json`,
@@ -419,10 +446,10 @@ honest limit: with no cancellation at all, our own voice still stops playback.
 
 ## What still fails, honestly
 
-1. **No response time or stop time measured on a real speaker yet.** The code path,
-   the clock and the log exist; the run has not happened. Until it does, the two most
-   important numbers in the brief are missing, and this file says so rather than
-   guessing.
+1. **Response time is measured through the browser, stop time is not.** Four runs through
+   headless Chrome with a scripted microphone give 1.9 to 5.0 s, median 3.96 s, on this
+   machine. Stop time still has no number on a real speaker: it needs a cut-in while the
+   assistant is talking, which a scripted microphone cannot produce.
 2. **The 100% recognition figure is a clean studio recording**, not a meeting. It
    proves the adapter and the model work end to end. The held-out set above puts numbers
    on the gap: 4.0% WER on that same recording slowed, sped up and buried in noise, 13.9%
