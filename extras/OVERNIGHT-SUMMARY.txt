@@ -1,0 +1,37 @@
+OVERNIGHT TRIAL SUMMARY (2026-12-12)
+Worktree: ~/NL/job-trials/red-water/wt-overnight  branch overnight-run (main untouched, nothing pushed)
+Board: 3 tasks seeded from an edited team/backlog.json (committed on overnight-run only).
+
+WHAT RAN
+teamctl doctor: all ok, worker claude found.
+Run 1 (run-20261212-114940): default cli command. 3 tasks, all blocked in ~8s.
+  Cause: the adapter splits the command with shlex and runs it with no shell, so
+  "$(cat {prompt_file})" reaches the worker as literal text. The worker never saw the task.
+  The gate did its job: "the worker changed no files" -> blocked. Real bug in team/adapters/cli.py.
+Run 2 (run-20261212-115016): TEAM_AGENT_CMD="bash -c 'claude -p \"\$(cat {prompt_file})\" --permission-mode acceptEdits'"
+  t-c5745b41 tests/test_wake_edges.py   -> review, commit 45ff8cb, lint/test/evals pass
+  t-41fc72d0 docs/METRICS.md example row -> review, commit f9e3efb, lint/test/evals pass
+  t-fb8a4b80 tests/test_summary_edges.py -> BLOCKED by gate: test=FAIL. The worker asserted a
+     wrong behaviour (a decision cue inside a question) and could not run pytest itself.
+Nothing merged. Both review commits carry no AI trace (checked the commit messages).
+
+HONEST FAILURES
+- adapter shell bug above (not fixed in repo; worked around with TEAM_AGENT_CMD).
+- Workers cannot run Bash under -p acceptEdits (approval needed), so they write tests blind;
+  only the gate verifies them. Fine for docs, weak for tests.
+- Run 1 left attempts=1 on the tasks; run 2 was the retry.
+
+TONIGHT (unattended, in the worktree)
+cd ~/NL/job-trials/red-water/wt-overnight
+export PATH=~/NL/job-trials/red-water/venv/bin:$PATH TEAM_REPO=$PWD
+export TEAM_AGENT_CMD="bash -c 'claude -p \"\$(cat {prompt_file})\" --permission-mode acceptEdits'"
+teamctl plan --fresh    # re-seed, or add tasks to team/backlog.json first
+nohup teamctl overnight --adapter cli --agent claude --parallel 3 --until 07:00 > logs/overnight.out 2>&1 &
+Keep the laptop awake (systemd-inhibit if needed).
+
+TOMORROW MORNING
+1. teamctl morning   (read the worker line, then Blocked section)
+2. Read logs/run-*/t-*.log for each blocked task
+3. git diff main..agent/<id> -- <task files> ; check the commit for no AI trace
+4. In the worktree: teamctl merge <id>  (re-runs the gate), then make check
+5. Only then bring accepted commits to main by hand. Do not merge teammates' backlog.json edits.

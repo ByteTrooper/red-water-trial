@@ -1,0 +1,263 @@
+{
+ "summary": {
+  "whole_commands": {
+   "n": 6,
+   "ended_early": 0,
+   "never_ended": 0,
+   "latency_s_p50": 0.7921928859993643,
+   "latency_s_max": 1.888890284998255,
+   "baseline_800ms_latency_s_p50": 1.3152416524997534
+  },
+  "dangling_gap400ms": {
+   "cut": "0/6",
+   "baseline_800ms_cut": "0/6"
+  },
+  "dangling_gap700ms": {
+   "cut": "0/6",
+   "baseline_800ms_cut": "0/6"
+  },
+  "dangling_gap1000ms": {
+   "cut": "6/6",
+   "baseline_800ms_cut": "6/6"
+  },
+  "complete_gap400ms": {
+   "cut": "0/3",
+   "baseline_800ms_cut": "0/3"
+  },
+  "complete_gap700ms": {
+   "cut": "0/3",
+   "baseline_800ms_cut": "0/3"
+  },
+  "complete_gap1000ms": {
+   "cut": "3/3",
+   "baseline_800ms_cut": "3/3"
+  }
+ },
+ "rows": {
+  "whole": [
+   {
+    "latency_s": 1.888890284998255,
+    "base800_s": 1.3000188480007637,
+    "spec": 1
+   },
+   {
+    "latency_s": 0.8618907389992962,
+    "base800_s": 1.3701894510020793,
+    "spec": 1
+   },
+   {
+    "latency_s": 0.6838832019979018,
+    "base800_s": 1.3304644569987432,
+    "spec": 1
+   },
+   {
+    "latency_s": 0.6022665200003829,
+    "base800_s": 1.2766564769997786,
+    "spec": 1
+   },
+   {
+    "latency_s": 0.7915082979992443,
+    "base800_s": 1.28344738400192,
+    "spec": 1
+   },
+   {
+    "latency_s": 0.7928774739994844,
+    "base800_s": 1.4418917150003836,
+    "spec": 1
+   }
+  ],
+  "dangling": [
+   {
+    "case": "red water remind me to",
+    "gap": 0.4,
+    "premature": false,
+    "base800_premature": false,
+    "spec": 2
+   },
+   {
+    "case": "red water remind me to",
+    "gap": 0.7,
+    "premature": false,
+    "base800_premature": false,
+    "spec": 2
+   },
+   {
+    "case": "red water remind me to",
+    "gap": 1.0,
+    "premature": true,
+    "base800_premature": true,
+    "spec": 1
+   },
+   {
+    "case": "red water add a task for",
+    "gap": 0.4,
+    "premature": false,
+    "base800_premature": false,
+    "spec": 2
+   },
+   {
+    "case": "red water add a task for",
+    "gap": 0.7,
+    "premature": false,
+    "base800_premature": false,
+    "spec": 1
+   },
+   {
+    "case": "red water add a task for",
+    "gap": 1.0,
+    "premature": true,
+    "base800_premature": true,
+    "spec": 1
+   },
+   {
+    "case": "red water move the launch to",
+    "gap": 0.4,
+    "premature": false,
+    "base800_premature": false,
+    "spec": 2
+   },
+   {
+    "case": "red water move the launch to",
+    "gap": 0.7,
+    "premature": false,
+    "base800_premature": false,
+    "spec": 1
+   },
+   {
+    "case": "red water move the launch to",
+    "gap": 1.0,
+    "premature": true,
+    "base800_premature": true,
+    "spec": 1
+   },
+   {
+    "case": "red water schedule the review with",
+    "gap": 0.4,
+    "premature": false,
+    "base800_premature": false,
+    "spec": 2
+   },
+   {
+    "case": "red water schedule the review with",
+    "gap": 0.7,
+    "premature": false,
+    "base800_premature": false,
+    "spec": 2
+   },
+   {
+    "case": "red water schedule the review with",
+    "gap": 1.0,
+    "premature": true,
+    "base800_premature": true,
+    "spec": 1
+   },
+   {
+    "case": "red water note that the budget and",
+    "gap": 0.4,
+    "premature": false,
+    "base800_premature": false,
+    "spec": 2
+   },
+   {
+    "case": "red water note that the budget and",
+    "gap": 0.7,
+    "premature": false,
+    "base800_premature": false,
+    "spec": 2
+   },
+   {
+    "case": "red water note that the budget and",
+    "gap": 1.0,
+    "premature": true,
+    "base800_premature": true,
+    "spec": 1
+   },
+   {
+    "case": "red water",
+    "gap": 0.4,
+    "premature": false,
+    "base800_premature": false,
+    "spec": 2
+   },
+   {
+    "case": "red water",
+    "gap": 0.7,
+    "premature": false,
+    "base800_premature": false,
+    "spec": 2
+   },
+   {
+    "case": "red water",
+    "gap": 1.0,
+    "premature": true,
+    "base800_premature": true,
+    "spec": 1
+   }
+  ],
+  "complete": [
+   {
+    "case": "red water add a note",
+    "gap": 0.4,
+    "premature": false,
+    "base800_premature": false,
+    "spec": 1
+   },
+   {
+    "case": "red water add a note",
+    "gap": 0.7,
+    "premature": false,
+    "base800_premature": false,
+    "spec": 1
+   },
+   {
+    "case": "red water add a note",
+    "gap": 1.0,
+    "premature": true,
+    "base800_premature": true,
+    "spec": 1
+   },
+   {
+    "case": "red water what is on the board",
+    "gap": 0.4,
+    "premature": false,
+    "base800_premature": false,
+    "spec": 1
+   },
+   {
+    "case": "red water what is on the board",
+    "gap": 0.7,
+    "premature": false,
+    "base800_premature": false,
+    "spec": 1
+   },
+   {
+    "case": "red water what is on the board",
+    "gap": 1.0,
+    "premature": true,
+    "base800_premature": true,
+    "spec": 1
+   },
+   {
+    "case": "red water send the deck",
+    "gap": 0.4,
+    "premature": false,
+    "base800_premature": false,
+    "spec": 1
+   },
+   {
+    "case": "red water send the deck",
+    "gap": 0.7,
+    "premature": false,
+    "base800_premature": false,
+    "spec": 1
+   },
+   {
+    "case": "red water send the deck",
+    "gap": 1.0,
+    "premature": true,
+    "base800_premature": true,
+    "spec": 1
+   }
+  ]
+ }
+}
