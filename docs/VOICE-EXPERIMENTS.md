@@ -24,6 +24,18 @@ The [CPU runner](../scripts/measure_cpu.py) alternates identical clips between t
 
 Every timed comparison favored a single BLAS thread on this eight-logical-CPU laptop. The second pass reused the 32 bundled clips. It measures repeatability. The single changed transcript gives insufficient evidence of a quality gain. Measurements cover recognition only. The separate search-width comparison above used the earlier library default. The [OpenBLAS code](https://github.com/OpenMathLib/OpenBLAS/blob/develop/LICENSE) uses a BSD-style licence.
 
+## Pause before a turn is judged finished
+
+[The pacing runner](../scripts/measure_turn_latency.py) streams the 24 synthetic eval clips at real time and times final text at the server. Laptop, single run, and the same clips the thresholds were tuned on, so treat it as in-sample.
+
+| Pause | Median to final text | p95 | Decode attempts | Word edits / words |
+| --- | ---: | ---: | ---: | ---: |
+| 320 ms | 610 ms | 961 ms | 29 | 43 / 302 |
+| 256 ms | 546 ms | 769 ms | 38 | 42 / 302 |
+| 224 ms | 513 ms | 961 ms | 44 | 42 / 302 |
+
+No clip was cut and none needed the fallback. The default is 256 ms: shorter pauses add decode attempts without fewer word edits. Real speakers pause differently, so this needs a held-out check with recorded speech.
+
 ## Repeat locally
 
 Use a cached tiny.en model, the bundled manifest and the existing labelled wake directory containing pos_*.wav and hard_*.wav. Run from the repository root.

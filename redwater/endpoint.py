@@ -82,7 +82,7 @@ class Endpointer:
     (complete) or after the long hangover (dangling). Speech resuming cancels the pause.
     """
 
-    def __init__(self, vad=None, *, on=0.5, off=0.35, min_speech_ms=200, short_ms=320,
+    def __init__(self, vad=None, *, on=0.5, off=0.35, min_speech_ms=200, short_ms=256,
                  long_ms=900, cap_ms=1400, wake_phrase="", punctuated=False):
         self.vad = vad or SileroStream()
         self.on, self.off = on, off
