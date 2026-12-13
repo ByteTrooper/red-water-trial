@@ -22,7 +22,7 @@ option.
 
 ```bash
 sudo DOMAIN=redwater.203.0.113.10.sslip.io \
-     DEMO_USER=harshith-demo \
+     DEMO_USER=demo \
      DEMO_PASSWORD_FILE=/root/demo-password \
      REPO_TOKEN_FILE=/root/gh-token \
      ./deploy/vm/provision.sh
