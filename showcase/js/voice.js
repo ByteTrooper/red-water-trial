@@ -215,11 +215,13 @@
   }
   function tag(brain){
     if(!brain)return '';
-    if(!brain.fallback_reason)return engineNames[brain.used]||'';
+    const used=((brain.tools||[]).filter(t=>t&&t.ok).map(t=>t.tool)||[]);
+    const withTools=name=>name+(used.length?' · '+used.join(' + '):'');
+    if(!brain.fallback_reason)return withTools(engineNames[brain.used]||'');
     $('#engine-fallback').hidden=false;
     $('#engine-fallback-text').textContent='This reply used Rules ('+(reasons[brain.fallback_reason]||'engine unavailable')+').';
     $('#voice-settings').open=true;
-    return 'Rules fallback';
+    return withTools('Rules fallback');
   }
   if(review){
     $('#review-banner').hidden=false;$('#engine').hidden=true;
@@ -285,6 +287,9 @@
         if(previousRequest===examples[2].dataset.words)guide(3);
         pending=e.action;actions();phase('approval');
         status('Check the name and task before approving.');ui.log('Approval required · '+pending.summary);break;
+      case 'tool_call':
+        ui.log((e.ok?'Tool · ':'Tool failed · ')+(e.tool||'?')+' · '+String(e.result||'').slice(0,120));
+        break;
       case 'tool_result':
         if(e.actions){
           pending=e.actions.proposed;executed=e.actions.executed;

@@ -14,11 +14,13 @@ is the same code that runs on a device.
 """
 from __future__ import annotations
 
+import json
+import os
 import re
 import time
 from dataclasses import dataclass, field
 
-from redwater import personas
+from redwater import assistant_tools, personas
 from redwater.bargein import Detector, frame_rms
 from redwater.config import Config
 from redwater.metrics import Metrics, Row
@@ -62,6 +64,14 @@ class Session:
         self.detector = Detector(threshold=self.cfg.vad_threshold,
                                  hangover_frames=self.cfg.vad_hangover_frames, mode=mode)
         self.tools = MockTools()
+        self.registry = assistant_tools.build_registry(
+            notes=lambda: summarise(self.brain.turns).render(),
+            summary=lambda: summarise(self.brain.turns).render(),
+            propose=self._tool_propose,
+            timezone=os.environ.get("REDWATER_TIMEZONE") or None)
+        if hasattr(self.brain, "registry"):
+            self.brain.registry = self.registry
+        self._tool_action: dict | None = None
         self.aec = None
         self.state = IDLE
         self.pending = Pending()
@@ -266,6 +276,29 @@ class Session:
         waiting = [a for a in self.tools.actions.values() if a.state == PROPOSED]
         return (waiting[-1].id, said in APPROVE_WORDS) if waiting else None
 
+    def _tool_propose(self, title: str = "", owner: str = "") -> dict:
+        """A follow-up proposed by the model, through the same approve/reject path."""
+        for old in self.tools.actions.values():
+            if old.state == PROPOSED:
+                self.tools.reject(old.id)
+        action = self.tools.propose("create_followup", title=title, owner=owner or None)
+        self._tool_action = action.as_dict()
+        return {"summary": f"Proposed follow-up: {action.as_dict()['summary']}"}
+
+    def _audit_tools(self, tools: list) -> list[dict]:
+        """Turn tool audit entries into page events and metric rows."""
+        out = []
+        for entry in tools or []:
+            out.append(self._ev("tool_call", tool=entry.get("tool"), args=entry.get("args"),
+                                ok=entry.get("ok"), ms=entry.get("ms"),
+                                result=(entry.get("result") or "")[:300]))
+            try:
+                self.metrics.write(Row(scenario="tool_call", mode=self.mode, source=self.source,
+                                       note=json.dumps(entry)[:900]))
+            except Exception:  # a metric must never take the session down
+                pass
+        return out
+
     def _think(self, instruction: str, t_ms: float) -> list[dict]:
         self.state = THINKING
         self.pending.instruction = instruction
@@ -276,6 +309,16 @@ class Session:
         self.persona = reply.soul
         if switched:
             out.append(self._ev("persona", soul=reply.soul, t_ms=t_ms, announced=True))
+        self._tool_action = None
+        if getattr(reply, "tools", None):
+            out += self._audit_tools(reply.tools)
+            if self._tool_action:
+                self.pending.reply_text = reply.text
+                self.state = SPEAKING
+                out += [self._ev("speak", text=reply.text, t_ms=t_ms, brain=reply.info()),
+                        self._ev("tool_proposal", action=self._tool_action, t_ms=t_ms)]
+                self._tool_action = None
+                return out
         if reply.tool_call:
             # Approval always refers to the sole proposal visible to the user.
             for old in self.tools.actions.values():

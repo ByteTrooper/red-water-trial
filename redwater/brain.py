@@ -15,7 +15,7 @@ import os
 import re
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from redwater import personas
 from redwater.summary import Summary, Turn, summarise
@@ -29,9 +29,11 @@ class Reply:
     engine: str = "rules"            # what the operator selected
     used: str = "rules"              # what actually wrote the text
     fallback: str | None = None      # why used != engine
+    tools: list = field(default_factory=list)   # audit entries for tools the model called
 
     def info(self) -> dict:
-        return {"engine": self.engine, "used": self.used, "fallback_reason": self.fallback}
+        return {"engine": self.engine, "used": self.used, "fallback_reason": self.fallback,
+                "tools": self.tools}
 
 
 class RulesBrain:
@@ -141,10 +143,13 @@ GROUND = (" How to answer. For a question about this meeting (a decision, an own
           "did not cover it; never tell someone their question is not in the transcript. For anything "
           "else (a general question, what you can do, the date), answer plainly from what you know. "
           "Only say you cannot answer when you truly have no way to know, and then say what you would "
-          "need rather than blaming the notes. You have no clock and no calendar unless one is wired "
-          "in: when asked the date or the time, say in one sentence that you do not read a clock. "
-          "Never invent an owner, a date or a number. Keep it brief and spoken-friendly, and answer a "
-          "direct question in the first sentence.")
+          "need rather than blaming the notes. When asked the date or the time, use the current_datetime "
+          "tool if you have it; only when it is missing say, in one sentence, that you do not read a "
+          "clock. You have no calendar unless one is wired in. "
+          "Never invent an owner, a date or a number. When a tool can answer the question - the clock, "
+          "arithmetic, the meeting notes - call the tool instead of guessing or refusing. If a "
+          "capability you need is not among your tools, name the missing one in one sentence. "
+          "Keep it brief and spoken-friendly, and answer a direct question in the first sentence.")
 DIRECT = re.compile(r"^\s*(who|what|when|where|which|how many|how much|is|are|did|does|do)\b", re.I)
 
 class _Failure(Exception):
@@ -172,6 +177,29 @@ class ChatBrain(RulesBrain):
     def __init__(self, router: personas.Router | None = None, timeout: float = 10.0):
         super().__init__(router)
         self.timeout = timeout
+        self.registry = None          # redwater.assistant_tools.Registry, if this build has tools
+        self.memory: list[str] = []   # what the user asked across turns, bounded
+
+    MEMORY_TURNS = 8
+    MEMORY_CHARS = 160
+
+    def remember(self, instruction: str) -> None:
+        """Keep a bounded rolling record of what was asked, oldest dropped first."""
+        text = re.sub(r"\s+", " ", instruction or "").strip()[:self.MEMORY_CHARS]
+        if text:
+            self.memory.append(f"they asked: {text}")
+            del self.memory[:-self.MEMORY_TURNS]
+
+    def remember_reply(self, text: str) -> None:
+        text = re.sub(r"\s+", " ", text or "").strip()[:self.MEMORY_CHARS]
+        if text:
+            self.memory.append(f"you answered: {text}")
+            del self.memory[:-self.MEMORY_TURNS]
+
+    def _context(self) -> str:
+        if not self.memory:
+            return "(nothing yet: this is the first thing they have asked)"
+        return "\n".join(f"- {line}" for line in self.memory)
 
     def _transcript(self) -> str:
         text = "\n".join(f"{t.speaker}: {t.text}" for t in self.turns[-MAX_TURNS:]) or "(empty)"
@@ -189,23 +217,32 @@ class ChatBrain(RulesBrain):
         route = self.router.route(instruction)
         pm = route.soul == personas.PM and not DIRECT.match(instruction)  # a plain question gets a plain answer
         style = personas.style_for(personas.PM if pm else personas.SECRETARY)
-        user = (f"Transcript (most recent last):\n{self._transcript()}\n\n"
+        user = (f"What they have asked so far, most recent last:\n{self._context()}\n\n"
+                f"Transcript of the meeting (most recent last):\n{self._transcript()}\n\n"
                 f"Rule-extracted notes: {s.render()[:800]}\n\nInstruction: {instruction[:1000]}")
+        self.remember(instruction)
+        tools = list(getattr(self.registry, "calls", [])) if self.registry else []
         try:
-            text = self._call(style["system"] + GROUND, user, 400 if pm else 120)
+            text = self._reply_text(style["system"] + GROUND, user, 400 if pm else 120)
             if not text:
                 raise _Failure("error")
+            fresh = [c.as_dict() for c in (getattr(self.registry, "calls", []) or [])[len(tools):]]
             if re.search(r"\b(?:summary|summari[sz]e|recap)\b", instruction, re.I) and s.actions:
                 # Keep an attributed follow-up even when a short model reply drops it.
                 action = s.actions[0].partition(": ")[2]
                 if action and action.casefold() not in text.casefold():
                     text = f"{text} Follow-up: {action}."
-            return Reply(text, route.soul, engine=self.engine, used=self.engine)
+            self.remember_reply(text)
+            return Reply(text, route.soul, engine=self.engine, used=self.engine, tools=fresh)
         except _Failure as exc:
             base.fallback = exc.reason
         except Exception as exc:  # network, quota, shape: never crash the session
             base.fallback = _reason(exc, local=self.engine == "ollama")
         return base
+
+    def _reply_text(self, system: str, user: str, max_tokens: int) -> str:
+        """Default: one plain call. HostedBrain overrides this to run tool calls."""
+        return self._call(system, user, max_tokens)
 
     def _post(self, url: str, body: dict, headers: dict) -> dict:
         req = urllib.request.Request(url, data=json.dumps(body).encode(),
@@ -283,6 +320,57 @@ class HostedBrain(ChatBrain):
             body["reasoning_effort"] = None  # sarvam-105b otherwise thinks through the whole budget
         data = self._post(self.url, body, {"Authorization": f"Bearer {key}"})
         return (data["choices"][0]["message"].get("content") or "").strip()
+
+    MAX_TOOL_ROUNDS = 3
+
+    def _reply_text(self, system: str, user: str, max_tokens: int) -> str:
+        """Ask the model, run any tools it calls, and ask again with the results.
+
+        Every call is bounded: at most MAX_TOOL_ROUNDS model turns, and each tool has
+        its own timeout in the registry. A failed tool is reported to the model as a
+        failure it must not paper over, so the reply can name what is missing.
+        """
+        reg = self.registry
+        if reg is None or not reg.names():
+            return self._call(system, user, max_tokens)
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        last = ""
+        for _ in range(self.MAX_TOOL_ROUNDS):
+            message = self._chat(messages, reg.schemas(), max_tokens)
+            calls = message.get("tool_calls") or []
+            if not calls:
+                return (message.get("content") or "").strip()
+            messages.append({"role": "assistant", "content": message.get("content") or "",
+                             "tool_calls": calls})
+            for call in calls:
+                fn = (call.get("function") or {})
+                name = fn.get("name") or ""
+                try:
+                    args = json.loads(fn.get("arguments") or "{}")
+                except ValueError:
+                    args = {}
+                if not isinstance(args, dict):
+                    args = {}
+                entry = reg.call(name, args)
+                messages.append({"role": "tool", "tool_call_id": call.get("id") or name,
+                                 "name": name,
+                                 "content": ("ok: " if entry.ok else "failed: ") + entry.result[:600]})
+                last = entry.result
+        return last if last else ""
+
+    def _chat(self, messages: list, tools: list, max_tokens: int) -> dict:
+        """One model turn that may return tool calls instead of text."""
+        key = os.environ.get(self.key_name, "")
+        if not key:
+            raise _Failure("no_key")
+        body = {"model": self.model, "max_tokens": max_tokens + 600, "temperature": 0.2,
+                "messages": messages, "tools": tools, "tool_choice": "auto"}
+        if self.provider == "groq":
+            body["reasoning_effort"] = "low"
+        else:
+            body["reasoning_effort"] = None
+        data = self._post(self.url, body, {"Authorization": f"Bearer {key}"})
+        return data["choices"][0]["message"] or {}
 
     def status(self) -> dict:
         ok = self.configured()
