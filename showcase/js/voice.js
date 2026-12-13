@@ -323,7 +323,7 @@
       let reason='';
       const timer=setTimeout(()=>ws.close(),12000);
       ws.onopen=()=>{
-        if(socket===ws)send('hello',{mode:'after',persona:'secretary',client_id:cid,engine:'rules'});
+        if(socket===ws)send('hello',{mode:'after',persona:'secretary',client_id:cid,...(hosted?{}:{engine:'rules'})});
       };
       ws.onmessage=msg=>{
         if(socket!==ws)return;
@@ -337,6 +337,7 @@
           if(expired)forgetMeeting();
           serverNotes=!!e.meeting_notes;ready=true;adaptive=e.endpoint==='server';clips=e.clip_upload===true;speechOK=!e.stt_note;
           liveProviders.stt=e.stt;liveProviders.tts=e.tts;liveProviders.brain=e.llm;providerLive();
+          families.forEach(f=>{const sel=$('#pick-'+f);if(sel&&liveProviders[f])sel.value=liveProviders[f];});
           if(e.stt_note)status('Speech recognition is unavailable. You can still type.');
           pending=e.actions?.proposed;executed=e.actions?.executed;actions();
           connection('online');engineSend();loadBrain();resolve(expired);return;
