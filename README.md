@@ -50,7 +50,7 @@ A paid-trial submission in two parts, exactly as the brief splits it:
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev,server]"        # add ",stt" for local speech recognition
+pip install -e ".[dev,server,stt]"   # stt is what the local recogniser needs
 make check                             # lint, the whole test suite, and 6 evals
 make redwater                          # http://127.0.0.1:8765
 ```

@@ -554,5 +554,9 @@ def main(port: int | None = None) -> None:
     app = create_app(cfg)
     if cfg.stt == "local" and local_available()[0]:
         app.state.stt.preload()  # first turn must not pay the model load
+    # the same readiness answer the hosted demo gives: a local run should not 404 on it.
+    # Wrapped last, because the middleware hides the app's own state from its caller.
+    from redwater.basicauth import Readiness
+    app = Readiness(app, cfg)
     # loopback unless told otherwise; a container needs 0.0.0.0 to publish the port
     uvicorn.run(app, host=os.environ.get("REDWATER_HOST", "127.0.0.1"), port=port or cfg.port, log_level="info")

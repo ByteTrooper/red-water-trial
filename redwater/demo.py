@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -59,6 +60,22 @@ def origin(environ=None) -> str:
     )
 
 
+def _revision() -> str:
+    """The commit actually running: the host's variable first, then this checkout's HEAD."""
+    given = (os.environ.get("REDWATER_REVISION")
+             or os.environ.get("RENDER_GIT_COMMIT")
+             or os.environ.get("RAILWAY_GIT_COMMIT_SHA"))
+    if given:
+        return given[:7]
+    try:
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"],
+                              cwd=str(Path(__file__).resolve().parent.parent),
+                              capture_output=True, text=True, timeout=5).stdout.strip() \
+            or "demo-unversioned"
+    except (OSError, subprocess.SubprocessError):
+        return "demo-unversioned"
+
+
 def build_app(site: Path, cfg: Config, user: str, password: str, public_origin: str,
               hosted: bool = False):
     """The whole stack, outermost first: sign-out, health, readiness, login, page and socket."""
@@ -97,11 +114,9 @@ def main(argv=None) -> int:
     except (MissingCredentials, MissingOrigin) as exc:
         print(f"redwater demo: {exc}", file=sys.stderr)
         return 2
-    # Metrics stamp rows with the commit; Render passes it, a local run can leave it out.
-    os.environ.setdefault("REDWATER_REVISION", (
-        os.environ.get("RENDER_GIT_COMMIT")
-        or os.environ.get("RAILWAY_GIT_COMMIT_SHA")
-        or "demo-unversioned")[:7])
+    # Metrics and the page stamp rows with the commit that is running. Ask git each start:
+    # setdefault left a stale stamp in place for the life of the process.
+    os.environ["REDWATER_REVISION"] = _revision()
     os.environ.setdefault("HF_HUB_DISABLE_IMPLICIT_TOKEN", "1")
     cfg = Config(
         stt=os.environ.get("REDWATER_STT", "local"),

@@ -27,7 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from redwater.brain import LlmBrain  # noqa: E402
+from redwater.brain import HostedBrain  # noqa: E402
 from redwater.config import _load_dotenv  # noqa: E402
 from redwater.stt import DeepgramStt, SarvamStt  # noqa: E402
 from redwater.tts import (  # noqa: E402
@@ -67,9 +67,12 @@ def _multipart(wav: bytes, field: str = "file") -> tuple[bytes, str]:
 
 def check_llm(provider: str) -> tuple[str, str, str]:
     """(status, label, detail) for one hosted LLM provider."""
-    url, default_model, key_name = LlmBrain.ENDPOINTS[provider]
+    url, default_model, key_name = HostedBrain.ENDPOINTS[provider]
     key = os.environ.get(key_name, "")
-    model = os.environ.get("REDWATER_LLM_MODEL", default_model)
+    # the same two names the server honours, in the same order, so this probe tests the
+    # model the server would actually call
+    model = (os.environ.get("REDWATER_HOSTED_MODEL")
+             or os.environ.get("REDWATER_LLM_MODEL") or default_model)
     label = f"{provider} llm ({model})"
     if not key:
         return SKIP, label, f"{key_name} not set"

@@ -235,9 +235,16 @@ def test_speech_provider_switch_only_changes_the_calling_socket(site, monkeypatc
     assert pilot.voice.state.tts.name == "browser"
 
 
-def test_readiness_names_each_component_and_fails_when_one_cannot_run():
+def test_readiness_names_each_component_and_fails_when_one_cannot_run(monkeypatch):
+    from redwater import providers
     from redwater.basicauth import Readiness
     from redwater.config import Config
+
+    # availability is a property of the machine (a package may not be installed here);
+    # this test is about what readiness does with it, so it states the availability
+    monkeypatch.setattr(providers, "reason_for",
+                        lambda family, identifier, review: (
+                            None if identifier != "vosk" else "package not installed: vosk"))
 
     class App:
         async def __call__(self, scope, receive, send):  # pragma: no cover - not reached
@@ -272,7 +279,9 @@ def test_readiness_is_not_behind_the_login():
         sent.append(msg)
 
     scope = {"type": "http", "path": "/ready", "method": "GET", "headers": []}
-    asyncio.run(Readiness(App(), Config.load(), review=False)(scope, None, send))
+    cfg = Config.load()
+    cfg.stt, cfg.tts, cfg.llm = "local", "browser", "rules"
+    asyncio.run(Readiness(App(), cfg, review=False)(scope, None, send))
     assert sent[0]["status"] == 200
     assert b"components" in sent[1]["body"]
 

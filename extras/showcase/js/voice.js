@@ -24,6 +24,20 @@
   const bars=Array.from({length:30},()=>meter.appendChild(document.createElement('i')));
   const reduced=matchMedia('(prefers-reduced-motion:reduce)');
   let levels=[],meterVisible=false;
+  function micRefused(err,run){
+    if(run!==generation)return;
+    stopMic();
+    phase('off');
+    const name=err?.name||'';
+    status(name==='NotAllowedError'||name==='SecurityError'
+      ? 'Microphone permission was denied. Allow the microphone for this site in the browser (the padlock in the address bar), then press Start microphone again. Typing below works without it.'
+      : name==='NotFoundError'
+      ? 'No microphone is connected. Plug one in and press Start microphone again, or use a recording below; typing works too.'
+      : name==='NotReadableError'||name==='AbortError'
+      ? 'The microphone is busy in another app. Close it and press Start microphone again, or type below.'
+      : 'The microphone could not start ('+(name||'unknown error')+'). Typing below works without it.');
+    ui.state('off','Microphone off');
+  }
   new IntersectionObserver(([entry])=>{meterVisible=entry.isIntersecting}).observe(meter);
   function meterLevel(value){
     if(value===null){
@@ -405,14 +419,22 @@
     $('#listen').setAttribute('aria-pressed','true');$('#listen').textContent='Stop microphone';
     status('Connecting to speech recognition…');phase('connecting');
     try{
-      await Promise.all([unlock(),connect()]);
+      await unlock();
+      if(run!==generation)return;
+      // kept apart on purpose: a socket that will not open is a service problem, and a
+      // microphone the browser refuses is a permission problem. Telling someone the
+      // service is offline when they denied the mic sends them to fix the wrong thing.
+      try{ await connect(); }catch(e){ return; }
       if(run!==generation)return;
       if(!speechOK||!context.audioWorklet||!navigator.mediaDevices)throw Error();
       await context.audioWorklet.addModule('js/mic-worklet.js');
       if(run!==generation)return;
       status('Allow microphone access to start.');phase('permission');
-      const mic=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,
-        noiseSuppression:true,autoGainControl:true}});
+      let mic;
+      try{
+        mic=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,
+          noiseSuppression:true,autoGainControl:true}});
+      }catch(err){ micRefused(err,run); return; }
       if(run!==generation){mic.getTracks().forEach(t=>t.stop());return}
       stream=mic;$('#mic-indicator').hidden=false;
       worklet=new AudioWorkletNode(context,'voice-frames',{numberOfInputs:2});
