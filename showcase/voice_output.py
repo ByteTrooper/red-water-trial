@@ -1,8 +1,8 @@
 """Optional offline speech output for browsers without installed voices."""
 import ctypes as c
 import io
-from http.server import BaseHTTPRequestHandler, HTTPServer
 import wave
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 engine = c.CDLL("libespeak-ng.so.1")
 rate = engine.espeak_Initialize(2, 0, None, 0)
