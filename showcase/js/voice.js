@@ -219,7 +219,11 @@
     if(!brain)return '';
     const used=((brain.tools||[]).filter(t=>t&&t.ok).map(t=>t.tool)||[]);
     const withTools=name=>name+(used.length?' · '+used.join(' + '):'');
-    if(!brain.fallback_reason)return withTools(engineNames[brain.used]||'');
+    if(!brain.fallback_reason){
+      const base=engineNames[brain.used]||'';
+      const who=brain.provider?brain.provider.replace(/^./,c=>c.toUpperCase()):'';
+      return withTools(who&&brain.used==='hosted'?base+' · '+who:base);
+    }
     $('#engine-fallback').hidden=false;
     $('#engine-fallback-text').textContent='This reply used Rules ('+(reasons[brain.fallback_reason]||'engine unavailable')+').';
     $('#voice-settings').open=true;

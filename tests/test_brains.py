@@ -184,3 +184,50 @@ def test_short_model_recap_retains_attributed_follow_up(fake):
     b.observe("user", "Ben owns the budget review by Thursday.")
     reply = b.respond("Summarise the meeting.")
     assert "Friday" in reply.text and "Ben owns the budget review by Thursday" in reply.text
+
+
+def test_hosted_chain_uses_sarvam_when_groq_is_rate_limited(monkeypatch):
+    """A 429 from the first provider is not the end of the turn: the second model answers."""
+    monkeypatch.setenv("GROQ_API_KEY", KEY)
+    monkeypatch.setenv("SARVAM_API_KEY", "sarvam-key-for-test")
+    calls = []
+
+    def post(self, url, body, headers):
+        calls.append(url)
+        if "groq" in url:
+            raise http(429)
+        return HOSTED_OK
+
+    monkeypatch.setattr(B.HostedBrain, "_post", post)
+    r = turns(B.build("hosted")).respond("give me a summary")
+    assert r.used == "hosted" and r.provider == "sarvam"
+    assert r.fallback is None and "did not answer" not in r.text
+    assert calls == [B.HostedBrain.ENDPOINTS["groq"][0], B.HostedBrain.ENDPOINTS["sarvam"][0]]
+    assert r.info()["provider"] == "sarvam"
+
+
+def test_hosted_chain_names_the_provider_that_answered(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", KEY)
+    monkeypatch.setenv("SARVAM_API_KEY", "sarvam-key-for-test")
+
+    def post(self, url, body, headers):
+        return HOSTED_OK
+
+    monkeypatch.setattr(B.HostedBrain, "_post", post)
+    r = turns(B.build("hosted")).respond("give me a summary")
+    assert r.used == "hosted" and r.provider == "groq" and r.fallback is None
+
+
+def test_hosted_chain_falls_back_to_rules_only_when_every_model_failed(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", KEY)
+    monkeypatch.setenv("SARVAM_API_KEY", "sarvam-key-for-test")
+    calls = []
+
+    def post(self, url, body, headers):
+        calls.append(url)
+        raise http(429)
+
+    monkeypatch.setattr(B.HostedBrain, "_post", post)
+    r = turns(B.build("hosted")).respond("give me a summary")
+    assert r.used == "rules" and r.fallback == "quota" and r.provider is None
+    assert len(calls) == 2 and "did not answer" in r.text
