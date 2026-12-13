@@ -1,0 +1,22 @@
+[Unit]
+Description=Red Water demo (showcase page and voice socket behind one shared login)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=redwater
+WorkingDirectory=/opt/redwater/src
+EnvironmentFile=/etc/redwater/demo.env
+ExecStart=/opt/redwater/venv/bin/python -m redwater.demo --site showcase --port 8080
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=/opt/redwater/logs /var/cache/redwater
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+# Deployed through the Cloudflare dashboard (Workers & Pages > Create > Worker), which
+# needs no API token. This file is what `wrangler deploy` would use if someone prefers
+# the CLI: wrangler needs a token with the "Workers Scripts: Edit" permission, which is
+# a different scope from the Workers AI token in the vault.
+name = "redwater-keepalive"
+main = "worker.js"
+compatibility_date = "2026-12-13"
+workers_dev = true
+
+[triggers]
+crons = ["*/5 * * * *"]
