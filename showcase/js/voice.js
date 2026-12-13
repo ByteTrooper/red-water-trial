@@ -7,6 +7,7 @@
     const value=params.get(name);
     return /^\d{1,5}$/.test(value)&&Number(value)>0&&Number(value)<65536?value:fallback;
   };
+  const hosted=mode==='hosted';   // hosted demo: third-party providers are allowed here
   const svc=port('svc','8766'),helper=port('tts','8792');
   const url=mode?(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws':
     loopback?'ws://127.0.0.1:'+svc+'/ws':null;
@@ -329,7 +330,7 @@
         const e=JSON.parse(msg.data);
         if(e.type==='ready'){
           clearTimeout(timer);
-          if(e.stt!=='local'||!['browser','piper','espeak'].includes(e.tts)||(review&&!e.review)){
+          if(!hosted&&(e.stt!=='local'||!['browser','piper','espeak'].includes(e.tts)||(review&&!e.review))){
             reason='This preview needs server-local transcription and speech output.';ws.close();return;
           }
           const expired=!e.resumed_session&&!!(turns.length||pending||executed);

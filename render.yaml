@@ -35,3 +35,45 @@ services:
         value: tiny.en
       - key: HF_HUB_DISABLE_IMPLICIT_TOKEN
         value: "1"
+
+  # The second instance: the same page, the same branch, hosted providers switched on.
+  # It runs outside review mode on purpose, so audio and text leave the server and go to
+  # the providers named in the page's banner. His approval covers the per-call spend.
+  - type: web
+    name: redwater-hosted
+    runtime: python
+    plan: free
+    region: singapore
+    branch: demo-live
+    buildCommand: pip install -e ".[server,stt]"
+    startCommand: python -m redwater.demo --site showcase
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: REDWATER_DEMO_MODE
+        value: hosted
+      - key: REDWATER_DEMO_USER
+        sync: false
+      - key: REDWATER_DEMO_PASSWORD
+        sync: false
+      # defaults: fastest recogniser, fastest model, Indian-English voice
+      - key: REDWATER_STT
+        value: deepgram
+      - key: REDWATER_LLM
+        value: hosted
+      - key: REDWATER_HOSTED_PROVIDER
+        value: groq
+      - key: REDWATER_TTS
+        value: sarvam
+      - key: SARVAM_TTS_MODEL
+        value: bulbul:v3
+      - key: SARVAM_TTS_SPEAKER
+        value: priya
+      - key: DEEPGRAM_API_KEY
+        sync: false
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: HF_HUB_DISABLE_IMPLICIT_TOKEN
+        value: "1"

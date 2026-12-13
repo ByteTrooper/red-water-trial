@@ -52,9 +52,10 @@ def origin(environ=None) -> str:
     )
 
 
-def build_app(site: Path, cfg: Config, user: str, password: str, public_origin: str):
+def build_app(site: Path, cfg: Config, user: str, password: str, public_origin: str,
+              hosted: bool = False):
     """The whole stack, outermost first: sign-out, health, login, page and socket."""
-    pilot = Pilot(site, cfg, public_origin=public_origin)
+    pilot = Pilot(site, cfg, public_origin=public_origin, hosted=hosted)
     return SignOut(HealthFirst(BasicAuth(pilot, user, password))), pilot
 
 
@@ -102,10 +103,12 @@ def main(argv=None) -> int:
         endpoint=os.environ.get("REDWATER_ENDPOINT", "server"),
         log_path=args.log,
     )
-    app, pilot = build_app(args.site, cfg, user, password, public_origin)
+    hosted = os.environ.get("REDWATER_DEMO_MODE", "review").strip().lower() == "hosted"
+    app, pilot = build_app(args.site, cfg, user, password, public_origin, hosted=hosted)
     threading.Thread(target=_preload, args=(pilot,), daemon=True).start()
     print(f"redwater demo: {args.site} on 0.0.0.0:{args.port} for {public_origin}, "
-          f"stt={cfg.stt} llm={cfg.llm} tts={cfg.tts}", file=sys.stderr)
+          f"mode={'hosted' if hosted else 'review'} stt={cfg.stt} llm={cfg.llm} tts={cfg.tts}",
+          file=sys.stderr)
     uvicorn.run(app, host="0.0.0.0", port=args.port, proxy_headers=True,
                 ws_max_size=65536, ws_per_message_deflate=False, access_log=False)
     return 0

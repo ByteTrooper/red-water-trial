@@ -22,10 +22,27 @@ ASSET = re.compile(r'(?:src|href|data-src)="((?:css|js|img|samples)/[\w.-]+\.(?:
 LOOPBACK = re.compile(r"(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?")
 
 
-def page(site: Path, review: bool):
-    mode = "review" if review else "local"
+def instance_line(cfg: Config, hosted: bool) -> str:
+    """Which instance this is, and where the audio goes. The hosted one must not borrow
+    the local-only wording: it sends audio and text to named third parties."""
+    if not hosted:
+        return ("Local-only review. Audio and text stay on this server: recognition, replies "
+                "and voice all run here, and nothing is sent to a third party.")
+    stt = {"deepgram": "Deepgram", "sarvam": "Sarvam"}.get(cfg.stt, cfg.stt)
+    provider = os.environ.get("REDWATER_HOSTED_PROVIDER", "groq")
+    brain = ("a hosted model" if cfg.llm == "hosted" else cfg.llm) + (
+        f" ({provider})" if cfg.llm == "hosted" else "")
+    tts = {"sarvam": "Sarvam", "sarvam_stream": "Sarvam", "elevenlabs": "ElevenLabs",
+           "browser": "your browser", "piper": "this server", "espeak": "this server"}.get(
+        cfg.tts, cfg.tts)
+    return (f"Hosted demo. Audio and text leave this server: recognition by {stt}, "
+            f"replies by {brain}, voice by {tts}. Calls are billed to the trial's free tiers; "
+            "the panel below names every option and its cost.")
+
+
+def page(site: Path, mode: str):
     html = (site / "index-codex.html").read_text(encoding="utf-8")
-    if review:
+    if mode != "local":
         html = re.sub(r"<!-- local:start -->.*?<!-- local:end -->", "", html, flags=re.S)
     html = html.replace("<head>", f'<head><meta name="redwater-runtime" content="{mode}">', 1)
     # The page states the revision it was built from. Reading that from the running
@@ -61,13 +78,16 @@ class SharedReviewer:
 
 class Pilot:
     def __init__(self, site: Path, cfg: Config, access: Access | None = None,
-                 public_origin: str | None = None):
+                 public_origin: str | None = None, hosted: bool = False):
         if access is not None and public_origin is not None:
             raise ValueError("Pick one: a Cloudflare Access identity, or one shared login.")
         self.access = access
         self.public_origin = public_origin.rstrip("/") if public_origin else None
-        review = access is not None or self.public_origin is not None
-        self.html, self.assets, hashes = page(site, review)
+        self.hosted = bool(hosted and self.public_origin)
+        review = (access is not None or self.public_origin is not None) and not self.hosted
+        self.mode = "review" if review else ("hosted" if self.hosted else "local")
+        self.html, self.assets, hashes = page(site, self.mode)
+        self.html = self.html.replace("__REDWATER_INSTANCE__", instance_line(cfg, self.hosted))
         if self.public_origin:
             # The page's sign-out link points at Cloudflare Access, which is not in front
             # of a shared-login deployment. Ours asks for the password again.
