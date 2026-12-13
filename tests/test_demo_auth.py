@@ -183,3 +183,53 @@ def test_switching_to_an_available_provider_reports_what_is_live(client):
         socket.send_json({"type": "provider", "family": "brain", "id": "rules"})
         reply = socket.receive_json()
     assert reply["ready"] is True and reply["live"]["brain"] == "rules"
+
+
+def test_speech_provider_switch_only_changes_the_calling_socket(site, monkeypatch):
+    from types import SimpleNamespace
+
+    from redwater import server
+
+    def stt_for(kind, model):
+        return SimpleNamespace(name=kind, preload=lambda: None,
+                               transcribe=lambda pcm: f"Red Water, what did we decide? {kind}")
+
+    def tts_for(kind):
+        return SimpleNamespace(name=kind, synthesize=lambda text: (kind.encode(), "audio/wav"))
+
+    monkeypatch.setattr(server.Stt, "build", stt_for)
+    monkeypatch.setattr(server.Tts, "build", tts_for)
+    monkeypatch.setattr(server.providers, "reason_for", lambda *a: None)
+    cfg = Config(stt="local", tts="browser", endpoint="browser",
+                 log_path=str(site / "isolation.jsonl"))
+    app, pilot = build_app(site, cfg, USER, PASSWORD, ORIGIN, hosted=True)
+
+    def until(socket, kind):
+        while True:
+            message = socket.receive_json()
+            if message["type"] == kind:
+                return message
+
+    def speak(socket):
+        socket.send_json({"type": "audio", "pcm": "AAA="})
+        socket.send_json({"type": "speech_end"})
+        heard = until(socket, "transcript")["text"].split()[-1]
+        voiced = base64.b64decode(until(socket, "speak")["audio"]).decode()
+        return heard, voiced
+
+    path = "wss://demo.example.org/ws"
+    headers = {"origin": ORIGIN, "authorization": LOGIN}
+    with (TestClient(app, base_url=ORIGIN) as client,
+          client.websocket_connect(path, headers=headers) as first,
+          client.websocket_connect(path, headers=headers) as second):
+        for socket, cid in [(first, "tab-one"), (second, "tab-two")]:
+            socket.send_json({"type": "hello", "client_id": cid})
+            ready = until(socket, "ready")
+            assert (ready["stt"], ready["tts"]) == ("local", "browser")
+        for family, choice in [("stt", "deepgram"), ("tts", "sarvam")]:
+            first.send_json({"type": "provider", "family": family, "id": choice})
+            assert until(first, "provider")["ready"]
+        assert speak(first) == ("deepgram", "sarvam")
+        assert speak(second) == ("local", "browser")
+    assert pilot.voice.state.stt.name == "local"
+    assert pilot.voice.state.tts.name == "browser"

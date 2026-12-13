@@ -74,29 +74,16 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
 
     tts_note = ""
     try:
-        tts = Tts.build(cfg.tts)
+        default_tts = Tts.build(cfg.tts)
     except Exception as exc:  # piper missing or voice file absent: say so, speak in the browser
         tts_note = f"{cfg.tts} voice unavailable ({type(exc).__name__}). Trying a browser voice."
-        tts = Tts.build("browser")
+        default_tts = Tts.build("browser")
         print(f"redwater: {tts_note}")
-    # Swappable at runtime by the providers panel; the session reads it through here.
-    app.state.tts = tts
+    # Shared preloaded defaults; the selected adapters below belong to a socket.
+    app.state.tts = default_tts
 
     # An abandoned worker can finish after cancellation. Protect stateful decoders there.
     stt_lock, tts_lock = threading.Lock(), threading.Lock()
-
-    def decode(pcm):
-        with stt_lock:
-            return app.state.stt.transcribe(pcm)
-
-    async def transcribe(pcm):
-        if not pcm and cfg.stt != "injected":
-            return ""
-        return await asyncio.to_thread(decode, pcm)
-
-    def synthesise(text):
-        with tts_lock:
-            return app.state.tts.synthesize(text)
 
     @app.get("/health")
     def health():
@@ -174,6 +161,23 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
             ready, why = await asyncio.to_thread(local_available)
             if not ready:
                 stt_note = f"the microphone will not be understood: {why} Typing in the page still works."
+        stt = app.state.stt
+        tts = app.state.tts
+
+        def decode(adapter, pcm):
+            with stt_lock:
+                return adapter.transcribe(pcm)
+
+        async def transcribe(pcm):
+            adapter = stt
+            if not pcm and adapter.name != "injected":
+                return ""
+            return await asyncio.to_thread(decode, adapter, pcm)
+
+        def synthesise(adapter, text):
+            with tts_lock:
+                return adapter.synthesize(text)
+
         clock0 = time.monotonic()
         ep = None
         if cfg.endpoint == "server" and not stt_note:
@@ -247,7 +251,7 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                     audio = None
                     t0 = time.perf_counter()
                     try:
-                        audio = await asyncio.to_thread(synthesise, ev["text"])
+                        audio = await asyncio.to_thread(synthesise, tts, ev["text"])
                     except Exception as exc:  # cloud TTS missing: fall back to the browser
                         ev["tts_error"] = type(exc).__name__
                     if tts_ms is None:
@@ -340,8 +344,8 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                     if msg.get("persona"):
                         await emit(session.on_persona(msg["persona"]))
                     await sock.send_text(json.dumps({
-                        "type": "ready", "mode": session.mode, "stt": cfg.stt,
-                        "llm": getattr(session.brain, "engine", "rules"), "tts": "browser" if tts_note else cfg.tts,
+                        "type": "ready", "mode": session.mode, "stt": stt.name,
+                        "llm": getattr(session.brain, "engine", "rules"), "tts": tts.name,
                         "wake_phrase": cfg.wake_phrase, "tts_note": tts_note,
                         "stt_note": stt_note, "resumed_session": resumed,
                         "endpoint": "server" if ep else "browser", "clip_upload": True, "meeting_notes": True,
@@ -391,7 +395,7 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                     if end:
                         await finish_turn(msg.get("t"), now_ms(msg.get("t")) - ep.quiet_ms)
                 elif kind == "speech_end":
-                    if turn.pcm or cfg.stt == "injected":
+                    if turn.pcm or stt.name == "injected":
                         await finish_turn(msg.get("t"), msg.get("speech_t", msg.get("t")))
                     elif not has_audio and not review:
                         # The diagnostic client pairs a clock marker with injected text.
@@ -443,7 +447,7 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                     choice = str(msg.get("id", ""))
 
                     def live_now():
-                        return {"stt": app.state.stt.name, "tts": app.state.tts.name,
+                        return {"stt": stt.name, "tts": tts.name,
                                 "brain": getattr(session.brain, "engine", "rules")}
 
                     try:
@@ -451,11 +455,18 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                         if reason:
                             raise RuntimeError(reason)
                         if family == "stt":
-                            stt = await asyncio.to_thread(Stt.build, choice, cfg.stt_model)
-                            await asyncio.to_thread(stt.preload)
-                            app.state.stt = stt
+                            if choice == app.state.stt.name:
+                                next_stt = app.state.stt
+                            else:
+                                next_stt = await asyncio.to_thread(Stt.build, choice, cfg.stt_model)
+                                await asyncio.to_thread(next_stt.preload)
+                            turn.reset()
+                            if ep is not None:
+                                ep.punctuated = choice in ("local", "deepgram")
+                            stt = next_stt
                         elif family == "tts":
-                            app.state.tts = await asyncio.to_thread(Tts.build, choice)
+                            tts = (app.state.tts if choice == app.state.tts.name
+                                   else await asyncio.to_thread(Tts.build, choice))
                         elif family == "brain":
                             nb = build_brain(choice)
                             nb.turns, nb.router = session.brain.turns, session.brain.router
