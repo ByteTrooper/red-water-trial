@@ -1,0 +1,149 @@
+"""One shared login in front of the hosted demo.
+
+The pilot already has two ways to run: loopback only (a laptop, nobody else can reach
+it) and Cloudflare Access (the private review, with a real identity per reviewer).
+This is the third: a free host and one shared credential that can be handed to
+somebody in a message.
+
+It is a door, not authentication. Everyone who has the password is the same person,
+there is no per-reviewer identity and no way to revoke one reviewer without changing
+the password for all of them. docs/DEPLOY-RUNBOOK.md says that in plain words next to
+the deployment steps, so nobody mistakes this for real auth.
+
+Nothing here reads a default. If the environment is missing either half of the
+credential, the app refuses to start rather than serve the demo unprotected.
+"""
+from __future__ import annotations
+
+import asyncio
+import base64
+import binascii
+import json
+import os
+import secrets
+
+REALM = "Red Water demo"
+USER_VAR = "REDWATER_DEMO_USER"
+PASSWORD_VAR = "REDWATER_DEMO_PASSWORD"
+# A wrong guess costs a second. Cheap, stateless, and enough to make guessing the
+# password over the internet pointless rather than merely rude.
+FAILURE_DELAY_S = 1.0
+
+
+class MissingCredentials(RuntimeError):
+    """The host is not configured, so there is nothing safe to serve."""
+
+
+def credentials(environ=None) -> tuple[str, str]:
+    env = os.environ if environ is None else environ
+    user = env.get(USER_VAR, "")
+    password = env.get(PASSWORD_VAR, "")
+    missing = [name for name, value in ((USER_VAR, user), (PASSWORD_VAR, password)) if not value]
+    if missing:
+        raise MissingCredentials(
+            "refusing to serve the demo: set " + " and ".join(missing)
+            + " in the host's environment (see docs/DEPLOY-RUNBOOK.md). "
+            "There is deliberately no default."
+        )
+    return user, password
+
+
+class BasicAuth:
+    """Wrap an ASGI app so every HTTP route and websocket needs the shared login."""
+
+    def __init__(self, app, user: str, password: str):
+        self.app = app
+        self.user = user
+        self.password = password
+
+    def allowed(self, headers) -> bool:
+        raw = None
+        for name, value in headers:
+            if name == b"authorization":
+                raw = value
+        if not raw or raw[:6].lower() != b"basic ":
+            return False
+        try:
+            decoded = base64.b64decode(raw[6:].strip(), validate=True).decode("utf-8")
+        except (binascii.Error, UnicodeDecodeError):
+            return False
+        name, sep, password = decoded.partition(":")
+        if not sep:
+            return False
+        # Compare both halves every time, so a wrong name and a wrong password take
+        # the same work and neither leaks which one was wrong.
+        user_ok = secrets.compare_digest(name.encode(), self.user.encode())
+        password_ok = secrets.compare_digest(password.encode(), self.password.encode())
+        return user_ok and password_ok
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "lifespan":
+            return await self.app(scope, receive, send)
+        if self.allowed(scope["headers"]):
+            return await self.app(scope, receive, send)
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1008})
+            return
+        await asyncio.sleep(FAILURE_DELAY_S)
+        body = b"Red Water demo: sign in with the demo user and password.\n"
+        await send({"type": "http.response.start", "status": 401, "headers": [
+            (b"content-type", b"text/plain; charset=utf-8"),
+            (b"www-authenticate", b'Basic realm="' + REALM.encode() + b'", charset="UTF-8"'),
+            (b"content-length", str(len(body)).encode()),
+            (b"cache-control", b"no-store"),
+            (b"x-content-type-options", b"nosniff"),
+        ]})
+        await send({"type": "http.response.body", "body": body})
+
+
+class HealthFirst:
+    """Answer the health check before the login, and nothing else.
+
+    A keep-awake ping cannot carry a credential without the password being copied
+    into a third-party service, so /health is the one path that answers without the
+    login. It says nothing: no version, no commit, no configuration.
+    """
+
+    def __init__(self, app, path: str = "/health"):
+        self.app = app
+        self.path = path
+
+    async def __call__(self, scope, receive, send):
+        if (scope["type"] == "http" and scope["path"] == self.path
+                and scope["method"] in ("GET", "HEAD")):
+            body = json.dumps({"status": "ok"}).encode()
+            await send({"type": "http.response.start", "status": 200, "headers": [
+                (b"content-type", b"application/json"),
+                (b"content-length", str(len(body)).encode()),
+                (b"cache-control", b"no-store"),
+            ]})
+            await send({"type": "http.response.body", "body": body})
+            return
+        await self.app(scope, receive, send)
+
+
+class SignOut:
+    """Make the page's sign-out link work without Cloudflare Access.
+
+    Basic auth has no server-side session to end: the browser keeps the credential
+    and re-sends it. Answering with a fresh challenge is the closest honest thing,
+    and the page says the login is shared rather than personal.
+    """
+
+    def __init__(self, app, path: str = "/logout"):
+        self.app = app
+        self.path = path
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope["path"] == self.path:
+            body = (b"Signed out. This demo uses one shared login, so closing the tab "
+                    b"is what actually ends the session.\n")
+            await send({"type": "http.response.start", "status": 401, "headers": [
+                (b"content-type", b"text/plain; charset=utf-8"),
+                (b"www-authenticate", b'Basic realm="' + REALM.encode() + b'", charset="UTF-8"'),
+                (b"content-length", str(len(body)).encode()),
+                (b"cache-control", b"no-store"),
+            ]})
+            await send({"type": "http.response.body", "body": body})
+            return
+        await self.app(scope, receive, send)

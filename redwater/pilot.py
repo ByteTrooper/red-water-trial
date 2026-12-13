@@ -42,11 +42,34 @@ def page(site: Path, review: bool):
     return html, assets, " ".join(hashes)
 
 
+class SharedReviewer:
+    """The one identity a shared-login deployment has.
+
+    Review mode expects a reviewer on the socket scope. With one shared credential there
+    is exactly one, and naming it keeps every per-reviewer limit in place: two sockets
+    at a time, a frame budget, a 16 KB message cap and a half-hour ceiling.
+    """
+
+    subject = "demo"
+
+    def __init__(self, lifetime_s: float = 1800.0):
+        self.expires = time.time() + lifetime_s
+
+
 class Pilot:
-    def __init__(self, site: Path, cfg: Config, access: Access | None = None):
+    def __init__(self, site: Path, cfg: Config, access: Access | None = None,
+                 public_origin: str | None = None):
+        if access is not None and public_origin is not None:
+            raise ValueError("Pick one: a Cloudflare Access identity, or one shared login.")
         self.access = access
-        self.html, self.assets, hashes = page(site, access is not None)
-        self.voice = create_app(cfg, review=access is not None)
+        self.public_origin = public_origin.rstrip("/") if public_origin else None
+        review = access is not None or self.public_origin is not None
+        self.html, self.assets, hashes = page(site, review)
+        if self.public_origin:
+            # The page's sign-out link points at Cloudflare Access, which is not in front
+            # of a shared-login deployment. Ours asks for the password again.
+            self.html = self.html.replace('href="/cdn-cgi/access/logout"', 'href="/logout"')
+        self.voice = create_app(cfg, review=review)
         self.connected: dict[str, int] = {}
         self.policy = (
             "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; "
@@ -56,6 +79,9 @@ class Pilot:
         )
         if access:
             self.policy += " " + access.origin.replace("https://", "wss://")
+        elif self.public_origin:
+            self.policy += " " + self.public_origin.replace(
+                "https://", "wss://").replace("http://", "ws://")
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "lifespan":
@@ -85,6 +111,12 @@ class Pilot:
             origin = self.access.origin
             if "https://" + host != origin:
                 return await deny()
+        elif self.public_origin:
+            # One exact host, taken from the host's own public URL. The scheme comes from
+            # that URL rather than the request, because the platform terminates TLS.
+            origin = self.public_origin
+            if host != self.public_origin.split("://", 1)[-1]:
+                return await deny()
         else:
             if not LOOPBACK.fullmatch(host):
                 return await deny()
@@ -100,6 +132,8 @@ class Pilot:
                 return await deny()
             if ws:
                 return await self._review_socket(scope, receive, send, identity)
+        elif self.public_origin and ws:
+            return await self._review_socket(scope, receive, send, SharedReviewer())
         if ws:
             return await self.voice(scope, receive, send)
         if scope["method"] not in ("HEAD", "GET"):

@@ -1,0 +1,113 @@
+"""Serve the showcase behind one shared login, for the hosted demo.
+
+`redwater.pilot` runs two ways on purpose: loopback only, or behind Cloudflare Access
+with a real identity per reviewer. Neither fits a free host with one password handed
+to a reviewer in a message, so this is that third way, built out of the same pieces:
+
+  * the page and the voice socket still come from Pilot, in its review form, so the
+    showcase hides the local-only diagnostics exactly as it does in the private review
+  * the origin is checked against the host's own public URL, so a request arriving with
+    somebody else's Host header is refused
+  * one shared credential sits in front of every route and the socket
+  * /health answers without the login so a keep-awake ping does not need the password
+
+Run it with `python -m redwater.demo --site showcase`. docs/DEPLOY-RUNBOOK.md covers
+the host, the variables, the rollback and what the login is not.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+import threading
+from pathlib import Path
+
+import uvicorn
+
+from redwater.basicauth import BasicAuth, HealthFirst, MissingCredentials, SignOut, credentials
+from redwater.config import Config
+from redwater.pilot import Pilot
+
+# Render sets RENDER_EXTERNAL_URL to the service's own public URL, so a deployment
+# does not have to state its own address; anywhere else, state it explicitly.
+ORIGIN_VARS = ("REDWATER_DEMO_ORIGIN", "RENDER_EXTERNAL_URL")
+
+
+class MissingOrigin(RuntimeError):
+    """The host cannot be trusted to check Host headers, so refuse to serve."""
+
+
+def origin(environ=None) -> str:
+    env = os.environ if environ is None else environ
+    for name in ORIGIN_VARS:
+        value = env.get(name, "").strip().rstrip("/")
+        if not value:
+            continue
+        if not value.startswith(("http://", "https://")):
+            raise MissingOrigin(f"{name} must be an http(s) origin, got {value!r}")
+        return value
+    raise MissingOrigin(
+        "refusing to serve the demo: set REDWATER_DEMO_ORIGIN to the public origin "
+        "(https://<service>.onrender.com). Render sets RENDER_EXTERNAL_URL by itself."
+    )
+
+
+def build_app(site: Path, cfg: Config, user: str, password: str, public_origin: str):
+    """The whole stack, outermost first: sign-out, health, login, page and socket."""
+    pilot = Pilot(site, cfg, public_origin=public_origin)
+    return SignOut(HealthFirst(BasicAuth(pilot, user, password))), pilot
+
+
+def _preload(pilot: Pilot) -> None:
+    """Load the recogniser in the background so the port opens immediately.
+
+    A host that waits for a port before it calls a deploy healthy will give up if the
+    first thing the process does is download a model.
+    """
+    try:
+        pilot.voice.state.stt.preload()
+        print("redwater demo: speech recognition ready", file=sys.stderr)
+    except Exception as exc:  # missing extra, no model, no disk: the page says so
+        print(f"redwater demo: speech recognition not ready "
+              f"({type(exc).__name__}: {exc}). The page falls back to typed input.",
+              file=sys.stderr)
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--site", type=Path, default=Path("showcase"))
+    p.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8080")))
+    p.add_argument("--voice", default=os.environ.get("REDWATER_TTS", "browser"),
+                   choices=("browser", "piper", "espeak"))
+    p.add_argument("--model", default=os.environ.get("REDWATER_STT_MODEL", "tiny.en"))
+    p.add_argument("--log", default=os.environ.get("REDWATER_LOG", "logs/pilot.jsonl"))
+    args = p.parse_args(argv)
+    try:
+        user, password = credentials()
+        public_origin = origin()
+    except (MissingCredentials, MissingOrigin) as exc:
+        print(f"redwater demo: {exc}", file=sys.stderr)
+        return 2
+    # Metrics stamp rows with the commit; Render passes it, a local run can leave it out.
+    os.environ.setdefault(
+        "REDWATER_REVISION", (os.environ.get("RENDER_GIT_COMMIT") or "demo-unversioned")[:7])
+    os.environ.setdefault("HF_HUB_DISABLE_IMPLICIT_TOKEN", "1")
+    cfg = Config(
+        stt=os.environ.get("REDWATER_STT", "local"),
+        llm=os.environ.get("REDWATER_LLM", "rules"),
+        tts=args.voice,
+        stt_model=args.model,
+        endpoint=os.environ.get("REDWATER_ENDPOINT", "server"),
+        log_path=args.log,
+    )
+    app, pilot = build_app(args.site, cfg, user, password, public_origin)
+    threading.Thread(target=_preload, args=(pilot,), daemon=True).start()
+    print(f"redwater demo: {args.site} on 0.0.0.0:{args.port} for {public_origin}, "
+          f"stt={cfg.stt} llm={cfg.llm} tts={cfg.tts}", file=sys.stderr)
+    uvicorn.run(app, host="0.0.0.0", port=args.port, proxy_headers=True,
+                ws_max_size=65536, ws_per_message_deflate=False, access_log=False)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

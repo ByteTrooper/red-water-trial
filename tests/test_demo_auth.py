@@ -1,0 +1,130 @@
+"""The hosted demo: one shared login in front of the page and the voice socket.
+
+Nothing here needs a real credential, a model or a network: the point is that a
+missing configuration refuses to serve, and that no route or socket answers without
+the login.
+"""
+from __future__ import annotations
+
+import base64
+
+import pytest
+
+pytest.importorskip("fastapi")
+pytest.importorskip("httpx")
+
+from fastapi.testclient import TestClient  # noqa: E402
+from starlette.websockets import WebSocketDisconnect  # noqa: E402
+
+from redwater import basicauth  # noqa: E402
+from redwater.basicauth import MissingCredentials, credentials  # noqa: E402
+from redwater.config import Config  # noqa: E402
+from redwater.demo import MissingOrigin, build_app, origin  # noqa: E402
+
+ORIGIN = "https://demo.example.org"
+USER, PASSWORD = "reviewer", "not-the-real-password"
+LOGIN = "Basic " + base64.b64encode(f"{USER}:{PASSWORD}".encode()).decode()
+
+
+@pytest.fixture(autouse=True)
+def no_failure_delay(monkeypatch):
+    # The delay is real in production and pointless in a test suite.
+    monkeypatch.setattr(basicauth, "FAILURE_DELAY_S", 0)
+
+
+@pytest.fixture()
+def site(tmp_path):
+    for asset in ("js/mic-worklet.js", "img/enclosure_assembly.png", "js/app.js"):
+        path = tmp_path / asset
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("asset")
+    (tmp_path / "index-codex.html").write_text(
+        '<head></head><script src="js/app.js"></script>'
+        '<a href="/cdn-cgi/access/logout">Sign out</a>'
+        '<!-- local:start -->local diagnostics<!-- local:end -->')
+    return tmp_path
+
+
+@pytest.fixture()
+def app(site):
+    cfg = Config(endpoint="browser", log_path=str(site / "pilot.jsonl"))
+    built, _ = build_app(site, cfg, USER, PASSWORD, ORIGIN)
+    return built
+
+
+@pytest.fixture()
+def client(app):
+    with TestClient(app, base_url=ORIGIN) as running:
+        yield running
+
+
+def test_credentials_have_no_default():
+    for env in ({}, {"REDWATER_DEMO_USER": "someone"}, {"REDWATER_DEMO_PASSWORD": "secret"}):
+        with pytest.raises(MissingCredentials) as caught:
+            credentials(env)
+        assert "REDWATER_DEMO_" in str(caught.value)
+    assert credentials({"REDWATER_DEMO_USER": "a", "REDWATER_DEMO_PASSWORD": "b"}) == ("a", "b")
+
+
+def test_origin_has_to_be_stated_and_be_an_origin():
+    with pytest.raises(MissingOrigin):
+        origin({})
+    with pytest.raises(MissingOrigin):
+        origin({"REDWATER_DEMO_ORIGIN": "demo.example.org"})
+    assert origin({"RENDER_EXTERNAL_URL": ORIGIN + "/"}) == ORIGIN
+
+
+def test_every_route_wants_the_login(client):
+    for path in ("/", "/js/mic-worklet.js", "/brain", "/metrics/raw", "/metrics/summary",
+                 "/device/", "/not-a-page"):
+        response = client.get(path)
+        assert response.status_code == 401, path
+        assert response.headers["www-authenticate"].startswith("Basic"), path
+
+
+def test_a_wrong_name_or_a_wrong_password_is_refused(client):
+    assert client.get("/", auth=(USER, "wrong")).status_code == 401
+    assert client.get("/", auth=("wrong", PASSWORD)).status_code == 401
+    assert client.get("/", auth=(USER, "")).status_code == 401
+
+
+def test_the_right_login_serves_the_review_page(client):
+    response = client.get("/", auth=(USER, PASSWORD))
+    assert response.status_code == 200
+    page = response.text
+    assert 'name="redwater-runtime" content="review"' in page
+    assert "local diagnostics" not in page            # local-only blocks stay hidden
+    assert 'href="/logout"' in page                    # no dead Cloudflare link
+    assert "cdn-cgi" not in page
+    assert "script-src 'self'" in response.headers["content-security-policy"]
+
+
+def test_health_answers_without_the_login_and_says_nothing(client):
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+    assert "stt" not in response.text and "commit" not in response.text
+
+
+def test_sign_out_asks_for_the_login_again(client):
+    assert client.get("/logout").status_code == 401
+
+
+def test_the_socket_is_refused_without_the_login(client):
+    with pytest.raises(WebSocketDisconnect):
+        with client.websocket_connect("wss://demo.example.org/ws", headers={"origin": ORIGIN}) as socket:
+            socket.receive_text()
+
+
+def test_the_socket_accepts_the_login(client):
+    with client.websocket_connect("wss://demo.example.org/ws",
+                                                 headers={"origin": ORIGIN, "authorization": LOGIN}) as socket:
+        socket.send_json({"type": "hello", "client_id": "reviewer-tab", "mode": "before"})
+        ready = socket.receive_json()
+        assert ready["type"] == "ready"
+        assert ready["review"] is True
+
+
+def test_another_host_name_is_refused(app):
+    with TestClient(app, base_url="https://somebody-else.example.net") as stranger:
+        assert stranger.get("/", auth=(USER, PASSWORD)).status_code == 403
