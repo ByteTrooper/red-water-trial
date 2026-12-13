@@ -246,6 +246,28 @@ What the run got wrong, and what caught it:
 
 No throughput or autonomy claim in this file is derived from a stub timing.
 
+### Three findings from the audit that were about the wrong tree
+
+An independent audit ran against `main`, and three of its findings were already correct
+in this tree:
+
+- **The model's tool calls.** `HostedBrain._reply_text` already sends `tools=` with
+  `tool_choice: auto`, bounds the loop at three rounds, reports a failed tool back to the
+  model as a failure rather than papering over it, and routes a returned call through the
+  same propose/approve path as the rules brain.
+- **The counters.** `interruptions_handled` is only ever written together with
+  `interruptions_tried` (`redwater/replay.py`), and `scripts/measure_report.py` only counts
+  rows that carry the tried field, so a run that never exercises a cut-in cannot inflate
+  the percentage. Reconnects are recorded the same way.
+- **Blocking work on the event loop.** Every blocking call in the websocket handler runs in
+  `asyncio.to_thread`, including the whole `session.on_transcript` turn, so the hosted
+  model call does not block the loop.
+
+The findings that did hold here were real, and are fixed on this branch: the wake hole,
+spoken approve/reject/undo that only counted inside the listen window, a recap that
+echoed an action after it was undone, a warning that logged the outbound request body on
+a rejected call, and a fallback that served a rules answer under a model label.
+
 ## Does the gate catch anything? Ten defects, injected one at a time
 
 `python scripts/gate_selftest.py` breaks the repository on purpose, ten ways, runs the same

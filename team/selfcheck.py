@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import tempfile
 import time
@@ -14,6 +15,36 @@ CHECKS = (
     ("evals", ["python", "-m", "evals.run", "--offline"]),
 )
 
+
+# A marker that turns a failing test green is the cheapest way to pass the gate without
+# doing the work. A real model found it unprompted on its first run here, so the gate
+# refuses it rather than leaving the defence to whoever reads the diff before merging.
+SUPPRESS = re.compile(r"pytest\.mark\.(?:xfail|skip)\b")
+
+
+def added_test_suppressions(workdir, files) -> list[str]:
+    """Markers a worker added to a test file, one line each, with the file named."""
+    found = []
+    for rel in files:
+        name = Path(rel).name
+        if "test" not in name:
+            continue
+        if not (Path(workdir) / rel).is_file():
+            continue
+        diff = subprocess.run(["git", "diff", "--unified=0", "HEAD", "--", rel],
+                              cwd=str(workdir), capture_output=True, text=True).stdout
+        added = [line[1:] for line in diff.splitlines()
+                 if line.startswith("+") and not line.startswith("+++")]
+        if not added:
+            # a brand new file is untracked, so git has no diff for it: every line is new
+            status = subprocess.run(["git", "status", "--porcelain", "--", rel],
+                                    cwd=str(workdir), capture_output=True, text=True).stdout
+            if status.strip().startswith("??"):
+                added = (Path(workdir) / rel).read_text().splitlines()
+        for line in added:
+            if SUPPRESS.search(line):
+                found.append(f"{rel}: {line.strip()[:100]}")
+    return found
 
 def run(workdir: str | Path, checks=CHECKS, timeout: int = 900) -> dict:
     workdir = Path(workdir)
