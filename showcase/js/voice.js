@@ -338,6 +338,7 @@
           serverNotes=!!e.meeting_notes;ready=true;adaptive=e.endpoint==='server';clips=e.clip_upload===true;speechOK=!e.stt_note;
           liveProviders.stt=e.stt;liveProviders.tts=e.tts;liveProviders.brain=e.llm;providerLive();
           families.forEach(f=>{const sel=$('#pick-'+f);if(sel&&liveProviders[f])sel.value=liveProviders[f];});
+          if(e.llm&&engineNames[e.llm]){selected=e.llm;const rb=document.querySelector('input[name=engine][value="'+selected+'"]');if(rb)rb.checked=true;}
           if(e.stt_note)status('Speech recognition is unavailable. You can still type.');
           pending=e.actions?.proposed;executed=e.actions?.executed;actions();
           connection('online');engineSend();loadBrain();resolve(expired);return;
