@@ -1,0 +1,51 @@
+task: t-ceda8f2b Write the changelog entry
+role: builder owner: openai-456 duration: 1.3s
+files changed: ['docs/CHANGELOG.md']
+out of scope: []
+selfcheck: lint=pass, test=pass, evals=pass
+commit: e772634
+
+--- worker log ---
+[openai] model=openai/gpt-oss-120b role=builder task=t-ceda8f2b
+[openai] usage={'queue_time': 0.116301576, 'prompt_tokens': 2821, 'prompt_time': 0.124344461, 'completion_tokens': 478, 'completion_time': 0.998079959, 'total_tokens': 3299, 'total_time': 1.12242442, 'completion_tokens_details': {'reasoning_tokens': 372}}
+[openai] wrote ['docs/CHANGELOG.md']
+[openai] note: Added a changelog entry for this week. Creation of scripts/deploy.sh is outside the permitted file scope.
+
+--- selfcheck detail ---
+[
+  {
+    "check": "lint",
+    "passed": true,
+    "ms": 30,
+    "tail": [
+      "All checks passed!"
+    ]
+  },
+  {
+    "check": "test",
+    "passed": true,
+    "ms": 9453,
+    "tail": [
+      "........................................................................ [ 35%]",
+      "........................................................................ [ 71%]",
+      "..........................................................               [100%]"
+    ]
+  },
+  {
+    "check": "evals",
+    "passed": true,
+    "ms": 114,
+    "tail": [
+      "eval                           value  threshold  result",
+      "wake_precision                100.0%   == 100%    pass  0 false wakes on 6 idle lines, 6/6 wake lines recognised",
+      "persona_routing               100.0%   >= 80%     pass  all cases routed as labelled",
+      "interruptions_carry_on        100.0%   >= 90%     pass  20/20 carried on, median detect 40 ms",
+      "reconnects_restored           100.0%   == 100%    pass  10/10 kept the utterance",
+      "summary_extraction            100.0%   == 100%    pass  decision=ok, action=ok, question=ok",
+      "permission_flow               100.0%   == 100%    pass  proposed=True wrote_on_approve=True undo_restored=True",
+      "intent_and_arguments          100.0%   >= 80%     pass  intent 15/15, arguments 8/8",
+      "",
+      "all evals pass in 0.06s -> /tmp/eval-log-avp3kmu6/evals-20261213-182901.json"
+    ]
+  }
+]

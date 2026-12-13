@@ -32,6 +32,7 @@ IDLE, LISTENING, THINKING, SPEAKING, INTERRUPTED, RECONNECTING = (
     "idle", "listening", "thinking", "speaking", "interrupted", "reconnecting")
 
 APPROVE_WORDS = ("approve", "approved")
+EXTRA_REJECT_WORDS = ("no", "cancel", "leave it")
 REJECT_WORDS = ("reject", "cancel")
 
 CONTINUE_CUES = ("go on", "continue", "carry on", "keep going", "go ahead", "as you were")
@@ -65,8 +66,8 @@ class Session:
                                  hangover_frames=self.cfg.vad_hangover_frames, mode=mode)
         self.tools = MockTools()
         self.registry = assistant_tools.build_registry(
-            notes=lambda: summarise(self.brain.turns).render(),
-            summary=lambda: summarise(self.brain.turns).render(),
+            notes=self._recap,
+            summary=self._recap,
             propose=self._tool_propose,
             timezone=os.environ.get("REDWATER_TIMEZONE") or None)
         if hasattr(self.brain, "registry"):
@@ -101,12 +102,14 @@ class Session:
             return []
         call = self.wake.partition(text)
         said = normalize(call[1] if call and not call[0] else text)
-        if said in ("undo", "undo that") and (call or self.state != IDLE):
+        # a verdict or an undo counts even after the client's listen window closed:
+        # the proposal is still on screen, and the pending action is the only guard needed
+        if said in ("undo", "undo that", "take it back"):
             last = next((a for a in reversed(self.tools.actions.values()) if a.state == EXECUTED), None)
             if last:
                 return self.on_undo(last.id, t_ms)
 
-        verdict = self._spoken_verdict(said) if call or self.state != IDLE else None
+        verdict = self._spoken_verdict(said)
         if verdict:
             action_id, approve = verdict
             return (self.on_approve if approve else self.on_reject)(action_id, t_ms)
@@ -133,6 +136,15 @@ class Session:
         if not instruction:
             self.state = LISTENING
             return [self._ev("wake", reason="name", t_ms=t_ms)]
+
+        continuing = self.state == INTERRUPTED or any(c in text.lower() for c in CONTINUE_CUES)
+        if not call and not continuing:
+            # one wake does not license every later sentence in the room: a new turn has to
+            # say the name again. A cut-in is the exception, because that continuation is
+            # the same exchange.
+            self.state = IDLE
+            self._idle_utterances += 1
+            return [self._ev("ignored", reason="not called", text=text, t_ms=t_ms)]
 
         if self.state == INTERRUPTED:
             self.state = LISTENING
@@ -268,13 +280,38 @@ class Session:
                 self._ev("speak", text="Undone. I removed that task.", t_ms=t_ms)]
 
     # --------------------------------------------------------------- internals
+    def _recap(self) -> str:
+        """The recap reflects current state: an action that was undone is not an action.
+
+        The transcript still contains the sentence that proposed it, so the actions are
+        rebuilt from the tool list rather than parsed out of what was said.
+        """
+        return self._current_summary().render()
+
+    def _current_summary(self):
+        """Everything the transcript said, minus any action that was undone or rejected,
+        plus the tasks that are actually on the list right now."""
+        s = summarise(self.brain.turns)
+        gone = {a.args.get("title", "").lower()
+                for a in self.tools.actions.values() if a.state in ("undone", "rejected")}
+        s.actions = [a for a in s.actions if not any(t and t in a.lower() for t in gone)]
+        for task in self.tools.tasks:
+            title = task["title"].lower()
+            if not any(title in a.lower() for a in s.actions):
+                s.actions.append(f"{task['title']} (owner: {task.get('owner') or 'unassigned'})")
+        return s
+
     def _spoken_verdict(self, said: str):
-        """Only the exact word the device asked for, and only while a proposal waits:
-        a stray "yes" in the room must never write anything."""
-        if said not in APPROVE_WORDS + REJECT_WORDS:
+        """A verdict only counts while a proposal is waiting, so a stray "yes" in the room
+        cannot write anything. The words are matched after punctuation is stripped, because
+        a transcript arrives as "Approve." as often as "approve"."""
+        said = said.strip().strip(".!?,;:").lower()
+        approves = APPROVE_WORDS
+        rejects = REJECT_WORDS + EXTRA_REJECT_WORDS
+        if said not in approves + rejects:
             return None
         waiting = [a for a in self.tools.actions.values() if a.state == PROPOSED]
-        return (waiting[-1].id, said in APPROVE_WORDS) if waiting else None
+        return (waiting[-1].id, said in approves) if waiting else None
 
     def _tool_propose(self, title: str = "", owner: str = "") -> dict:
         """A follow-up proposed by the model, through the same approve/reject path."""
@@ -303,7 +340,7 @@ class Session:
         self.state = THINKING
         self.pending.instruction = instruction
         out = [self._ev("thinking", text=instruction, t_ms=t_ms)]
-        summary: Summary = summarise(self.brain.turns)
+        summary: Summary = self._current_summary()
         reply = self.brain.respond(instruction, summary)
         switched = reply.soul != self.persona
         self.persona = reply.soul

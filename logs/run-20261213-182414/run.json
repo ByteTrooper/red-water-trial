@@ -1,0 +1,6 @@
+{
+  "adapter": "openai",
+  "worker": "HTTP model (openai adapter)",
+  "parallel": 3,
+  "started": "2026-12-13T18:24:14"
+}

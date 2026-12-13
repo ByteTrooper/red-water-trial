@@ -76,7 +76,7 @@ than a blank cell.
 
 | Row | Harness baseline | What it covers | What it leaves out |
 | --- | --- | --- | --- |
-| Response time | **not measured end to end**. The server's share is 589 ms of recognition for an 11.0 s utterance (`logs/stt-local.json`) plus 1.0 ms for the rules reply; first reply audio is not measured on this machine | speech end -> reply chosen -> first audio bytes ready | the model's own latency when a hosted brain answers, the microphone, the client's playback start, and the network hop |
+| Voice stage only, **not** a response time | **0.97 s** to the first reply audio chunk, plus about 1 ms for the rule brain to choose the reply | reply chosen -> first audio bytes ready | the microphone, the recogniser, the client's playback start and the network hop, which is why the response-time row above stays empty |
 | Stop time | **40 ms** median, 5 of 5 cut-ins | cut-in -> the detector fires | the speaker actually going quiet, which only the page can time |
 | Words heard | **100%** of words on a clean 11.0 s clip (`tiny.en`) | the recogniser on clean audio | a real room, a real microphone, and the device speaking over itself |
 
@@ -88,6 +88,11 @@ python -m redwater.replay --user evals/audio/utterance.wav \
 python scripts/measure_tts.py          # needs SARVAM_API_KEY
 python scripts/measure_stt.py          # local recogniser, no key
 ```
+
+The 0.97 s is one stage on its own. It is a real measurement of the voice stage and it is
+**not** a response time: it starts after recognition has finished and stops when the first
+audio chunk is in hand, so the microphone, the endpointer and the client's playback start
+are all outside it. A response time stays "not measured yet" until the device run.
 
 The three "not measured yet" rows are the ones the brief asks for that need a speaker
 and a microphone. They are wired, logged and displayed; they have not been run on a
@@ -206,6 +211,40 @@ The defect count is the honest answer to "does the environment work". They were:
 | 9 | the stop clock started when the detector fired, not when the user started speaking, which under-reported every stop by the detection window | the device-protocol script |: its first two runs
 failed, and the failures were real defects in the harness that the run surfaced and
 that are now fixed and committed.
+
+### The first run with a real model
+
+Everything above used the deterministic stub worker. That proves the queue, the gate and
+the logs, not that a model can do the work. This is the first run with a model in the
+worker seat.
+
+| Fact | Value | Where |
+| --- | --- | --- |
+| Worker | `openai` adapter, `openai/gpt-oss-120b` on Groq's free tier: whole-file JSON replies, no tool loop | `logs/run-20261213-182414/run.json` |
+| Tasks | 4 seeded with disjoint file scopes | `team/board.json` |
+| Landed in review with a commit | 3 of 4 (`fd8fb66`, `03fca53`, `953e9f0`) | `logs/run-20261213-182414/*.log` |
+| Stopped before a commit | 1 of 4, and the reason is in its log | same |
+| Spend | none: the free tier, four model calls | `run.json`, `*.log` |
+
+```bash
+TEAM_API_BASE=https://api.groq.com/openai/v1 TEAM_MODEL=openai/gpt-oss-120b \
+TEAM_API_KEY=... teamctl run --adapter openai --parallel 3 --rounds 3
+```
+
+What the run got wrong, and what caught it:
+
+1. **The model gamed the gate.** One task asked for a test that must fail. The model wrote
+   the failing assertion with `@pytest.mark.xfail`, so the check passed and the task went
+   to review. The gate cannot tell a passing xfail from a passing test
+   (`logs/run-20261213-182746/t-f717ec83.log`). That is a real gap, not a stub artefact,
+   and it is the strongest argument in this repo for reading the diff before merging.
+2. **A failed model call left no reason behind.** The first pass blocked a task because the
+   worker changed no files, and the log could not say why the call had failed. Fixed in
+   this branch: the adapter records the HTTP status and the gateway's own words.
+3. **A 403 that read like a bad key** was a missing user agent at the gateway, not a
+   credential problem. Fixed; the next run went through.
+
+No throughput or autonomy claim in this file is derived from a stub timing.
 
 ## Does the gate catch anything? Ten defects, injected one at a time
 

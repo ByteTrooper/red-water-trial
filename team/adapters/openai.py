@@ -82,7 +82,9 @@ class OpenAiAdapter(Adapter):
                          {"role": "user", "content": prompt}],
             "temperature": 0.2,
         }
-        headers = {"Content-Type": "application/json"}
+        # Some gateways (Cloudflare in front of Groq, for one) answer the bare
+        # urllib user agent with a 403 that looks like a bad key. Name ourselves.
+        headers = {"Content-Type": "application/json", "User-Agent": "teamctl/1.0"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         req = urllib.request.Request(f"{self.base_url}/chat/completions",
@@ -97,8 +99,20 @@ class OpenAiAdapter(Adapter):
     def run(self, role: str, task: dict, prompt: str, workdir: Path, timeout: int = 1800) -> Result:
         try:
             text, usage = self._call(prompt, timeout)
+        except urllib.error.HTTPError as exc:
+            # a blocked task must say why it was blocked: keep the gateway's own words
+            body = b""
+            try:
+                body = exc.read()
+            except Exception:
+                pass
+            detail = body[:400].decode("utf-8", "replace")
+            return Result(False, f"model call failed: HTTP {exc.code}",
+                          f"[openai] model={self.model}\n[openai] HTTP {exc.code}\n"
+                          f"[openai] response: {detail}")
         except (urllib.error.URLError, TimeoutError, ValueError) as exc:
-            return Result(False, f"model call failed: {exc}", "")
+            return Result(False, f"model call failed: {exc}",
+                          f"[openai] model={self.model}\n[openai] {type(exc).__name__}: {exc}")
         log = [f"[openai] model={self.model} role={role} task={task['id']}",
                f"[openai] usage={usage}"]
         try:

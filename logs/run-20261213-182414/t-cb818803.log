@@ -1,0 +1,51 @@
+task: t-cb818803 Answer what leaves the device
+role: builder owner: openai-504 duration: 1.9s
+files changed: ['docs/FAQ.md']
+out of scope: []
+selfcheck: lint=pass, test=pass, evals=pass
+commit: 03fca53
+
+--- worker log ---
+[openai] model=openai/gpt-oss-120b role=builder task=t-cb818803
+[openai] usage={'queue_time': 0.117445467, 'prompt_tokens': 2808, 'prompt_time': 0.129069939, 'completion_tokens': 786, 'completion_time': 1.644675831, 'total_tokens': 3594, 'total_time': 1.77374577, 'completion_tokens_details': {'reasoning_tokens': 432}}
+[openai] wrote ['docs/FAQ.md']
+[openai] note: Added a three‑question FAQ about what audio leaves the device and when, covering both the browser‑only and hosted paths.
+
+--- selfcheck detail ---
+[
+  {
+    "check": "lint",
+    "passed": true,
+    "ms": 90,
+    "tail": [
+      "All checks passed!"
+    ]
+  },
+  {
+    "check": "test",
+    "passed": true,
+    "ms": 17581,
+    "tail": [
+      "........................................................................ [ 35%]",
+      "........................................................................ [ 71%]",
+      "..........................................................               [100%]"
+    ]
+  },
+  {
+    "check": "evals",
+    "passed": true,
+    "ms": 479,
+    "tail": [
+      "eval                           value  threshold  result",
+      "wake_precision                100.0%   == 100%    pass  0 false wakes on 6 idle lines, 6/6 wake lines recognised",
+      "persona_routing               100.0%   >= 80%     pass  all cases routed as labelled",
+      "interruptions_carry_on        100.0%   >= 90%     pass  20/20 carried on, median detect 40 ms",
+      "reconnects_restored           100.0%   == 100%    pass  10/10 kept the utterance",
+      "summary_extraction            100.0%   == 100%    pass  decision=ok, action=ok, question=ok",
+      "permission_flow               100.0%   == 100%    pass  proposed=True wrote_on_approve=True undo_restored=True",
+      "intent_and_arguments          100.0%   >= 80%     pass  intent 15/15, arguments 8/8",
+      "",
+      "all evals pass in 0.22s -> /tmp/eval-log-659ktvtk/evals-20261213-182435.json"
+    ]
+  }
+]
