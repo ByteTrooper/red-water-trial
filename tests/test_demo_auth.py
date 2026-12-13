@@ -233,3 +233,45 @@ def test_speech_provider_switch_only_changes_the_calling_socket(site, monkeypatc
         assert speak(second) == ("local", "browser")
     assert pilot.voice.state.stt.name == "local"
     assert pilot.voice.state.tts.name == "browser"
+
+
+def test_readiness_names_each_component_and_fails_when_one_cannot_run():
+    from redwater.basicauth import Readiness
+    from redwater.config import Config
+
+    class App:
+        async def __call__(self, scope, receive, send):  # pragma: no cover - not reached
+            raise AssertionError("readiness must answer before the app")
+
+    cfg = Config.load()
+    cfg.stt, cfg.tts, cfg.llm = "local", "browser", "rules"
+    ready, body = Readiness(App(), cfg, review=False).report()
+    assert ready and body["status"] == "ready"
+    assert set(body["components"]) == {"recogniser", "voice", "brain"}
+
+    cfg.stt = "vosk"  # a recogniser this build cannot run
+    ready, body = Readiness(App(), cfg, review=False).report()
+    assert not ready and body["status"] == "degraded"
+    assert body["components"]["recogniser"]["ok"] is False
+    assert body["components"]["recogniser"]["reason"]
+
+
+def test_readiness_is_not_behind_the_login():
+    import asyncio
+
+    from redwater.basicauth import Readiness
+    from redwater.config import Config
+
+    class App:
+        async def __call__(self, scope, receive, send):  # pragma: no cover
+            raise AssertionError("readiness must answer before the app")
+
+    sent = []
+
+    async def send(msg):
+        sent.append(msg)
+
+    scope = {"type": "http", "path": "/ready", "method": "GET", "headers": []}
+    asyncio.run(Readiness(App(), Config.load(), review=False)(scope, None, send))
+    assert sent[0]["status"] == 200
+    assert b"components" in sent[1]["body"]

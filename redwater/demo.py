@@ -24,7 +24,14 @@ from pathlib import Path
 
 import uvicorn
 
-from redwater.basicauth import BasicAuth, HealthFirst, MissingCredentials, SignOut, credentials
+from redwater.basicauth import (
+    BasicAuth,
+    HealthFirst,
+    MissingCredentials,
+    Readiness,
+    SignOut,
+    credentials,
+)
 from redwater.config import Config
 from redwater.pilot import Pilot
 
@@ -54,9 +61,10 @@ def origin(environ=None) -> str:
 
 def build_app(site: Path, cfg: Config, user: str, password: str, public_origin: str,
               hosted: bool = False):
-    """The whole stack, outermost first: sign-out, health, login, page and socket."""
+    """The whole stack, outermost first: sign-out, health, readiness, login, page and socket."""
     pilot = Pilot(site, cfg, public_origin=public_origin, hosted=hosted)
-    return SignOut(HealthFirst(BasicAuth(pilot, user, password))), pilot
+    return SignOut(Readiness(HealthFirst(BasicAuth(pilot, user, password)), cfg,
+                             review=not hosted)), pilot
 
 
 def _preload(pilot: Pilot) -> None:

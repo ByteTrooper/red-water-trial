@@ -147,3 +147,44 @@ class SignOut:
             await send({"type": "http.response.body", "body": body})
             return
         await self.app(scope, receive, send)
+
+class Readiness:
+    """Say whether this instance can actually serve a turn, and what it would use.
+
+    /health is a liveness ping: Render restarts a service whose health check fails, so it
+    must not fail because a third-party provider is down. This is the honest one, and it
+    is deliberately a separate path: it answers with the recogniser, the voice and the
+    brain the server is configured to use, each with the provider's own reason when it
+    cannot run, and a status that says degraded instead of pretending.
+    """
+
+    def __init__(self, app, cfg, review: bool = False, path: str = "/ready"):
+        self.app = app
+        self.cfg = cfg
+        self.review = review
+        self.path = path
+
+    def report(self) -> tuple[bool, dict]:
+        from redwater import providers
+
+        wanted = {"recogniser": ("stt", self.cfg.stt), "voice": ("tts", self.cfg.tts),
+                  "brain": ("brain", self.cfg.llm)}
+        components = {}
+        for name, (family, identifier) in wanted.items():
+            reason = providers.reason_for(family, identifier, self.review)
+            components[name] = {"id": identifier, "ok": reason is None, "reason": reason or ""}
+        ready = all(c["ok"] for c in components.values())
+        return ready, {"status": "ready" if ready else "degraded", "components": components,
+                       "liveness": "/health answers whether the process is up; this answers "
+                                   "whether a turn would work"}
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["path"] != self.path or scope["method"] not in ("GET", "HEAD"):
+            return await self.app(scope, receive, send)
+        ready, body = self.report()
+        raw = json.dumps(body).encode()
+        await send({"type": "http.response.start", "status": 200 if ready else 503,
+                    "headers": [(b"content-type", b"application/json"),
+                                (b"content-length", str(len(raw)).encode()),
+                                (b"cache-control", b"no-store")]})
+        await send({"type": "http.response.body", "body": raw})

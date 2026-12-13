@@ -76,7 +76,7 @@ than a blank cell.
 
 | Row | Harness baseline | What it covers | What it leaves out |
 | --- | --- | --- | --- |
-| Response time | **0.97 s** = 0.75 ms to decide the reply + 0.97 s to first reply audio (streaming voice) | speech end -> reply chosen -> first audio bytes ready | the microphone, the client's playback start, and the network hop |
+| Response time | **not measured end to end**. The server's share is 589 ms of recognition for an 11.0 s utterance (`logs/stt-local.json`) plus 1.0 ms for the rules reply; first reply audio is not measured on this machine | speech end -> reply chosen -> first audio bytes ready | the model's own latency when a hosted brain answers, the microphone, the client's playback start, and the network hop |
 | Stop time | **40 ms** median, 5 of 5 cut-ins | cut-in -> the detector fires | the speaker actually going quiet, which only the page can time |
 | Words heard | **100%** of words on a clean 11.0 s clip (`tiny.en`) | the recogniser on clean audio | a real room, a real microphone, and the device speaking over itself |
 
