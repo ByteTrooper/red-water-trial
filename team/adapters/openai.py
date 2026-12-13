@@ -99,8 +99,20 @@ class OpenAiAdapter(Adapter):
     def run(self, role: str, task: dict, prompt: str, workdir: Path, timeout: int = 1800) -> Result:
         try:
             text, usage = self._call(prompt, timeout)
+        except urllib.error.HTTPError as exc:
+            # a blocked task must say why it was blocked: keep the gateway's own words
+            body = b""
+            try:
+                body = exc.read()
+            except Exception:
+                pass
+            detail = body[:400].decode("utf-8", "replace")
+            return Result(False, f"model call failed: HTTP {exc.code}",
+                          f"[openai] model={self.model}\n[openai] HTTP {exc.code}\n"
+                          f"[openai] response: {detail}")
         except (urllib.error.URLError, TimeoutError, ValueError) as exc:
-            return Result(False, f"model call failed: {exc}", "")
+            return Result(False, f"model call failed: {exc}",
+                          f"[openai] model={self.model}\n[openai] {type(exc).__name__}: {exc}")
         log = [f"[openai] model={self.model} role={role} task={task['id']}",
                f"[openai] usage={usage}"]
         try:

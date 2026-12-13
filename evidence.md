@@ -76,7 +76,7 @@ than a blank cell.
 
 | Row | Harness baseline | What it covers | What it leaves out |
 | --- | --- | --- | --- |
-| Response time | **0.97 s** = 0.75 ms to decide the reply + 0.97 s to first reply audio (streaming voice) | speech end -> reply chosen -> first audio bytes ready | the microphone, the client's playback start, and the network hop |
+| Voice stage only, **not** a response time | **0.97 s** to the first reply audio chunk, plus about 1 ms for the rule brain to choose the reply | reply chosen -> first audio bytes ready | the microphone, the recogniser, the client's playback start and the network hop, which is why the response-time row above stays empty |
 | Stop time | **40 ms** median, 5 of 5 cut-ins | cut-in -> the detector fires | the speaker actually going quiet, which only the page can time |
 | Words heard | **100%** of words on a clean 11.0 s clip (`tiny.en`) | the recogniser on clean audio | a real room, a real microphone, and the device speaking over itself |
 
@@ -88,6 +88,11 @@ python -m redwater.replay --user evals/audio/utterance.wav \
 python scripts/measure_tts.py          # needs SARVAM_API_KEY
 python scripts/measure_stt.py          # local recogniser, no key
 ```
+
+The 0.97 s is one stage on its own. It is a real measurement of the voice stage and it is
+**not** a response time: it starts after recognition has finished and stops when the first
+audio chunk is in hand, so the microphone, the endpointer and the client's playback start
+are all outside it. A response time stays "not measured yet" until the device run.
 
 The three "not measured yet" rows are the ones the brief asks for that need a speaker
 and a microphone. They are wired, logged and displayed; they have not been run on a
