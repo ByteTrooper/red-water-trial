@@ -12,7 +12,7 @@ services:
     runtime: python
     plan: free
     region: singapore
-    branch: pilot-preview
+    branch: demo-live
     buildCommand: pip install -e ".[server,stt]"
     startCommand: python -m redwater.demo --site showcase
     healthCheckPath: /health
