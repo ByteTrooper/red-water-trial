@@ -32,11 +32,12 @@ class Reply:
     engine: str = "rules"            # what the operator selected
     used: str = "rules"              # what actually wrote the text
     fallback: str | None = None      # why used != engine
+    provider: str | None = None      # which hosted provider answered, when more than one is tried
     tools: list = field(default_factory=list)   # audit entries for tools the model called
 
     def info(self) -> dict:
         return {"engine": self.engine, "used": self.used, "fallback_reason": self.fallback,
-                "tools": self.tools}
+                "provider": self.provider, "tools": self.tools}
 
 
 class RulesBrain:
@@ -421,9 +422,53 @@ class HostedBrain(ChatBrain):
         # two names for the same override: the pilot branch added one, the docs use the other
         self.model = (os.environ.get("REDWATER_HOSTED_MODEL")
                       or os.environ.get("REDWATER_LLM_MODEL") or self.model)
+        self.answered_by: str | None = None   # which provider actually wrote the last reply
 
     def configured(self) -> bool:
         return bool(os.environ.get(self.key_name))
+
+    def _select(self, provider: str) -> None:
+        """Point this brain at one provider's endpoint, key and model."""
+        self.provider = provider
+        self.url, self.model, self.key_name = self.ENDPOINTS[provider]
+        self.model = (os.environ.get("REDWATER_HOSTED_MODEL")
+                      or os.environ.get("REDWATER_LLM_MODEL") or self.model)
+
+    def _order(self) -> list[str]:
+        """The selected provider first, then any other provider whose key is configured.
+
+        Two models beat a nicer error: when the first is rate limited the reply still
+        comes from a real model, and the reply names which one wrote it.
+        """
+        first = self.provider
+        rest = [p for p in ("groq", "sarvam")
+                if p != first and os.environ.get(self.ENDPOINTS[p][2])]
+        return [first] + rest
+
+    def _reply_text(self, system: str, user: str, max_tokens: int) -> str:
+        """Try each configured provider once; only raise when every one of them failed."""
+        first, last = self.provider, None
+        for provider in self._order():
+            if provider != self.provider:
+                self._select(provider)
+            try:
+                text = self._reply_one(system, user, max_tokens)
+            except Exception as exc:   # a 429, a timeout, a bad shape: try the next model
+                last = exc
+                log.warning("hosted provider failed: provider=%s error=%s: %s",
+                            provider, type(exc).__name__, exc)
+                continue
+            self.answered_by = provider
+            return text
+        self._select(first)          # status() keeps reporting the configured provider
+        raise last if last is not None else _Failure("error")
+
+    def respond(self, instruction: str, summary: Summary | None = None) -> Reply:
+        self.answered_by = None
+        reply = super().respond(instruction, summary)
+        if self.answered_by and not reply.fallback:
+            reply.provider = self.answered_by
+        return reply
 
     def _call(self, system: str, user: str, max_tokens: int) -> str:
         key = os.environ.get(self.key_name, "")
@@ -440,7 +485,7 @@ class HostedBrain(ChatBrain):
 
     MAX_TOOL_ROUNDS = 3
 
-    def _reply_text(self, system: str, user: str, max_tokens: int) -> str:
+    def _reply_one(self, system: str, user: str, max_tokens: int) -> str:
         """Ask the model, run any tools it calls, and ask again with the results.
 
         Every call is bounded: at most MAX_TOOL_ROUNDS model turns, and each tool has
