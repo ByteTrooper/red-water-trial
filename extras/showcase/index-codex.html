@@ -185,7 +185,7 @@
 <tr><td><code>REDWATER_STT</code></td><td>default faster-whisper; <code>sherpa</code>, <code>vosk</code>, <code>whispercpp</code></td></tr>
 <tr><td><code>REDWATER_TTS</code></td><td>Device server default is browser speech. The combined preview accepts <code>--voice espeak</code>, <code>piper</code> or <code>browser</code>.</td></tr>
 <tr><td><code>REDWATER_DB</code></td><td>SQLite metrics (WAL, one writer thread); default JSONL</td></tr>
-<tr><td><code>REDWATER_CORE=rust</code></td><td>Rust frame core: 41.6 &micro;s vs 1.54 &micro;s per frame (agent report)</td></tr></table></div>
+<tr><td><code>REDWATER_CORE=rust</code></td><td>Rust frame core: optional, built from <code>rust/</code>; not measured here</td></tr></table></div>
 </details>
 </section>
 <section id="harness">
@@ -207,7 +207,7 @@
 <section id="results"><h2>Test results<span>.</span></h2><p class="sub">Laptop simulations only. In the tuned room the detector caught 9 of 9 interruptions. On a first reply with equally loud echo, playback alone caused 4 false stops in 9 trials. These are detector results, not Pi speaker timings.</p>
 <h3>Speech-to-text word error (%), 100-clip samples; lower is better</h3>
 <div id="wer"></div>
-<p class="cap">LibriSpeech test-clean (2,620 clips, corpus not shipped in this repo, recorded in <code>evidence.md</code>): faster-whisper tiny.en 6.7%, median 0.067x real time. Sherpa 20M streaming was far worse (27%), so it is an option, not the default. (An earlier 81.8% claim for it was overturned by this measurement.)</p>
+<p class="cap">LibriSpeech test-clean (2,620 clips, corpus not shipped in this repo, recorded in <code>evidence.md</code>): faster-whisper tiny.en 6.7%, median 0.067x real time. Sherpa 20M streaming was far worse (27%), so it is an option, not the default.</p>
 <h3>Wake gate on spoken audio (Piper voices + real LibriSpeech room talk)</h3>
 <div id="wake"></div>
 <p class="cap">Earlier laptop run. Some calls became “watermark” or “great water”. The current text gate rejects “fed water” and “red later”. Sound-based detection is still future work.</p>
@@ -363,8 +363,8 @@ http://127.0.0.1:8795/</pre>
 <div class="grid g2">
 <div class="card"><h3 style="margin-top:0">Quality</h3><ul><li>Sound-based wake matching to reject near-misses</li><li>First-reply echo: residual suppressor, drift tracking, AEC3, play-back reference</li><li>Stream frames into sherpa/Moonshine for end-of-utterance, plus Smart Turn</li><li>Check real talk-over timing with the Pi speaker and microphone</li></ul></div>
 <div class="card"><h3 style="margin-top:0">Device-ready</h3><ul><li>Hardware-abstraction layer: fake and real mic, speaker, GPIO, LED</li><li>I2S mic and amp bring-up on the Pi 5 (lgpio, not RPi.GPIO)</li><li>Real Pi 5 timings: ask the company whether the test device is still available</li><li>Fill the empty device rows in <code>evidence.md</code></li></ul></div>
-<div class="card"><h3 style="margin-top:0">Trial deliverables</h3><ul><li>Overnight unattended run (needs go)</li><li>Looms: show a failure; "caught an error" candidates: simulator wait, wake gate two-error bug, the 81.8% sherpa claim, a double-feed bug in my own echo test</li><li>One-page diagram, "what you used" (several rows TBD)</li><li>Agreement dates and signature; MustMate tracked hours</li></ul></div>
-<div class="card"><h3 style="margin-top:0">Hygiene</h3><ul><li>PR from <code>all-in-one</code> to <code>main</code></li><li>No scratch notes, test scripts or audio in the repo</li><li>Stop <code>redwater-pi*</code> containers when done; ARM64 binfmt lasts until reboot</li></ul></div></div>
+
+</div>
 </section>
 <section id="providers"><h2>What is behind the page</h2>
 <p class="sub">Every implementation in this build, not only the one that is switched on. Nothing is hidden because it does not work: each one says whether it is available on this server, the server's own reason when it is not, and what it would cost. Selecting one switches it for this session; if the server refuses, its exact error is shown below and nothing changes.</p>

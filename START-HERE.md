@@ -13,7 +13,7 @@ screen. Everything else is linked from the bottom.
    ```
    Keys are optional. With none set the product runs on the local path and `make providers`
    says which ones are missing instead of failing.
-2. **Start the MustMate timer** when work starts. Their rule: 45% activity minimum while
+2. **Start the client's time tracker** when work starts. Their rule: 45% activity minimum while
    tracked, and nothing automated may touch that app.
 3. **Onboarding call.** The two things to get: the Pi's AnyDesk ID (take theirs, connect
    out; do not send your own), and whether the repo link and the Looms go before or after

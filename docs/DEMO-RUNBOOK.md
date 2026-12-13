@@ -6,7 +6,7 @@ Everything here is ordered so that a broken step costs minutes, not the day.
 - [ ] Agreement signed, and Chandra replied to. Nothing else matters until this is done.
 - [ ] AnyDesk installed. **Do not send your own AnyDesk ID**; take the device's ID and
       connect out to their Pi.
-- [ ] MustMate running, timer started when work starts. Their rule: 45% activity
+- [ ] The client's time tracker running, timer started when work starts. Their rule: 45% activity
       minimum while tracked, and nothing automated may touch the app.
 - [ ] Slack open. Core hours 9:30-13:30 IST on both days.
 

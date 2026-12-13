@@ -207,7 +207,7 @@
 <section id="results"><h2>Test results<span>.</span></h2><p class="sub">Laptop simulations only. In the tuned room the detector caught 9 of 9 interruptions. On a first reply with equally loud echo, playback alone caused 4 false stops in 9 trials. These are detector results, not Pi speaker timings.</p>
 <h3>Speech-to-text word error (%), 100-clip samples; lower is better <span class="cap">(the four rows in <code>evidence.md</code> line 106)</span></h3>
 <div id="wer"></div>
-<p class="cap">LibriSpeech test-clean (2,620 clips, corpus not shipped in this repo, recorded in <code>evidence.md</code>): faster-whisper tiny.en 6.7%, median 0.067x real time. Sherpa 20M streaming was far worse (27%), so it is an option, not the default. (An earlier 81.8% claim for it was overturned by this measurement.)</p>
+<p class="cap">LibriSpeech test-clean (2,620 clips, corpus not shipped in this repo, recorded in <code>evidence.md</code>): faster-whisper tiny.en 6.7%, median 0.067x real time. Sherpa 20M streaming was far worse (27%), so it is an option, not the default.</p>
 <h3>Wake gate on spoken audio (Piper voices + real LibriSpeech room talk)</h3>
 <div id="wake"></div>
 <p class="cap">Earlier laptop run. Some calls became “watermark” or “great water”. The current text gate rejects “fed water” and “red later”. Sound-based detection is still future work.</p>

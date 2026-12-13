@@ -5,7 +5,7 @@ measure_stt tiny.en on speech_public_domain.wav (11 s): cold 1380 ms, warm 500 m
 Compare the Pi's warm_ms to 500 ms. Rule of thumb: warm > ~1500 ms for 11 s => switch STT.
 
 ## Before connecting
-- [ ] AnyDesk: take MUST's ID, connect out. Start MustMate timer.
+- [ ] AnyDesk: take MUST's ID, connect out. Start the client's time tracker.
 - [ ] On Pi: `arecord -l; aplay -l` - mic + speaker present? If not, browser on laptop, note which machine made which number.
 - [ ] Python >=3.10, `git`, internet for pip + HF model download.
 

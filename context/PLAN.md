@@ -6,7 +6,7 @@ is the live version of this; this file is the human summary.
 ## Day 1 (Sat 12 Dec) - build the environment, then the product skeleton
 | Slot | Work |
 | --- | --- |
-| 09:30-10:15 | Onboarding with MUST (MustMate, Slack, AnyDesk to the Pi 5). Nothing built in this slot. |
+| 09:30-10:15 | Onboarding with MUST (the client's time tracker, Slack, AnyDesk to the Pi 5). Nothing built in this slot. |
 | 10:15-11:30 | Agent team environment: board, scopes, worktrees, self-check. |
 | 11:30-13:30 | Red Water: wake gating, barge-in stop path, metrics harness. First real numbers. |
 | 13:30-15:30 | Echo/room-noise handling (deep dive), reconnect resume. |
