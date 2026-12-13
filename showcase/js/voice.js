@@ -14,7 +14,7 @@
   const engineNames={rules:'Rules',ollama:'Ollama',hosted:'Hosted API'};
   const phases={off:'Mic off',connecting:'Connecting',permission:'Allow microphone',idle:'Asleep · say “Red Water”',
     listening:'Listening',transcribing:'Transcribing',thinking:'Thinking',speaking:'Speaking',
-    interrupted:'Interrupted',approval:'Check the task',disconnected:'Disconnected',retrying:'Reconnecting'};
+    interrupted:'Interrupted',approval:'Check the task',disconnected:'Disconnected',busy:'Demo busy',expired:'Session idle',retrying:'Reconnecting'};
   let socket,connecting,stream,worklet,context,micSource,player,synth,request,idleTimer,startTimer;
   let cid=crypto.randomUUID(),epoch=0,generation=0,playing=false,speaking=false,quiet=0,count=0,lead=[];
   let pending,executed,turns=[],source='',lastEnd=0,lastVoice=0,adaptive=false,clips=false;
@@ -50,12 +50,12 @@
   const phase=name=>{
     const item=$('#voice-phase');
     item.dataset.s=name;item.textContent=phases[name];
-    $('#retry-conn').hidden=name!=='disconnected';
+    $('#retry-conn').hidden=!['disconnected','busy','expired'].includes(name);
   };
   function connection(state){
     const item=$('#connection');
     item.dataset.state=state;
-    item.textContent={idle:'Connects on first use',connecting:'Connecting…',offline:'Service offline',
+    item.textContent={idle:'Connects on first use',connecting:'Connecting…',offline:'Service offline',busy:'Link in use',expired:'Session idle',
       online:review?'Review server online':'Voice service online'}[state];
   }
   function send(type,fields={}){
@@ -356,7 +356,14 @@
         clearTimeout(timer);reject(Error('Voice service disconnected'));
         if(socket!==ws)return;
         connecting=socket=null;ready=false;confirmed=null;
-        stopMic();stopAudio();cancelUpload();actions();renderEngine();connection('offline');phase('disconnected');
+        stopMic();stopAudio();cancelUpload();actions();renderEngine();
+        if(event.code===1013){
+          connection('busy');phase('busy');status('This link is in use. Try again in a minute.');return;
+        }
+        if(event.code===4001){
+          connection('expired');phase('expired');status('The connection went idle. Retry when you are ready.');return;
+        }
+        connection('offline');phase('disconnected');
         status(reason||(review?'Session ended. Retry or reload to sign in again.':
           mode?'Voice service disconnected. Retry to resume.':'Cannot reach the voice service on port '+svc+'. Retry or use Guided simulation.'));
       };

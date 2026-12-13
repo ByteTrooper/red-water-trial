@@ -80,12 +80,21 @@ def page(site: Path, mode: str):
     return html, assets, " ".join(hashes)
 
 
+# Room for the presenter and a few reviewers on one link, without removing the global ceiling.
+SHARED_DEMO_SOCKETS = 4
+REVIEWER_SOCKETS = 2
+TOTAL_SOCKETS = 8
+SHARED_IDLE_SECONDS = 120
+BUSY_CLOSE_CODE = 1013
+IDLE_CLOSE_CODE = 4001
+
+
 class SharedReviewer:
     """The one identity a shared-login deployment has.
 
     Review mode expects a reviewer on the socket scope. With one shared credential there
-    is exactly one, and naming it keeps every per-reviewer limit in place: two sockets
-    at a time, a frame budget, a 16 KB message cap and a half-hour ceiling.
+    is exactly one. It has a shared-demo cap and an idle timeout as well as the
+    shared frame, message size and lifetime limits.
     """
 
     subject = "demo"
@@ -195,8 +204,14 @@ class Pilot:
 
     async def _review_socket(self, scope, receive, send, identity):
         who = identity.subject
-        if self.connected.get(who, 0) >= 2 or sum(self.connected.values()) >= 8:
-            await send({"type": "websocket.close", "code": 1013})
+        shared = isinstance(identity, SharedReviewer)
+        limit = SHARED_DEMO_SOCKETS if shared else REVIEWER_SOCKETS
+        if self.connected.get(who, 0) >= limit or sum(self.connected.values()) >= TOTAL_SOCKETS:
+            # The caller has already passed authentication and origin checks. Accept only
+            # to deliver a browser-readable busy close, not to start an app session.
+            await receive()
+            await send({"type": "websocket.accept"})
+            await send({"type": "websocket.close", "code": BUSY_CLOSE_CODE, "reason": "Demo busy"})
             return
         self.connected[who] = self.connected.get(who, 0) + 1
         until = min(identity.expires - time.time(), 1800)
@@ -205,7 +220,11 @@ class Pilot:
 
         async def limited():
             nonlocal budget, last
-            message = await receive()
+            try:
+                message = await asyncio.wait_for(receive(), SHARED_IDLE_SECONDS) if shared else await receive()
+            except asyncio.TimeoutError:
+                await send({"type": "websocket.close", "code": IDLE_CLOSE_CODE, "reason": "Session idle"})
+                return {"type": "websocket.disconnect", "code": IDLE_CLOSE_CODE}
             if message["type"] == "websocket.receive":
                 now = time.monotonic()
                 budget = min(256.0, budget + (now - last) * 160) - 1

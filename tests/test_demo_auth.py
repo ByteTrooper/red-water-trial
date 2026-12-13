@@ -275,3 +275,44 @@ def test_readiness_is_not_behind_the_login():
     asyncio.run(Readiness(App(), Config.load(), review=False)(scope, None, send))
     assert sent[0]["status"] == 200
     assert b"components" in sent[1]["body"]
+
+
+def test_shared_demo_busy_close_is_readable_and_capacity_is_released(client):
+    from contextlib import ExitStack
+
+    from redwater.pilot import BUSY_CLOSE_CODE, SHARED_DEMO_SOCKETS
+
+    path = "wss://demo.example.org/ws"
+    headers = {"origin": ORIGIN, "authorization": LOGIN}
+    with ExitStack() as remaining:
+        for i in range(SHARED_DEMO_SOCKETS - 1):
+            socket = remaining.enter_context(client.websocket_connect(path, headers=headers))
+            socket.send_json({"type": "hello", "client_id": f"remaining-{i}"})
+            assert socket.receive_json()["type"] == "ready"
+        with client.websocket_connect(path, headers=headers) as last:
+            last.send_json({"type": "hello", "client_id": "close-this"})
+            assert last.receive_json()["type"] == "ready"
+            with client.websocket_connect(path, headers=headers) as busy:
+                with pytest.raises(WebSocketDisconnect) as refused:
+                    busy.receive_json()
+                assert refused.value.code == BUSY_CLOSE_CODE
+        with client.websocket_connect(path, headers=headers) as retry:
+            retry.send_json({"type": "hello", "client_id": "retry"})
+            assert retry.receive_json()["type"] == "ready"
+
+
+def test_shared_demo_idle_expires_without_application_messages(client, monkeypatch):
+    from redwater import pilot
+
+    monkeypatch.setattr(pilot, "SHARED_IDLE_SECONDS", 0.12)
+    path = "wss://demo.example.org/ws"
+    headers = {"origin": ORIGIN, "authorization": LOGIN}
+    with client.websocket_connect(path, headers=headers) as socket:
+        socket.send_json({"type": "hello", "client_id": "idle"})
+        assert socket.receive_json()["type"] == "ready"
+        with pytest.raises(WebSocketDisconnect) as closed:
+            socket.receive_json()
+        assert closed.value.code == pilot.IDLE_CLOSE_CODE
+    with client.websocket_connect(path, headers=headers) as again:
+        again.send_json({"type": "hello", "client_id": "next"})
+        assert again.receive_json()["type"] == "ready"

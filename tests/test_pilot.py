@@ -155,9 +155,10 @@ def test_two_reviewers_cannot_inherit_each_others_session_even_with_same_id(app,
 def test_review_disallows_diagnostic_events_and_limits_sockets(app, login):
     with TestClient(app, base_url=ORIGIN) as client, connect(client, login()) as ws:
         hello(ws)
-        with connect(client, login()):
-            with pytest.raises(WebSocketDisconnect), connect(client, login()):
-                pytest.fail("third connection")
+        with connect(client, login()), connect(client, login()) as extra:
+            with pytest.raises(WebSocketDisconnect) as caught:
+                extra.receive_json()
+            assert caught.value.code == 1013
         ws.send_json({"type": "heard", "sentence": "do not log"})
         with pytest.raises(WebSocketDisconnect):
             ws.receive_json()
