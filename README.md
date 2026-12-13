@@ -1,5 +1,10 @@
 # Red Water - one person working like a team
 
+## Demo
+
+[Watch the demo](docs/media/2-red-water-demo.mp4) - 65 seconds, captions burned in. Every frame of product footage is the live page at https://redwater-hosted.onrender.com on build 96cb680, captured in one continuous take. The closing numbers slide is rendered, and each figure on it names the log file it came from.
+
+
 ## The hosted demo, and what it cannot do
 
 The demo is at https://redwater-hosted.onrender.com. It runs on a free tier: one small
