@@ -39,13 +39,14 @@ from redwater.config import Config
 from redwater.metrics import Metrics, Row
 from redwater.session import Session
 from redwater.stt import Stt, local_available
+from redwater.summary import meeting_notes
 from redwater.tts import Tts
 from redwater.turns import AudioTurn
 
 WEB = Path(__file__).parent / "web"
 REVIEW_EVENTS = frozenset({
     "hello", "brain", "audio", "speech_end", "button", "text", "first_audio", "speech_done",
-    "stop_ack", "approve", "reject", "undo", "idle", "clear", "discard_audio",
+    "stop_ack", "approve", "reject", "undo", "idle", "clear", "discard_audio", "recap",
 })
 
 
@@ -175,6 +176,7 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                 ep = None
         turn = AudioTurn(transcribe, ep)
         has_audio = False
+        guard = None
 
         def now_ms(t_client: float | None = None) -> float:
             # trust the client's clock when it sends one: the client is where the
@@ -289,12 +291,14 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                         "llm": getattr(session.brain, "engine", "rules"), "tts": "browser" if tts_note else cfg.tts,
                         "wake_phrase": cfg.wake_phrase, "tts_note": tts_note,
                         "stt_note": stt_note, "resumed_session": resumed,
-                        "endpoint": "server" if ep else "browser", "clip_upload": True,
-                        "actions": {a.state: a.as_dict() for a in session.tools.actions.values()
-                                    if a.state in ("proposed", "executed")},
+                        "endpoint": "server" if ep else "browser", "clip_upload": True, "meeting_notes": True,
+                        "actions": session.visible_actions(),
                         "review": review}))
                     if resumed:
                         await emit(session.on_resume())
+                elif kind == "recap":
+                    groups = await asyncio.to_thread(meeting_notes, list(session.brain.turns))
+                    await sock.send_json({"type": "recap", "groups": groups})
                 elif kind == "clear":
                     cleared = True
                     await sock.close(code=1000)
@@ -314,6 +318,14 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                     app.state.frames += 1
                     has_audio = True
                     playing = bool(msg.get("playing"))
+                    if playing and ref and msg.get("browser_aec") is True:
+                        if guard is None:
+                            from redwater.aec import PlaybackGuard
+                            guard = PlaybackGuard()
+                        pcm = guard.process(pcm, ref)
+                        ref = b""
+                    else:
+                        guard = None
                     events = session.on_frame(pcm, playing, now_ms(msg.get("t")), ref)
                     await emit(events)
                     try:
@@ -336,6 +348,7 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                 elif kind == "first_audio":
                     await emit(session.on_first_audio(now_ms(msg.get("t"))))
                 elif kind == "stop_ack":
+                    guard = None
                     await emit(session.on_stop_ack(now_ms(msg.get("t"))))
                 elif kind == "button":
                     await emit(session.on_button(now_ms()))
@@ -389,6 +402,7 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                         note="heard test"))
                     await sock.send_text(json.dumps({"type": "heard_recorded"}))
                 elif kind == "speech_done":
+                    guard = None
                     await emit(session.on_speech_done(now_ms(msg.get("t"))))
                 elif kind == "idle":
                     await emit(session.on_idle_timeout(now_ms(msg.get("t"))))

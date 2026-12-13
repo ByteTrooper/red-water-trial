@@ -58,3 +58,16 @@ def test_the_owner_is_not_part_of_the_title():
     assert reply.tool_call is not None
     assert reply.tool_call["args"]["title"].lower() == "send the deck"
     assert reply.tool_call["args"]["owner"] == "Ana"
+
+
+def test_undo_neither_erases_later_tasks_nor_restores_removed_ones():
+    tools = MockTools()
+    first, second, third = [tools.propose("create_followup", title=name) for name in ("a", "b", "c")]
+    tools.approve(first.id)
+    tools.approve(second.id)
+    tools.undo(first.id)
+    assert [task["title"] for task in tools.tasks] == ["b"]
+    tools.approve(third.id)
+    assert len({task["id"] for task in tools.tasks}) == 2
+    tools.undo(second.id)
+    assert [task["title"] for task in tools.tasks] == ["c"]

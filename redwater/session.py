@@ -164,6 +164,7 @@ class Session:
 
     def on_stop_ack(self, t_ms: float) -> list[dict]:
         """The client says the speaker is actually quiet. This is the stop time."""
+        self.detector.observe(0.0, False, t_ms)
         if self._t_cut_in is None:
             return []
         stop_ms = max(0.0, t_ms - self._t_cut_in)
@@ -186,6 +187,8 @@ class Session:
 
     def on_speech_done(self, t_ms: float = 0.0) -> list[dict]:
         """The speaker went quiet on its own. The device stays awake, listening."""
+        # A quiet browser may send no mic frames between two consecutive replies.
+        self.detector.observe(0.0, False, t_ms)
         if self.state == SPEAKING:
             self.state = LISTENING
             self.pending.remaining = []
@@ -225,12 +228,16 @@ class Session:
         self.brain.router.current = name
         return [self._ev("persona", soul=name, t_ms=t_ms)]
 
+    def visible_actions(self) -> dict:
+        return {a.state: a.as_dict() for a in self.tools.actions.values()
+                if a.state in (PROPOSED, EXECUTED)}
+
     def on_approve(self, action_id: str, t_ms: float = 0.0) -> list[dict]:
         try:
             action = self.tools.approve(action_id)
         except (KeyError, ValueError) as exc:
             return [self._ev("error", message=str(exc))]
-        return [self._ev("tool_result", action=action.as_dict(), t_ms=t_ms),
+        return [self._ev("tool_result", action=action.as_dict(), actions=self.visible_actions(), t_ms=t_ms),
                 self._ev("speak", text=f"Done. {action.args.get('title', '')} is on the list. "
                                        "Say undo if that was wrong.", t_ms=t_ms)]
 
@@ -239,7 +246,7 @@ class Session:
             action = self.tools.reject(action_id)
         except (KeyError, ValueError) as exc:
             return [self._ev("error", message=str(exc))]
-        return [self._ev("tool_result", action=action.as_dict(), t_ms=t_ms),
+        return [self._ev("tool_result", action=action.as_dict(), actions=self.visible_actions(), t_ms=t_ms),
                 self._ev("speak", text="Cancelled. Nothing was written.", t_ms=t_ms)]
 
     def on_undo(self, action_id: str, t_ms: float = 0.0) -> list[dict]:
@@ -247,8 +254,8 @@ class Session:
             action = self.tools.undo(action_id)
         except (KeyError, ValueError) as exc:
             return [self._ev("error", message=str(exc))]
-        return [self._ev("tool_result", action=action.as_dict(), t_ms=t_ms),
-                self._ev("speak", text="Undone. The list is back to how it was.", t_ms=t_ms)]
+        return [self._ev("tool_result", action=action.as_dict(), actions=self.visible_actions(), t_ms=t_ms),
+                self._ev("speak", text="Undone. I removed that task.", t_ms=t_ms)]
 
     # --------------------------------------------------------------- internals
     def _spoken_verdict(self, said: str):

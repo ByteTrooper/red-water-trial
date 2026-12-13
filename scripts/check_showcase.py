@@ -94,6 +94,14 @@ class Browser:
         self.call("Page.addScriptToEvaluateOnNewDocument", source="""
           window.WebSocket=class extends WebSocket {
             constructor(...args){ super(...args);window.testSocket=this }
+            send(message){
+              const frame=JSON.parse(message);
+              if(frame.playing && frame.browser_aec && frame.ref &&
+                 frame.ref.length===frame.pcm.length && /[^A=]/.test(frame.ref)){
+                window.sawPlayback=true;
+              }
+              super.send(message);
+            }
           };
         """)
         self.call("Page.navigate", url=self.origin + "/")
@@ -145,6 +153,7 @@ def check_live(b):
     b.screenshot("recap")
     b.click("#silence")
     b.click("#make-recap")
+    b.wait("!!$('#insights').childElementCount")
     assert b.js("$('#insights').textContent.includes('Thursday')&&!$('#insights').textContent.includes('Red Water')")
     b.click(".examples button:nth-child(3)")
     b.wait("!$('#accept-action').hidden")
@@ -208,6 +217,19 @@ def check_reconnect(b):
     assert b.js("$('.assistant').textContent.includes('Ben')")
     b.click("#clear-live")
     print("PASS reconnect resumes meeting", flush=True)
+    b.click(".examples button:first-child")
+    b.wait("$('#reply-latency').textContent==='No reply'")
+    b.click("#make-recap")
+    b.wait("!!$('#insights').childElementCount")
+    assert b.js("$('#insights').textContent.includes('Ben')")
+    # Force a missed resume without waiting out the server retention window.
+    b.js("window.testSocket.send(JSON.stringify({type:'clear'}))")
+    b.wait("!$('#retry-conn').hidden")
+    b.click("#retry-conn")
+    b.wait("$('#local-message').textContent.includes('expired')")
+    assert b.js("!$('#chat-log').childElementCount&&!$('#insights').childElementCount")
+    b.click("#clear-live")
+    print("PASS expired session removes stale notes", flush=True)
 
 
 def check_microphone(b):
@@ -227,7 +249,10 @@ def check_microphone(b):
         b.click("#listen")
         b.wait("!$('#mic-indicator').hidden")
         b.wait("!!$('.assistant') && $('#reply-latency').textContent.includes('ms')", 24)
-        print("Fake microphone:", b.js("$('.chat-line.user').textContent"), flush=True)
+        heard = b.js("$('.chat-line.user').textContent")
+        assert heard.lower().count("red water") == 1, heard
+        print("Fake microphone:", heard, flush=True)
+        b.wait("window.sawPlayback===true")
         b.screenshot("microphone")
         b.click("#listen")
         b.wait("$('#mic-indicator').hidden")
@@ -243,7 +268,7 @@ def main():
     parser.add_argument("--chrome", type=int, default=9237)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--fake-mic", action="store_true",
-                        help="Only with isolated fake-device Chrome and a wake WAV")
+                        help="Use isolated fake-device Chrome with 1-wake-question.wav%%noloop")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     b = Browser(args.chrome, f"http://127.0.0.1:{args.port}", args.out)

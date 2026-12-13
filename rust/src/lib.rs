@@ -47,6 +47,11 @@ struct Detector {
     #[pyo3(get)]
     noise_floor: f64,
     history: VecDeque<f64>,
+    #[pyo3(get, set)]
+    warmup_frames: i64,
+    #[pyo3(get, set)]
+    warmup_boost: f64,
+    play_frames: i64,
     was_playing: bool,
     rise_start_ms: Option<f64>,
     over: i64,
@@ -62,10 +67,14 @@ impl Detector {
             while self.history.len() > 10 {
                 self.history.pop_front();
             }
+            self.play_frames = 0;
             self.over = 0;
             self.speaking = false;
         }
         self.was_playing = playing;
+        if playing {
+            self.play_frames += 1;
+        }
         self.history.push_back(rms);
         if self.history.len() > 50 {
             self.history.pop_front();
@@ -74,7 +83,7 @@ impl Detector {
         let mut base: Vec<f64> = self.history.iter().take(self.history.len() - 2.min(self.history.len())).copied().collect();
         base.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
         self.noise_floor = if base.is_empty() { 0.004 } else { base[base.len() / 2] };
-        let effective = if base.len() < 8 {
+        let mut effective = if base.len() < 8 {
             (self.threshold * 3.0).max(1.6 * self.noise_floor)
         } else if self.mode == "before" {
             self.threshold
@@ -82,6 +91,10 @@ impl Detector {
             self.threshold.max(1.6 * self.noise_floor)
         };
 
+        // Suppress the onset of our own playback while the echo path settles.
+        if playing && self.mode == "after" && self.play_frames <= self.warmup_frames {
+            effective = effective.max(self.threshold * self.warmup_boost);
+        }
         if rms > effective {
             if self.over == 0 {
                 self.rise_start_ms = Some(t_ms);
@@ -127,11 +140,13 @@ impl Detector {
 #[pymethods]
 impl Detector {
     #[new]
-    #[pyo3(signature = (threshold=0.020, hangover_frames=3, rise_frames=2, mode="after".to_string(), floor_window=50, floor_percentile=0.2, noise_floor=0.004))]
+    #[pyo3(signature = (threshold=0.020, hangover_frames=3, rise_frames=2, mode="after".to_string(), floor_window=50, floor_percentile=0.2, noise_floor=0.004, warmup_frames=14, warmup_boost=3.0))]
     fn new(threshold: f64, hangover_frames: i64, rise_frames: i64, mode: String,
-           floor_window: i64, floor_percentile: f64, noise_floor: f64) -> Self {
+           floor_window: i64, floor_percentile: f64, noise_floor: f64,
+           warmup_frames: i64, warmup_boost: f64) -> Self {
         let _ = (floor_window, floor_percentile); // unused in the Python reference too
         Detector { threshold, hangover_frames, rise_frames, mode, noise_floor,
+                   warmup_frames, warmup_boost, play_frames: 0,
                    history: VecDeque::new(), was_playing: false, rise_start_ms: None,
                    over: 0, quiet: 0, speaking: false, events: Vec::new() }
     }

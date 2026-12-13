@@ -17,3 +17,19 @@ The first live test should answer a small question. Can a reviewer, on a fresh b
 Run targeted regression tests after each change and repeat the browser and ARM64 checks against the final version. Use the same WAVs and engine settings on each side of a comparison. Collect real end-of-speech to playback and talk-over to silence separately. A quality regression blocks a speed change.
 
 Before a hosted session, choose a domain and an operator, agree on invited email addresses and what test material may be sent to the host. Rehearse with two separate browsers on the intended network. Use synthetic meeting content only. Stop the trial if a private route is accessible without sign-in, a session crosses identities, or a mock action runs before approval.
+
+## Current cycle status
+
+- **Baseline and loop:** implemented and regression-tested. Offline WER and wake replay numbers are recorded separately in [PILOT-RESULTS.md](PILOT-RESULTS.md).
+- **Accuracy:** command/context separation, conservative wake variants, question/negation exclusions, and approval/undo tests are in place. Acoustic and meeting test sets still need expansion.
+- **UI:** responsive showcase flow and browser smoke checks are complete at the four target widths. Real devices, assistive technology, and full browser diversity remain unverified.
+- **Pi compatibility:** ARM64 container smoke test and QEMU guest checks are complete. Neither is evidence of Pi 5 timing or physical audio behavior.
+- **Private review:** same-origin app and identity-assertion gate are implemented and integration-tested. Provider setup, hosted sign-in, public exposure, and invited reviewers are not done.
+- **Handoff:** reproduction notes and the hosted trial outline are in [PILOT-RESULTS.md](PILOT-RESULTS.md); the physical-board and hosted-session gates remain open.
+
+
+## Local follow-up
+
+The [latest replay and browser results](PILOT-RESULTS.md#playback-and-interruption-checks) cover playback reference capture, first-reply echo, reflected sound and clock mismatch. The spoken summary and live meeting notes share the same classification rules and meeting history. Reviewer tests cover expiry, invalid payloads and recap isolation. Both optional speech adapters passed independently. The Pi 3B guest passed the core session again and the ARM64 container passed a real wake WAV.
+
+The separate clock mismatch test still produced one false stop. Repeat with independent speakers and recorded room responses. Physical Pi 5 device tests, mobile browsers and screen reader checks remain open.

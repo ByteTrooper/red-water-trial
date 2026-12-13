@@ -41,3 +41,14 @@ def test_detector_identical(mode, seed):
         fired += a is not None
     assert py.events == rs.events
     assert fired > 0 or mode == "after"  # the sweep must exercise the firing path
+
+
+def test_onset_guard_resets_on_each_reply():
+    for cls in (PyDetector, rc.Detector):
+        detector = cls(warmup_frames=3, warmup_boost=2.0, rise_frames=1)
+        for _ in range(2):
+            for i in range(12):
+                detector.observe(0.001, False, i * 20)
+            for i in range(3):
+                assert detector.observe(0.03, True, 240 + i * 20) is None
+            assert detector.observe(0.03, True, 300)["t_ms"] == 300

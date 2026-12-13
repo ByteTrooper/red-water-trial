@@ -156,3 +156,24 @@ def test_question_about_a_task_never_proposes_one(session):
     events = session.on_transcript("Red Water, who owns the follow up for Ana?")
     assert "tool_proposal" not in types(events)
     assert not session.tools.tasks
+
+
+def test_spoken_undo_keeps_an_unrelated_proposal_visible(session):
+    session.on_button()
+    first = session.tools.propose("create_followup", title="send deck")
+    session.on_approve(first.id)
+    second = session.tools.propose("create_followup", title="share notes")
+    result = session.on_transcript("undo")[0]
+    assert result["actions"] == {"proposed": second.as_dict()}
+    session.on_approve(second.id)
+    session.on_undo(second.id)
+    assert not session.tools.tasks
+
+
+def test_consecutive_replies_restart_echo_guard_without_idle_audio(session):
+    silent, echo = bytes(1024), b"\x00\x05" * 512
+    for i in range(20):
+        assert not session.on_frame(silent, True, i * 32)
+    session.on_speech_done(640)
+    for i in range(4):
+        assert not session.on_frame(echo, True, 700 + i * 32)

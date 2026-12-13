@@ -173,3 +173,46 @@ def test_local_pilot_uses_loopback_without_external_identity(site):
                                       headers={"origin": "http://127.0.0.1:8795"}) as ws:
             ws.send_json({"type": "hello"})
             assert ws.receive_json()["type"] == "ready"
+
+
+def test_notes_are_scoped_and_exclude_the_request(app, login):
+    with TestClient(app, base_url=ORIGIN) as client:
+        with connect(client, login()) as ws:
+            hello(ws)
+            ws.send_json({"type": "text", "text": "Ana owns the budget. Red Water, recap."})
+            assert [ws.receive_json()["type"] for _ in range(4)] == ["wake", "thinking", "speak", "turn_timing"]
+            ws.send_json({"type": "recap"})
+            assert ws.receive_json()["groups"] == {"Follow-ups": ["Ana owns the budget"]}
+        with connect(client, login("two")) as ws:
+            hello(ws)
+            ws.send_json({"type": "recap"})
+            assert ws.receive_json()["groups"] == {}
+
+
+@pytest.mark.parametrize("binary", [True, False])
+def test_review_releases_socket_after_invalid_payload(app, login, binary):
+    with TestClient(app, base_url=ORIGIN) as client:
+        with connect(client, login()) as ws:
+            hello(ws)
+            if binary:
+                ws.send_bytes(b"invalid")
+            else:
+                ws.send_text(" " * 16385)
+            with pytest.raises(WebSocketDisconnect) as closed:
+                ws.receive_json()
+            assert closed.value.code == 1008
+        assert not app.connected
+
+
+def test_server_forgets_meeting_after_reconnect_window(app, login):
+    app.voice.state.cfg.session_buffer_s = 0.05
+    with TestClient(app, base_url=ORIGIN) as client:
+        with connect(client, login()) as ws:
+            hello(ws)
+            ws.send_json({"type": "text", "text": "We decided on Friday."})
+            assert ws.receive_json()["type"] == "ignored"
+        time.sleep(0.1)
+        with connect(client, login()) as ws:
+            assert not hello(ws)["resumed_session"]
+            ws.send_json({"type": "recap"})
+            assert ws.receive_json()["groups"] == {}

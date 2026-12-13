@@ -21,7 +21,9 @@ def _repo(tmp_path: Path) -> Path:
     return repo
 
 
-def test_a_healthy_repo_passes(tmp_path):
+def test_a_healthy_repo_passes(tmp_path, monkeypatch):
+    # The fixture describes a complete install; host optional packages vary.
+    monkeypatch.setattr(doctor, "_module", lambda _name: True)
     repo = _repo(tmp_path)
     (repo / "logs" / "checks" / "check-1.json").write_text(
         json.dumps({"ok": True, "summary": "lint=pass, test=pass, evals=pass"}))

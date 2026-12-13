@@ -1,12 +1,18 @@
 # What leaves the machine
 
-A reviewer should be able to answer this without reading the code.
+## Private pilot
+
+In review mode, microphone frames, uploaded clips and typed messages travel through the identity proxy to the review server. This includes room speech before the wake phrase. The server uses local recognition and rules. The browser holds a conversation view and the server holds meeting context and mock tasks in memory. A dropped connection normally allows 30 seconds to resume. Clear session removes the local view and requests server deletion. If disconnected, the server copy expires separately. Timing rows remain in `logs/pilot.jsonl` by default. Identity provider and proxy logs have separate retention settings. See [pilot operations](PILOT-RESULTS.md#rehearse-the-pilot).
+
+## Local device mode
+
+The following table assumes the browser and backend run on the same machine.
 
 | Path | Leaves the machine? | When |
 | --- | --- | --- |
 | Audio frames | no, by default | only if `REDWATER_STT` is `deepgram` or `sarvam` |
-| Transcript text | no, by default | only if `REDWATER_LLM` is `groq` or `sarvam` |
-| Reply text | no, by default | only if `REDWATER_TTS` is `sarvam` or `elevenlabs` |
+| Transcript text | no, by default | when a hosted engine or remote model server is selected |
+| Reply text | no, by default | with cloud speech adapters or a network-backed browser voice |
 | Metrics rows | never | they are written to `logs/metrics.jsonl` |
 
 The default stack is entirely local: the browser speaks, `faster-whisper` transcribes on

@@ -5,12 +5,10 @@ kept in memory. Nothing here touches a real company system: the point being show
 is the *permission* shape, not the integration.
 
 States: proposed -> approved -> executed -> undone, and proposed -> rejected.
-Undo restores the list to exactly what it was before the action, which is checked
-by comparing snapshots rather than trusting a delete.
+Undo removes only the task created by the approved action.
 """
 from __future__ import annotations
 
-import copy
 import itertools
 import time
 from dataclasses import dataclass, field
@@ -27,7 +25,6 @@ class Action:
     state: str = PROPOSED
     created_at: float = field(default_factory=time.time)
     history: list = field(default_factory=list)
-    snapshot: list = field(default_factory=list)
 
     def as_dict(self) -> dict:
         return {"id": self.id, "tool": self.tool, "args": self.args, "state": self.state,
@@ -48,6 +45,7 @@ class MockTools:
         self.tasks: list[dict] = []
         self.actions: dict[str, Action] = {}
         self._ids = itertools.count(1)
+        self._task_ids = itertools.count(1)
 
     # ---- proposal ------------------------------------------------------
     def propose(self, tool: str, **args) -> Action:
@@ -55,8 +53,7 @@ class MockTools:
             raise ValueError(f"unknown tool {tool!r}")
         if not args.get("title"):
             raise ValueError("create_followup needs a title")
-        action = Action(id=f"a{next(self._ids)}", tool=tool, args=args,
-                        snapshot=copy.deepcopy(self.tasks))
+        action = Action(id=f"a{next(self._ids)}", tool=tool, args=args)
         action.history.append({"at": time.time(), "state": PROPOSED})
         self.actions[action.id] = action
         return action
@@ -83,14 +80,14 @@ class MockTools:
         a = self._get(action_id)
         if a.state not in (EXECUTED, APPROVED):
             raise ValueError(f"{action_id} is {a.state}; nothing to undo")
-        self.tasks = copy.deepcopy(a.snapshot)
+        self.tasks[:] = [task for task in self.tasks if task.get("from_action") != a.id]
         a.state = UNDONE
         a.history.append({"at": time.time(), "state": UNDONE})
         return a
 
     # ---- internals -----------------------------------------------------
     def _execute(self, a: Action) -> Action:
-        self.tasks.append({"id": f"t{len(self.tasks) + 1}", "title": a.args["title"],
+        self.tasks.append({"id": f"t{next(self._task_ids)}", "title": a.args["title"],
                            "owner": a.args.get("owner"), "from_action": a.id})
         a.state = EXECUTED
         a.history.append({"at": time.time(), "state": EXECUTED})

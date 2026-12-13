@@ -51,3 +51,48 @@ class Aec:
         del self._m[:n * 2], self._r[:n * 2]
         out = [self.block(m[i:i + self.B], r[i:i + self.B]) for i in range(0, n, self.B)]
         return (np.clip(np.concatenate(out), -1, 1) * 32767).astype("<i2").tobytes() if out else b""
+
+
+class PlaybackGuard:
+    """Remove strongly correlated playback left after browser echo cancellation."""
+
+    def __init__(self):
+        self.history = np.zeros(2048)
+        self.offsets = []
+
+    def process(self, pcm: bytes, ref: bytes) -> bytes:
+        mic = np.frombuffer(pcm, "<i2").astype(float)
+        window = np.concatenate((self.history, np.frombuffer(ref, "<i2")))
+        self.history = window[-2048:].copy()
+        if len(mic) < 256 or not mic.any():
+            return pcm
+        # Search each frame independently so alignment can change during a reply.
+        energy = np.cumsum(np.r_[0., window * window])
+        power = energy[len(mic):] - energy[:-len(mic)]
+        clean = mic
+        # Reuse well-supported delays when a periodic vowel makes alignment ambiguous.
+        if self.offsets:
+            previous = np.column_stack([window[i:i + len(mic)] for i in self.offsets])
+            residual = mic - previous @ np.linalg.lstsq(previous, mic, rcond=1e-3)[0]
+            if residual @ residual < 0.6 * (mic @ mic):
+                clean = residual
+        paths, offsets = [], []
+        candidate = mic
+        # A strong reflection can remain after removing the direct path.
+        for _ in range(2):
+            dots = np.correlate(window, candidate, mode="valid")
+            score = dots * dots / np.maximum(power, 1.)
+            i = int(score.argmax())
+            if score[i] < 0.40 * (candidate @ candidate) or power[i] < len(mic) * 64**2:
+                break
+            offsets.append(i)
+            paths.append(window[i:i + len(mic)])
+            # Jointly fit both gains because delayed speech is often correlated.
+            basis = np.column_stack(paths)
+            gains = np.linalg.lstsq(basis, mic, rcond=1e-3)[0]
+            candidate = mic - basis @ gains
+        if candidate @ candidate < clean @ clean:
+            clean = candidate
+            if len(offsets) == 2 and clean @ clean < 0.02 * (mic @ mic):
+                self.offsets = offsets
+        return np.clip(np.rint(clean), -32768, 32767).astype("<i2").tobytes()

@@ -37,3 +37,19 @@ def test_no_decisions_in_negations_bare_agreement_or_questions():
     s = summarise([Turn("Ana", "Have we decided yet? We never agreed. Agreed. We disagreed.")])
     assert not s.decisions
     assert len(s.open_questions) == 1
+
+
+def test_notes_and_voice_agree_on_unpunctuated_questions_and_negations():
+    from redwater.summary import meeting_notes
+
+    turns = [Turn("Sam", "Have we decided yet. Ben won’t send the deck. We agreed to ship Friday. "
+                         "Ana owns the demo. We are blocked. Approve. Ana owns the demo.")]
+    notes = meeting_notes(turns)
+    spoken = summarise(turns)
+    assert notes["Decisions"] == ["We agreed to ship Friday"]
+    assert notes["Follow-ups"] == ["Ana owns the demo"]
+    assert notes["Open questions"] == ["Have we decided yet"]
+    assert notes["Risks & blockers"] == ["We are blocked"]
+    assert notes["Other notes"] == ["Ben won’t send the deck"]
+    assert spoken.actions == ["Sam: Ana owns the demo"]
+    assert spoken.decisions == ["Sam: We agreed to ship Friday"]
