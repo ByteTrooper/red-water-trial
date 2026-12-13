@@ -396,7 +396,13 @@ class HostedBrain(ChatBrain):
                 continue
             calls = message.get("tool_calls") or []
             if not calls:
-                return (message.get("content") or "").strip()
+                text = (message.get("content") or "").strip()
+                if text:
+                    return text
+                # an empty turn happens with reasoning models: ask once more, plainly
+                messages.append({"role": "user", "content":
+                                 "Answer the last instruction in one spoken sentence."})
+                continue
             messages.append({"role": "assistant", "content": message.get("content") or "",
                              "tool_calls": calls})
             for call in calls:
