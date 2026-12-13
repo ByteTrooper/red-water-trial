@@ -155,10 +155,47 @@ GROUND = (" How to answer. For a question about this meeting (a decision, an own
           "Keep it brief and spoken-friendly, and answer a direct question in the first sentence.")
 DIRECT = re.compile(r"^\s*(who|what|when|where|which|how many|how much|is|are|did|does|do)\b", re.I)
 
+class _ToolUseFailed(Exception):
+    """The provider rejected a tool call the model wrote in plain text."""
+
+    def __init__(self, name: str, args: dict):
+        super().__init__(name)
+        self.name = name
+        self.args = args
+
+
 class _Failure(Exception):
     def __init__(self, reason: str):
         super().__init__(reason)
         self.reason = reason
+
+
+def _tool_use_failure(raw: bytes):
+    """Groq rejects a tool call the model wrote as text: read the call out of the error."""
+    try:
+        payload = json.loads(raw.decode("utf-8", "replace"))
+    except Exception:
+        return None
+    err = payload.get("error") if isinstance(payload, dict) else None
+    if not isinstance(err, dict) or err.get("code") != "tool_use_failed":
+        return None
+    made = err.get("failed_generation") or ""
+    try:
+        call = json.loads(made) if isinstance(made, str) else made
+    except Exception:
+        return None
+    if not isinstance(call, dict):
+        return None
+    name = str(call.get("name") or call.get("tool") or "")
+    args = call.get("arguments") or call.get("parameters") or {}
+    if isinstance(args, str):
+        try:
+            args = json.loads(args)
+        except Exception:
+            args = {}
+    if not isinstance(args, dict):
+        args = {}
+    return _ToolUseFailed(name, args)
 
 
 def _reason(exc: Exception, local: bool) -> str:
@@ -347,7 +384,16 @@ class HostedBrain(ChatBrain):
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         last = ""
         for _ in range(self.MAX_TOOL_ROUNDS):
-            message = self._chat(messages, reg.schemas(), max_tokens)
+            try:
+                message = self._chat(messages, reg.schemas(), max_tokens)
+            except _ToolUseFailed as made:
+                entry = reg.call(made.name, made.args)
+                messages.append({"role": "user", "content":
+                                 f"(the tool {made.name} returned "
+                                 f"{'ok: ' if entry.ok else 'failed: '}{entry.result[:400]}. "
+                                 "Answer the question with that, or say what is missing.)"})
+                last = entry.result
+                continue
             calls = message.get("tool_calls") or []
             if not calls:
                 return (message.get("content") or "").strip()
@@ -383,7 +429,16 @@ class HostedBrain(ChatBrain):
         try:
             data = self._post(self.url, body, {"Authorization": f"Bearer {key}"})
         except urllib.error.HTTPError as exc:
-            log.warning("hosted request rejected: %s body=%s", exc, json.dumps(body)[:1200])
+            raw = b""
+            try:
+                raw = exc.read()
+            except Exception:
+                raw = b""
+            made = _tool_use_failure(raw)
+            if made is not None:
+                raise made from None
+            log.warning("hosted request rejected: %s body=%s raw=%s", exc,
+                        json.dumps(body)[:600], raw[:400].decode("utf-8", "replace"))
             raise
         return data["choices"][0]["message"] or {}
 

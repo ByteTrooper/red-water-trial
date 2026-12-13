@@ -106,6 +106,11 @@ class ToolCall:
                 "ms": round(self.ms, 1), "result": self.result[:300]}
 
 
+ALIASES = {"calculate": "calculator", "calc": "calculator", "math": "calculator",
+           "clock": "current_datetime", "time": "current_datetime", "date": "current_datetime",
+           "now": "current_datetime", "notes": "meeting_notes", "summary": "summarise_meeting"}
+
+
 class Registry:
     """The tools this build can actually run, plus a log of what it ran."""
 
@@ -124,7 +129,7 @@ class Registry:
             "Call this whenever the date or the time is asked for.",
             {"type": "object", "properties": {}, "required": []}, 2.0, self._now))
         self._add(Tool(
-            "calculate",
+            "calculator",
             "Evaluate an arithmetic expression exactly. Use this for any sum, percentage "
             "or comparison of numbers instead of working it out yourself.",
             {"type": "object",
@@ -162,6 +167,7 @@ class Registry:
         return list(self.tools)
 
     def call(self, name: str, args: dict) -> ToolCall:
+        name = ALIASES.get((name or "").strip().lower(), name)
         tool = self.tools.get(name)
         started = time.perf_counter()
         if tool is None:
