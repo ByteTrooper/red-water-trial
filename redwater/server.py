@@ -200,7 +200,7 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                 raise ValueError("Invalid time")
             return value
 
-        async def speak_streaming(ev: dict) -> bool:
+        async def speak_streaming(ev: dict):
             """Forward each chunk as it arrives, so the page starts on the first one.
 
             The first sentence of a reply opens the page's audio stream; every later
@@ -223,6 +223,7 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
 
             threading.Thread(target=worker, daemon=True, name="tts-stream").start()
             sent_any = False
+            first_chunk_at = None
             while True:
                 item = await queue.get()
                 if item is None:
@@ -233,6 +234,8 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                     ev["tts_error"] = f"{type(item).__name__}: {item}"
                     break
                 chunk, mime = item
+                if first_chunk_at is None:
+                    first_chunk_at = time.perf_counter()
                 if not sent_any and ev.get("seq", 0) == 0:
                     ev["audio"] = base64.b64encode(chunk).decode()
                     ev["mime"] = mime
@@ -243,7 +246,7 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                         "type": "audio_chunk", "mime": mime, "seq": ev.get("seq", 0),
                         "audio": base64.b64encode(chunk).decode()}))
                 sent_any = True
-            return sent_any
+            return sent_any, first_chunk_at
 
         async def speak_whole(ev: dict) -> float:
             """A provider that answers only when the clip is finished: one clip a sentence."""
@@ -310,17 +313,17 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                         if ev.get("seq", 0) > 0:  # the page logs the sentence it hears
                             await sock.send_text(json.dumps(
                                 {"type": "say", "text": ev.get("text", ""), "seq": ev["seq"]}))
-                        t0 = time.perf_counter()
                         if getattr(tts, "streaming", False):
-                            ok = await speak_streaming(ev)
+                            ok, chunk_at = await speak_streaming(ev)
                             streamed = streamed or ok
                             if not ok:  # no audio arrived: the page speaks it itself
                                 ev.pop("stream", None)
                                 await sock.send_text(json.dumps(ev))
                         else:
                             await speak_whole(ev)
-                        if first_audio is None:
-                            first_audio = (time.perf_counter() - t0) * 1000
+                            chunk_at = time.perf_counter()
+                        if first_audio is None and chunk_at is not None:
+                            first_audio = (chunk_at - t_start) * 1000
                     elif ev.get("type") != "speak_done":
                         # speak_done is bookkeeping for the session and the harness; the
                         # page already has every sentence and the audio_end that follows

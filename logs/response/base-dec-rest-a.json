@@ -1,0 +1,119 @@
+{
+  "label": "base-dec-rest-a",
+  "clip": "evals/audio/eval-set/question-decisions.wav",
+  "runs": [
+    {
+      "response_ms": 6180.4,
+      "brain": {
+        "engine": "hosted",
+        "used": "hosted",
+        "fallback_reason": null,
+        "tools": []
+      },
+      "transcript": "Redwater, give me the decisions, the owners and open questions.",
+      "reply": "**Decisions:** \u201cWe decided to move the launch to the second week of January.\u201d  \n**Owners:** \u201cAna will own the pricing page.\u201d  \n**Open questions:** None were raised in the transcript.",
+      "tts_ms": 5134.0,
+      "stt_ms": 594.4,
+      "brain_ms": 425.9,
+      "total_ms": 6174.6,
+      "events": [
+        "listening_done",
+        "transcript",
+        "wake",
+        "thinking",
+        "speak",
+        "turn_timing"
+      ]
+    },
+    {
+      "response_ms": 3805.1,
+      "brain": {
+        "engine": "hosted",
+        "used": "hosted",
+        "fallback_reason": null,
+        "tools": []
+      },
+      "transcript": "Redwater, give me the decisions, the owners and open questions.",
+      "reply": "Decisions: \u201cmove the launch to the second week of January.\u201d  \nOwners: \u201cAna will own the pricing page.\u201d  \nOpen questions: none were mentioned in the transcript.",
+      "tts_ms": 3094.6,
+      "stt_ms": 256.4,
+      "brain_ms": 434.9,
+      "total_ms": 3802.2,
+      "events": [
+        "listening_done",
+        "transcript",
+        "wake",
+        "thinking",
+        "speak",
+        "turn_timing"
+      ]
+    },
+    {
+      "response_ms": 5680.0,
+      "brain": {
+        "engine": "hosted",
+        "used": "hosted",
+        "fallback_reason": null,
+        "tools": []
+      },
+      "transcript": "Redwater, give me the decisions, the owners and open questions.",
+      "reply": "Decision: \u201cmove the launch to the second week of January.\u201d  \nOwner: \u201cAna will own the pricing page.\u201d  \nOpen questions: none mentioned in the transcript.",
+      "tts_ms": 4907.7,
+      "stt_ms": 236.3,
+      "brain_ms": 518.3,
+      "total_ms": 5676.8,
+      "events": [
+        "listening_done",
+        "transcript",
+        "wake",
+        "thinking",
+        "speak",
+        "turn_timing"
+      ]
+    }
+  ],
+  "response_ms": {
+    "n": 3,
+    "median": 5680.0,
+    "min": 3805.1,
+    "max": 6180.4,
+    "all": [
+      3805.1,
+      5680.0,
+      6180.4
+    ]
+  },
+  "tts_ms": {
+    "n": 3,
+    "median": 4907.7,
+    "min": 3094.6,
+    "max": 5134.0,
+    "all": [
+      3094.6,
+      4907.7,
+      5134.0
+    ]
+  },
+  "brain_ms": {
+    "n": 3,
+    "median": 434.9,
+    "min": 425.9,
+    "max": 518.3,
+    "all": [
+      425.9,
+      434.9,
+      518.3
+    ]
+  },
+  "stt_ms": {
+    "n": 3,
+    "median": 256.4,
+    "min": 236.3,
+    "max": 594.4,
+    "all": [
+      236.3,
+      256.4,
+      594.4
+    ]
+  }
+}

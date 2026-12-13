@@ -1,0 +1,191 @@
+{
+  "label": "branch-dec-a",
+  "clip": "evals/audio/eval-set/question-decisions.wav",
+  "runs": [
+    {
+      "response_ms": 1993.2,
+      "brain": {
+        "engine": "hosted",
+        "used": "hosted",
+        "fallback_reason": null,
+        "tools": []
+      },
+      "transcript": "Redwater, give me the decisions, the owners and open questions.",
+      "reply": "**Decisions:** \u201cWe decided to move the launch to the second week of January.\u201d  \n**Owners:** \u201cAna will own the pricing page.\u201d  \n**Open questions:** The meeting did not cover any open questions.",
+      "tts_ms": 3321.5,
+      "stt_ms": 580.3,
+      "brain_ms": 400.1,
+      "total_ms": 4302.6,
+      "events": [
+        "listening_done",
+        "transcript",
+        "wake",
+        "thinking",
+        "speak",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_end",
+        "turn_timing"
+      ]
+    },
+    {
+      "response_ms": 1615.7,
+      "brain": {
+        "engine": "hosted",
+        "used": "hosted",
+        "fallback_reason": null,
+        "tools": []
+      },
+      "transcript": "Redwater, give me the decisions, the owners and open questions.",
+      "reply": "Decisions: \u201cmove the launch to the second week of January.\u201d  \nOwners: \u201cAna will own the pricing page.\u201d  \nOpen questions: none were mentioned in the transcript.",
+      "tts_ms": 3066.0,
+      "stt_ms": 257.3,
+      "brain_ms": 257.0,
+      "total_ms": 3580.9,
+      "events": [
+        "listening_done",
+        "transcript",
+        "wake",
+        "thinking",
+        "speak",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_end",
+        "turn_timing"
+      ]
+    },
+    {
+      "response_ms": 2579.0,
+      "brain": {
+        "engine": "hosted",
+        "used": "hosted",
+        "fallback_reason": null,
+        "tools": []
+      },
+      "transcript": "Redwater, give me the decisions, the owners and open questions.",
+      "reply": "**Decisions:** \u201cWe decided to move the launch to the second week of January.\u201d  \n**Owners:** \u201cAna will own the pricing page.\u201d  \n**Open questions:** The meeting did not cover any open questions.",
+      "tts_ms": 3170.6,
+      "stt_ms": 269.5,
+      "brain_ms": 1320.8,
+      "total_ms": 4761.4,
+      "events": [
+        "listening_done",
+        "transcript",
+        "wake",
+        "thinking",
+        "speak",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_chunk",
+        "audio_end",
+        "turn_timing"
+      ]
+    }
+  ],
+  "response_ms": {
+    "n": 3,
+    "median": 1993.2,
+    "min": 1615.7,
+    "max": 2579.0,
+    "all": [
+      1615.7,
+      1993.2,
+      2579.0
+    ]
+  },
+  "tts_ms": {
+    "n": 3,
+    "median": 3170.6,
+    "min": 3066.0,
+    "max": 3321.5,
+    "all": [
+      3066.0,
+      3170.6,
+      3321.5
+    ]
+  },
+  "brain_ms": {
+    "n": 3,
+    "median": 400.1,
+    "min": 257.0,
+    "max": 1320.8,
+    "all": [
+      257.0,
+      400.1,
+      1320.8
+    ]
+  },
+  "stt_ms": {
+    "n": 3,
+    "median": 269.5,
+    "min": 257.3,
+    "max": 580.3,
+    "all": [
+      257.3,
+      269.5,
+      580.3
+    ]
+  }
+}

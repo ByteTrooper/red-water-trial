@@ -168,7 +168,7 @@ class Session:
         return [], instruction
 
     # ------------------------------------------------------- streaming a reply
-    SENTENCE_END = re.compile(r"[.!?][\"')\]]*\s")
+    SENTENCE_END = re.compile(r"[.!?][\"')\u2019\u201d\]]*\s")
     FIRST_SENTENCE_CHARS = 180
 
     @classmethod
@@ -246,6 +246,10 @@ class Session:
             # whatever was written but not yet spoken is what "go on" carries on with
             if tail:
                 self.pending.remaining = [tail] + list(self.pending.remaining)
+            # the rest of this reply was never generated, so a model that keeps its own
+            # memory must still know what it had already said when it is asked to go on
+            if said and hasattr(self.brain, "remember_reply"):
+                self.brain.remember_reply(" ".join(said))
             return
         self.pending.reply_text = " ".join(said)
         self.pending.remaining = []
