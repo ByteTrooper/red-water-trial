@@ -1,0 +1,16 @@
+name: arm64
+on:
+  push:
+    branches: [pilot-preview]
+  workflow_dispatch:
+jobs:
+  test:
+    # Native Arm64 server CPU, not a Raspberry Pi: shows dependency and test compatibility only.
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: python -m pytest tests -q -p no:cacheprovider
