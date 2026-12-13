@@ -11,6 +11,7 @@ time and appear in no reply, event or log.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import urllib.error
@@ -19,6 +20,8 @@ from dataclasses import dataclass, field
 
 from redwater import personas
 from redwater.summary import Summary, Turn, summarise
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -236,8 +239,10 @@ class ChatBrain(RulesBrain):
             return Reply(text, route.soul, engine=self.engine, used=self.engine, tools=fresh)
         except _Failure as exc:
             base.fallback = exc.reason
+            log.warning("brain fallback (%s): %s", self.engine, exc.reason)
         except Exception as exc:  # network, quota, shape: never crash the session
             base.fallback = _reason(exc, local=self.engine == "ollama")
+            log.warning("brain fallback (%s): %s: %s", self.engine, type(exc).__name__, exc)
         return base
 
     def _reply_text(self, system: str, user: str, max_tokens: int) -> str:

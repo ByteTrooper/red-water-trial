@@ -17,8 +17,8 @@ import datetime as dt
 import math
 import operator
 import time
-from dataclasses import dataclass, field
-from typing import Callable
+from collections.abc import Callable
+from dataclasses import dataclass
 
 MAX_EXPRESSION = 120
 
