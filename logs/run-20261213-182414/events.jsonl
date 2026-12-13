@@ -1,0 +1,10 @@
+{"event": "claim", "id": "t-99abce11", "owner": "openai-208", "files": ["docs/RUNBOOK.md"], "ts": 1797166454.6496031}
+{"event": "claim", "id": "t-915ba44a", "owner": "openai-800", "files": ["docs/ADR-002.md"], "ts": 1797166454.651616}
+{"event": "claim", "id": "t-cb818803", "owner": "openai-504", "files": ["docs/FAQ.md"], "ts": 1797166454.6526442}
+{"event": "finish", "id": "t-99abce11", "status": "review", "commit": "fd8fb66", "duration_s": 1.4, "check": "lint=pass, test=pass, evals=pass", "out_of_scope": [], "ts": 1797166470.038744}
+{"event": "claim", "id": "t-f717ec83", "owner": "openai-208", "files": ["tests/test_gate_demo.py"], "ts": 1797166470.0482585}
+{"event": "finish", "id": "t-cb818803", "status": "review", "commit": "03fca53", "duration_s": 1.9, "check": "lint=pass, test=pass, evals=pass", "out_of_scope": [], "ts": 1797166475.941685}
+{"event": "finish", "id": "t-915ba44a", "status": "review", "commit": "953e9f0", "duration_s": 2.1, "check": "lint=pass, test=pass, evals=pass", "out_of_scope": [], "ts": 1797166475.9417236}
+{"event": "finish", "id": "t-f717ec83", "status": "blocked", "commit": "", "duration_s": 0.0, "check": "lint=pass, test=pass, evals=pass", "out_of_scope": [], "ts": 1797166484.3590288}
+{"event": "claim", "id": "t-f717ec83", "owner": "openai-208", "files": ["tests/test_gate_demo.py"], "ts": 1797166484.3697011}
+{"event": "finish", "id": "t-f717ec83", "status": "blocked", "commit": "", "duration_s": 0.0, "check": "lint=pass, test=pass, evals=pass", "out_of_scope": [], "ts": 1797166494.4842002}

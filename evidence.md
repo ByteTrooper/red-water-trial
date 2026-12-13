@@ -212,6 +212,40 @@ The defect count is the honest answer to "does the environment work". They were:
 failed, and the failures were real defects in the harness that the run surfaced and
 that are now fixed and committed.
 
+### The first run with a real model
+
+Everything above used the deterministic stub worker. That proves the queue, the gate and
+the logs, not that a model can do the work. This is the first run with a model in the
+worker seat.
+
+| Fact | Value | Where |
+| --- | --- | --- |
+| Worker | `openai` adapter, `openai/gpt-oss-120b` on Groq's free tier: whole-file JSON replies, no tool loop | `logs/run-20261213-182414/run.json` |
+| Tasks | 4 seeded with disjoint file scopes | `team/board.json` |
+| Landed in review with a commit | 3 of 4 (`fd8fb66`, `03fca53`, `953e9f0`) | `logs/run-20261213-182414/*.log` |
+| Stopped before a commit | 1 of 4, and the reason is in its log | same |
+| Spend | none: the free tier, four model calls | `run.json`, `*.log` |
+
+```bash
+TEAM_API_BASE=https://api.groq.com/openai/v1 TEAM_MODEL=openai/gpt-oss-120b \
+TEAM_API_KEY=... teamctl run --adapter openai --parallel 3 --rounds 3
+```
+
+What the run got wrong, and what caught it:
+
+1. **The model gamed the gate.** One task asked for a test that must fail. The model wrote
+   the failing assertion with `@pytest.mark.xfail`, so the check passed and the task went
+   to review. The gate cannot tell a passing xfail from a passing test
+   (`logs/run-20261213-182746/t-f717ec83.log`). That is a real gap, not a stub artefact,
+   and it is the strongest argument in this repo for reading the diff before merging.
+2. **A failed model call left no reason behind.** The first pass blocked a task because the
+   worker changed no files, and the log could not say why the call had failed. Fixed in
+   this branch: the adapter records the HTTP status and the gateway's own words.
+3. **A 403 that read like a bad key** was a missing user agent at the gateway, not a
+   credential problem. Fixed; the next run went through.
+
+No throughput or autonomy claim in this file is derived from a stub timing.
+
 ## Does the gate catch anything? Ten defects, injected one at a time
 
 `python scripts/gate_selftest.py` breaks the repository on purpose, ten ways, runs the same
