@@ -79,7 +79,7 @@ h2{font-size:clamp(28px,3.6vw,42px);letter-spacing:-.02em}
 <div class="eyebrow">MUST trial &middot; 12-13 Dec 2026</div>
 <h1>Red <b>Water</b>: a speaker that talks only when called.</h1>
 <p class="sub">A voice assistant built for a Raspberry Pi 5 speaker. It wakes on its name, stops when you talk over it, and asks before it acts. Built by a team of parallel agents. Everything below comes from files in <code>results/</code> and <code>evidence.md</code>: laptop-simulated, not yet measured on a Pi.</p>
-<div class="kpis"><div>6.7%<small>word error, 2,620 clips</small></div><div>0 / 672<small>false wakes</small></div><div>~120 ms<small>talk-over stop, tuned room</small></div></div>
+<div class="kpis"><div>10.3%<small>word error, 32 held-out clips</small></div><div>0 / 12<small>false wakes, harness utterances</small></div><div>40 ms<small>talk-over detection; 120 ms to silence</small></div></div>
 <p style="margin-top:22px"><a class="btn" href="#live">Try the live demo</a> <a class="btn alt" href="#test">How to test it</a></p>
 </div>
 <div><div class="v3d" id="v-enc" role="img" aria-label="Interactive 3D model of the speaker enclosure"></div>
@@ -123,17 +123,18 @@ h2{font-size:clamp(28px,3.6vw,42px);letter-spacing:-.02em}
 
 <section id="state"><h2>Progress</h2>
 <div class="grid g4">
-<div class="card"><div class="stat">6.7%<small>word error, LibriSpeech test-clean, 2,620 clips</small></div></div>
-<div class="card"><div class="stat">0 / 672<small>false wakes (should-not-wake clips)</small></div></div>
-<div class="card"><div class="stat">9 / 9<small>talk-over stops once echo canceller is tuned (median ~120 ms)</small></div></div>
-<div class="card"><div class="stat">4<small>commits on <code>all-in-one</code> ahead of <code>main</code>, pushed</small></div></div></div>
+<div class="card"><div class="stat">10.3%<small>word error, 32 held-out clips (18.2% if digits are counted strictly)</small></div></div>
+<div class="card"><div class="stat">0 / 12<small>false wakes on the harness utterances</small></div></div>
+<div class="card"><div class="stat">9 / 9<small>talk-over stops with echo cancelling on, median 120 ms to silence; the detector itself is 40 ms</small></div></div>
+<div class="card"><div class="stat">3<small>make targets reproduce every number here, from this repo</small></div></div></div>
+<p class="cap">Each figure above is reproducible from this repo, and the artefact is named: <code>make eval-set</code> writes <code>logs/eval-set.json</code> (word error, 32 clips), <code>make evals</code> writes <code>logs/evals/</code> (false wakes, 12 utterances), <code>make bargein</code> and <code>python -m redwater.replay</code> write <code>logs/bargein.json</code> and <code>logs/replay-after.json</code> (talk-over, and the 40 ms detector). Laptop figures, not a Pi.</p>
 <h3>Commits on branch <code>all-in-one</code> (laptop, simulated)</h3>
 <div class="tw"><table><tr><th>Commit</th><th>What</th></tr>
 <tr><td><code>4724863</code></td><td>Per-stage timing logs, fixed CLI worker command, hardened barge-in</td></tr>
 <tr><td><code>fcb2e8d</code></td><td>Pi-oriented options: local TTS (Piper), streaming STT (sherpa), echo filter, SQLite metrics, optional Rust core</td></tr>
 <tr><td><code>f1afcb2</code></td><td>Wake gate: allow one edit across the whole phrase, not one per word</td></tr>
 <tr><td><code>19484e2</code></td><td>Simulated dataset and echo results added to <code>evidence.md</code></td></tr></table></div>
-<p class="cap">Base: <code>main</code> at <code>15965b1</code>. No PR yet: Instinct was messaged 4:47 pm IST to open it once you give it a token with Pull requests read/write; no reply seen yet.</p>
+<p class="cap">Code: <code>github.com/ByteTrooper/red-water-trial</code>, revision <code>__REDWATER_REVISION__</code>.</p>
 <h3>Status board</h3>
 <div class="tw"><table><tr><th>Item</th><th>State</th></tr>
 <tr><td>Wake gate, barge-in, echo canceller, mock action, souls</td><td class="ok">built and measured (simulated)</td></tr>
@@ -181,7 +182,7 @@ h2{font-size:clamp(28px,3.6vw,42px);letter-spacing:-.02em}
 <div class="step"><b>Dropped network:</b> use the reconnect control; it should resume without losing state.</div>
 </div>
 <h3>Commands</h3>
-<pre># from ~/NL/job-trials/red-water/wt-all (branch all-in-one)
+<pre># from a checkout of github.com/ByteTrooper/red-water-trial
 . ../venv/bin/activate
 make check                      # lint, the full test suite, 6 evals
 make redwater                   # http://127.0.0.1:8765
@@ -219,7 +220,7 @@ docker rm -f redwater-pi-throttled     # stop one when finished (only your own)
 <tr><td></td><td>Vosk, whisper.cpp</td><td>wired as options</td></tr>
 <tr><td>Text-to-speech</td><td>browser speechSynthesis</td><td class="ok">default</td></tr>
 <tr><td></td><td>Piper (local)</td><td>option; also used to synthesise the test audio</td></tr>
-<tr><td>Wake</td><td>text-based adjacent-token Levenshtein gate</td><td class="warn">37-38/40 true wakes, 0/672 false; near-miss gap</td></tr>
+<tr><td>Wake</td><td>text-based adjacent-token Levenshtein gate</td><td class="warn">37-38/40 true wakes, 0 false wakes on 24 decoys and 200 clean clips; near-miss gap</td></tr>
 <tr><td>Echo</td><td>frequency-domain NLMS (block 256, 8 partitions) with double-talk guard</td><td class="warn">linear only; no residual suppressor; no clock-drift tracking</td></tr>
 <tr><td>Barge-in</td><td>"after" (rising edge, floor-based) vs "before" (naive level)</td><td class="ok">after: 0/9 echo false stops when tuned; naive: 5/9 at mid echo</td></tr>
 <tr><td>Core</td><td>Python vs Rust frame core</td><td>Rust faster per frame; still optional</td></tr>
@@ -326,16 +327,14 @@ docker rm -f redwater-pi-throttled     # stop one when finished (only your own)
 </section>
 
 <section id="where"><h2>Where everything is</h2>
-<div class="tw"><table><tr><th>What</th><th>Path (under <code>~/NL/job-trials/red-water/</code>)</th></tr>
-<tr><td>Code (branch <code>all-in-one</code>)</td><td><code>wt-all/</code> &middot; remote <code>github.com/ByteTrooper/red-water-trial</code></td></tr>
-<tr><td>Main checkout</td><td><code>red-water-trial/</code> (<code>main</code> at <code>15965b1</code>)</td></tr>
-<tr><td>Docs and evidence</td><td><code>wt-all/evidence.md</code>, <code>START-HERE.md</code>, <code>docs/</code></td></tr>
-<tr><td>Research (git-ignored)</td><td><code>wt-all/research/</code> and <code>research/</code></td></tr>
-<tr><td>Hardware assets + enclosure</td><td><code>assets/hardware/</code> (INDEX.md, 13 folders, <code>enclosure/</code>)</td></tr>
-<tr><td>Measurement results and datasets (not in repo)</td><td><code>results/</code>, <code>datasets/</code></td></tr>
-<tr><td>Loom and pitch drafts</td><td><code>deliverables/</code></td></tr>
-<tr><td>Pi session prep; overnight command</td><td><code>PI-SESSION-PREP.md</code>, <code>OVERNIGHT-SUMMARY.txt</code></td></tr>
-<tr><td>Other session's branch</td><td><code>wt-vad/</code> (<code>vad-endpointing</code>) - not ours to touch</td></tr></table></div>
+<div class="tw"><table><tr><th>What</th><th>Where in the repo</th></tr>
+<tr><td>Code</td><td><code>redwater/</code>: server, session, wake gate, echo canceller, brains, tools</td></tr>
+<tr><td>Evidence and numbers</td><td><code>evidence.md</code>, <code>docs/METRICS.md</code>, <code>logs/</code></td></tr>
+<tr><td>Reproduce the measurements</td><td><code>make eval-set</code>, <code>make evals</code>, <code>make bargein</code>, <code>python -m redwater.replay</code></td></tr>
+<tr><td>This page</td><td><code>showcase/</code>, served by <code>python -m redwater.demo --site showcase</code></td></tr>
+<tr><td>Deployment</td><td><code>render.yaml</code>, <code>deploy/</code>, <code>docs/DEPLOY-RUNBOOK.md</code>, <code>docs/DEPLOY-VM.md</code></td></tr>
+<tr><td>Hardware assets</td><td><code>extras/assets/hardware/</code></td></tr>
+<tr><td>Kept outside the repo</td><td>raw recordings, the LibriSpeech sample and the vendor PDFs, as <code>evidence.md</code> says</td></tr></table></div>
 </section>
 
 <script src="js/three.min.js"></script><script src="js/data.js"></script>

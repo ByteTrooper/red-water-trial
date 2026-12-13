@@ -28,6 +28,9 @@ def page(site: Path, review: bool):
     if review:
         html = re.sub(r"<!-- local:start -->.*?<!-- local:end -->", "", html, flags=re.S)
     html = html.replace("<head>", f'<head><meta name="redwater-runtime" content="{mode}">', 1)
+    # The page states the revision it was built from. Reading that from the running
+    # server keeps it true, where a hand-typed commit only gets staler.
+    html = html.replace("__REDWATER_REVISION__", os.environ.get("REDWATER_REVISION", "unknown"))
     required = {*ASSET.findall(html), "js/mic-worklet.js", "img/enclosure_assembly.png"}
     assets = {}
     for name in required:

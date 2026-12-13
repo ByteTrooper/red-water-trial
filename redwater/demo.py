@@ -89,8 +89,10 @@ def main(argv=None) -> int:
         print(f"redwater demo: {exc}", file=sys.stderr)
         return 2
     # Metrics stamp rows with the commit; Render passes it, a local run can leave it out.
-    os.environ.setdefault(
-        "REDWATER_REVISION", (os.environ.get("RENDER_GIT_COMMIT") or "demo-unversioned")[:7])
+    os.environ.setdefault("REDWATER_REVISION", (
+        os.environ.get("RENDER_GIT_COMMIT")
+        or os.environ.get("RAILWAY_GIT_COMMIT_SHA")
+        or "demo-unversioned")[:7])
     os.environ.setdefault("HF_HUB_DISABLE_IMPLICIT_TOKEN", "1")
     cfg = Config(
         stt=os.environ.get("REDWATER_STT", "local"),

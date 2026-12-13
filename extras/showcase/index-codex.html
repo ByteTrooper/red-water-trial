@@ -35,7 +35,7 @@
 <label>Explode <input type="range" id="ex" min="0" max="60" value="0" aria-label="Explode the enclosure"></label>
 <button id="ax" type="button" aria-pressed="false">Auto explode</button></div></div></div>
 <div class="kpis"><div class="source"><b>Simulation results</b><small>Laptop-simulated.<br>Not measured on a Pi.</small></div>
-<div>6.7%<small>Word error · 2,620 clips</small></div><div>0 <em>/</em> 672<small>False wakes</small></div><div>~120 <em>ms</em><small>Talk-over detection · tuned room</small></div></div>
+<div>10.3%<small>Word error · 32 held-out clips</small></div><div>0 <em>/</em> 12<small>False wakes · harness utterances</small></div><div>40 <em>ms</em><small>Talk-over detection · median, 120 ms to silence</small></div></div>
 </header>
 <main>
 <section id="proto"><div class="eb">02 &nbsp;/&nbsp; Voice prototype</div><div class="demo-heading"><h2>Follow the signal<span>.</span></h2>
@@ -207,7 +207,7 @@
 <section id="results"><h2>Test results<span>.</span></h2><p class="sub">Laptop simulations only. In the tuned room the detector caught 9 of 9 interruptions. On a first reply with equally loud echo, playback alone caused 4 false stops in 9 trials. These are detector results, not Pi speaker timings.</p>
 <h3>Speech-to-text word error (%), 100-clip samples; lower is better</h3>
 <div id="wer"></div>
-<p class="cap">Full LibriSpeech test-clean (2,620 clips): faster-whisper tiny.en 6.7%, median 0.067x real time. Sherpa 20M streaming was far worse (27%), so it is an option, not the default. (An earlier 81.8% claim for it was overturned by this measurement.)</p>
+<p class="cap">LibriSpeech test-clean (2,620 clips, corpus not shipped in this repo, recorded in <code>evidence.md</code>): faster-whisper tiny.en 6.7%, median 0.067x real time. Sherpa 20M streaming was far worse (27%), so it is an option, not the default. (An earlier 81.8% claim for it was overturned by this measurement.)</p>
 <h3>Wake gate on spoken audio (Piper voices + real LibriSpeech room talk)</h3>
 <div id="wake"></div>
 <p class="cap">Earlier laptop run. Some calls became “watermark” or “great water”. The current text gate rejects “fed water” and “red later”. Sound-based detection is still future work.</p>
@@ -303,17 +303,17 @@ http://127.0.0.1:8795/</pre>
 </section>
 <section id="state"><h2>Build progress</h2><p>Audio results are laptop-simulated, not measured on a Pi.</p>
 <div class="grid g4">
-<div class="card"><div class="stat">6.7%<small>word error, LibriSpeech test-clean, 2,620 clips</small></div></div>
-<div class="card"><div class="stat">0 / 672<small>false wakes (should-not-wake clips)</small></div></div>
-<div class="card"><div class="stat">9 / 9<small>talk-over stops once echo canceller is tuned (median ~120 ms)</small></div></div>
-<div class="card"><div class="stat">4<small>commits on <code>all-in-one</code> ahead of <code>main</code>, pushed</small></div></div></div>
-<h3>Commits on branch <code>all-in-one</code> (laptop, simulated)</h3>
-<div class="tw"><table><tr><th>Commit</th><th>What</th></tr>
-<tr><td><code>4724863</code></td><td>Per-stage timing logs, fixed CLI worker command, hardened barge-in</td></tr>
-<tr><td><code>fcb2e8d</code></td><td>Pi-oriented options: local TTS (Piper), streaming STT (sherpa), echo filter, SQLite metrics, optional Rust core</td></tr>
-<tr><td><code>f1afcb2</code></td><td>Wake gate: allow one edit across the whole phrase, not one per word</td></tr>
-<tr><td><code>19484e2</code></td><td>Simulated dataset and echo results added to <code>evidence.md</code></td></tr></table></div>
-<p class="cap">Base: <code>main</code> at <code>15965b1</code>. No PR yet.</p>
+<div class="card"><div class="stat">10.3%<small>word error, 32 held-out clips (18.2% if digits are counted strictly)</small></div></div>
+<div class="card"><div class="stat">0 / 12<small>false wakes on the harness utterances</small></div></div>
+<div class="card"><div class="stat">9 / 9<small>talk-over stops with echo cancelling on, median 120 ms to silence; the detector itself is 40 ms</small></div></div>
+<div class="card"><div class="stat">3<small>make targets reproduce every number here, from this repo</small></div></div></div>
+<p class="cap">Each figure above is reproducible from this repo, and the artefact is named: <code>make eval-set</code> writes <code>logs/eval-set.json</code> (word error, 32 clips), <code>make evals</code> writes <code>logs/evals/</code> (false wakes, 12 utterances), <code>make bargein</code> and <code>python -m redwater.replay</code> write <code>logs/bargein.json</code> and <code>logs/replay-after.json</code> (talk-over, and the 40 ms detector). Laptop figures, not a Pi.</p>
+<h3>Where this came from</h3>
+<div class="tw"><table><tr><th>What</th><th>Where</th></tr>
+<tr><td>Code</td><td><code>github.com/ByteTrooper/red-water-trial</code></td></tr>
+<tr><td>Revision this page was built from</td><td><code>__REDWATER_REVISION__</code></td></tr>
+<tr><td>Measurements quoted above</td><td><code>evidence.md</code>, <code>logs/eval-set.json</code>, <code>logs/bargein.json</code>, <code>logs/replay-after.json</code></td></tr></table></div>
+<p class="cap">Branch names and local checkouts change; the revision above is read from the running server rather than typed in.</p>
 <h3>Status board</h3>
 <div class="tw"><table><tr><th>Item</th><th>State</th></tr>
 <tr><td>Meeting timer with approval and undo, typed recap and room check</td><td class="ok">Available in this browser showcase only</td></tr>
@@ -332,7 +332,7 @@ http://127.0.0.1:8795/</pre>
 <tr><td></td><td>Vosk, whisper.cpp</td><td>wired as options</td></tr>
 <tr><td>Text-to-speech</td><td>browser speechSynthesis</td><td class="ok">default</td></tr>
 <tr><td></td><td>Piper (local)</td><td>option; also used to synthesise the test audio</td></tr>
-<tr><td>Wake</td><td>Transcript matching with recognised variants</td><td class="warn">Earlier laptop run recorded 37–38/40 calls and 0/672 false wakes. Sensitive to noise.</td></tr>
+<tr><td>Wake</td><td>Transcript matching with recognised variants</td><td class="warn">Earlier laptop run recorded 37–38/40 calls and 0 false wakes on 24 decoys and 200 clean clips (<code>docs/PILOT-RESULTS.md</code>). Sensitive to noise.</td></tr>
 <tr><td>Echo</td><td>frequency-domain NLMS (block 256, 8 partitions) with double-talk guard</td><td class="warn">linear only; no residual suppressor; no clock-drift tracking</td></tr>
 <tr><td>Barge-in</td><td>"after" (rising edge, floor-based) vs "before" (naive level)</td><td class="ok">after: 0/9 echo false stops when tuned; naive: 5/9 at mid echo</td></tr>
 <tr><td>Core</td><td>Python vs Rust frame core</td><td>Rust faster per frame; still optional</td></tr>
@@ -367,16 +367,14 @@ http://127.0.0.1:8795/</pre>
 <div class="card"><h3 style="margin-top:0">Hygiene</h3><ul><li>PR from <code>all-in-one</code> to <code>main</code></li><li>No scratch notes, test scripts or audio in the repo</li><li>Stop <code>redwater-pi*</code> containers when done; ARM64 binfmt lasts until reboot</li></ul></div></div>
 </section>
 <section id="where"><h2>Where everything is</h2>
-<div class="tw"><table><tr><th>What</th><th>Path (under <code>~/NL/job-trials/red-water/</code>)</th></tr>
-<tr><td>Code (branch <code>all-in-one</code>)</td><td><code>wt-all/</code> &middot; remote <code>github.com/ByteTrooper/red-water-trial</code></td></tr>
-<tr><td>Main checkout</td><td><code>red-water-trial/</code> (<code>main</code> at <code>15965b1</code>)</td></tr>
-<tr><td>Docs and evidence</td><td><code>wt-all/evidence.md</code>, <code>START-HERE.md</code>, <code>docs/</code></td></tr>
-<tr><td>Research (git-ignored)</td><td><code>wt-all/research/</code> and <code>research/</code></td></tr>
-<tr><td>Hardware assets + enclosure</td><td><code>assets/hardware/</code> (INDEX.md, 13 folders, <code>enclosure/</code>)</td></tr>
-<tr><td>Measurement results and datasets (not in repo)</td><td><code>results/</code>, <code>datasets/</code></td></tr>
-<tr><td>Loom and pitch drafts</td><td><code>deliverables/</code></td></tr>
-<tr><td>Pi session prep; overnight command</td><td><code>PI-SESSION-PREP.md</code>, <code>OVERNIGHT-SUMMARY.txt</code></td></tr>
-<tr><td>Other session's branch</td><td><code>wt-vad/</code> (<code>vad-endpointing</code>) - not ours to touch</td></tr></table></div>
+<div class="tw"><table><tr><th>What</th><th>Where in the repo</th></tr>
+<tr><td>Code</td><td><code>redwater/</code>: server, session, wake gate, echo canceller, brains, tools</td></tr>
+<tr><td>Evidence and numbers</td><td><code>evidence.md</code>, <code>docs/METRICS.md</code>, <code>logs/</code></td></tr>
+<tr><td>Reproduce the measurements</td><td><code>make eval-set</code>, <code>make evals</code>, <code>make bargein</code>, <code>python -m redwater.replay</code></td></tr>
+<tr><td>This page</td><td><code>showcase/</code>, served by <code>python -m redwater.demo --site showcase</code></td></tr>
+<tr><td>Deployment</td><td><code>render.yaml</code>, <code>deploy/</code>, <code>docs/DEPLOY-RUNBOOK.md</code>, <code>docs/DEPLOY-VM.md</code></td></tr>
+<tr><td>Hardware assets</td><td><code>extras/assets/hardware/</code></td></tr>
+<tr><td>Kept outside the repo</td><td>raw recordings, the LibriSpeech sample and the vendor PDFs, as <code>evidence.md</code> says</td></tr></table></div>
 </section>
 <section id="hw"><h2>The hardware concept<span>.</span></h2>
 <p class="sub">The next step is to put the software on a Raspberry Pi 5. These models show how the boards, speaker and enclosure could fit together. We haven’t validated the wiring, acoustics or timing on a physical build.</p><p>Drag to rotate. Click a model to zoom with the scroll wheel, or use the arrow and +/− keys. The enclosure is modelled with Sculta from real part dimensions; amp, mic and speaker are manufacturer STL files (Adafruit, MIT).</p>

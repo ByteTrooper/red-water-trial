@@ -41,6 +41,7 @@ def site(tmp_path):
     (tmp_path / "index-codex.html").write_text(
         '<head></head><script src="js/app.js"></script>'
         '<a href="/cdn-cgi/access/logout">Sign out</a>'
+        '<p>revision __REDWATER_REVISION__</p>'
         '<!-- local:start -->local diagnostics<!-- local:end -->')
     return tmp_path
 
@@ -97,6 +98,17 @@ def test_the_right_login_serves_the_review_page(client):
     assert 'href="/logout"' in page                    # no dead Cloudflare link
     assert "cdn-cgi" not in page
     assert "script-src 'self'" in response.headers["content-security-policy"]
+
+
+def test_the_page_states_the_revision_it_was_built_from(site, monkeypatch):
+    # The page is rendered when the app is built, so the revision has to be set first.
+    monkeypatch.setenv("REDWATER_REVISION", "abc1234")
+    cfg = Config(endpoint="browser", log_path=str(site / "pilot.jsonl"))
+    built, _ = build_app(site, cfg, USER, PASSWORD, ORIGIN)
+    with TestClient(built, base_url=ORIGIN) as fresh:
+        page = fresh.get("/", auth=(USER, PASSWORD)).text
+    assert "revision abc1234" in page
+    assert "__REDWATER_REVISION__" not in page
 
 
 def test_health_answers_without_the_login_and_says_nothing(client):
