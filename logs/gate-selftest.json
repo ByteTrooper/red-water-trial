@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-13T00:40:03",
+  "at": "2026-12-13T09:16:49",
   "rows": [
     {
       "n": 1,
@@ -9,7 +9,7 @@
       "note": "",
       "exit": 1,
       "summary": "F",
-      "seconds": 12.2
+      "seconds": 12.1
     },
     {
       "n": 2,
@@ -18,8 +18,8 @@
       "result": "caught",
       "note": "check timed out, which is not green",
       "exit": 124,
-      "summary": "check did not finish in 30s",
-      "seconds": 30.0
+      "summary": "check did not finish in 45s",
+      "seconds": 45.0
     },
     {
       "n": 3,
@@ -29,7 +29,7 @@
       "note": "",
       "exit": 1,
       "summary": "F",
-      "seconds": 12.1
+      "seconds": 12.9
     },
     {
       "n": 4,
@@ -39,7 +39,7 @@
       "note": "",
       "exit": 1,
       "summary": "F",
-      "seconds": 12.1
+      "seconds": 12.2
     },
     {
       "n": 5,
@@ -59,7 +59,7 @@
       "note": "",
       "exit": 1,
       "summary": "F",
-      "seconds": 12.2
+      "seconds": 12.3
     },
     {
       "n": 7,

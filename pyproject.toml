@@ -9,7 +9,7 @@ dependencies = []
 server = ["fastapi>=0.110", "uvicorn>=0.29", "websockets>=12"]
 stt = ["faster-whisper>=1.0"]
 cloud = ["requests>=2.31"]
-dev = ["pytest>=8", "ruff>=0.4"]
+dev = ["pytest>=8", "ruff>=0.4", "numpy>=1.26", "fastapi>=0.110", "httpx>=0.27", "websockets>=12", "uvicorn>=0.29"]
 
 [project.scripts]
 teamctl = "team.cli:main"
