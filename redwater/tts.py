@@ -12,6 +12,7 @@ import base64
 import json
 import os
 import urllib.request
+from pathlib import Path
 
 # CDNs in front of these APIs refuse Python's default user agent.
 UA = "redwater/0.1 (+https://github.com/ByteTrooper/red-water-trial)"
@@ -44,6 +45,18 @@ class BrowserTts(Tts):
         return None
 
 
+def _voice_list(model: str) -> list[str]:
+    """The speakers a model accepts, from the list the API itself returned."""
+    # the model id has a colon in it, which does not belong in a filename
+    path = Path(__file__).with_name("voices") / f"{model.replace(':', '-')}.json"
+    if not path.exists():
+        return []
+    try:
+        return json.loads(path.read_text())["speakers"]
+    except (json.JSONDecodeError, KeyError):
+        return []
+
+
 class SarvamTts(Tts):
     name = "sarvam"
     url = "https://api.sarvam.ai/text-to-speech"
@@ -53,6 +66,18 @@ class SarvamTts(Tts):
         self.speaker = speaker or os.environ.get("SARVAM_TTS_SPEAKER", "priya")
         self.language = language
         self.model = os.environ.get("SARVAM_TTS_MODEL", "bulbul:v3")
+        self._check_speaker()
+
+    def _check_speaker(self) -> None:
+        """Refuse a speaker the chosen model does not have, instead of failing at the
+        first reply and quietly dropping the page back to the browser's own voice."""
+        voices = _voice_list(self.model)
+        if voices and self.speaker not in voices:
+            english = [v for v in voices if v.endswith("_en_conversational")] or voices[:6]
+            raise ValueError(
+                f"{self.model} does not have a speaker called {self.speaker!r}. "
+                f"English options include: {', '.join(sorted(english)[:6])}. "
+                f"Set SARVAM_TTS_SPEAKER to one of them, or use the default model.")
 
     def synthesize(self, text: str):
         key = os.environ.get("SARVAM_API_KEY", "")

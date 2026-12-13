@@ -132,3 +132,32 @@ def test_the_llm_call_names_itself(monkeypatch):
     brain.LlmBrain("groq").respond("what did we decide?")
 
     assert seen["request"].get_header("User-agent")
+
+
+def test_a_speaker_the_model_does_not_have_is_refused_at_startup(monkeypatch):
+    """Otherwise the first reply fails and the page drops to the browser voice, silently."""
+    monkeypatch.setenv("SARVAM_TTS_MODEL", "bulbul:v4-flash")
+    monkeypatch.setenv("SARVAM_TTS_SPEAKER", "priya")
+
+    try:
+        tts.SarvamTts()
+    except ValueError as exc:
+        message = str(exc)
+    else:  # pragma: no cover - the assertion below is the point
+        raise AssertionError("bulbul:v4-flash has no speaker called priya, and must say so")
+
+    assert "priya" in message
+    assert "SARVAM_TTS_SPEAKER" in message
+    assert "_en_conversational" in message, "the error should name voices that do work"
+
+
+def test_a_speaker_the_model_does_have_is_accepted(monkeypatch):
+    monkeypatch.setenv("SARVAM_TTS_MODEL", "bulbul:v4-flash")
+    monkeypatch.setenv("SARVAM_TTS_SPEAKER", "amelia_en_conversational")
+
+    assert tts.SarvamTts().speaker == "amelia_en_conversational"
+
+
+def test_the_default_voice_is_unchanged():
+    assert tts.SarvamTts().model == "bulbul:v3"
+    assert tts.SarvamTts().speaker == "priya"

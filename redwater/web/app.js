@@ -259,8 +259,38 @@ function streamDone() {
   state.sleepTimer = setTimeout(() => send({ type: "idle" }), 8000);
 }
 
+// The platform picks the browser voice when none is chosen, and on Windows that is often
+// a male one. Ask for a female English voice by name, and fall back to any English voice,
+// then to whatever the platform offers.
+const FEMALE_HINTS = ["female", "zira", "samantha", "hazel", "susan", "karen", "moira",
+  "tessa", "victoria", "fiona", "amelie", "google us english", "google uk english female"];
+let voiceCache = [];
+
+function refreshVoices() {
+  if (!window.speechSynthesis) return;
+  const all = window.speechSynthesis.getVoices() || [];
+  if (all.length) voiceCache = all;
+}
+if (window.speechSynthesis) {
+  refreshVoices();
+  window.speechSynthesis.onvoiceschanged = refreshVoices;
+}
+
+function pickVoice() {
+  if (!voiceCache.length) refreshVoices();
+  const english = voiceCache.filter((v) => /^en(-|_|$)/i.test(v.lang || ""));
+  const female = english.find((v) =>
+    FEMALE_HINTS.some((h) => (v.name || "").toLowerCase().includes(h)));
+  return female || english[0] || null;
+}
+
 function fallback(text, done) {
   const u = new SpeechSynthesisUtterance(text);
+  const voice = pickVoice();
+  if (voice) {
+    u.voice = voice;
+    u.lang = voice.lang;
+  }
   u.rate = 1.0;
   u.pitch = 1.0;
   // onstart is the first moment the platform reports audio; that is our "first sound out"
