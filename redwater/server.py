@@ -61,7 +61,7 @@ def speech_form(ev: dict) -> dict:
 WEB = Path(__file__).parent / "web"
 REVIEW_EVENTS = frozenset({
     "hello", "brain", "audio", "speech_end", "button", "text", "first_audio", "speech_done",
-    "stop_ack", "approve", "reject", "undo", "idle", "clear", "discard_audio", "recap",
+    "stop", "stop_ack", "approve", "reject", "undo", "idle", "clear", "discard_audio", "recap",
     "provider",
 })
 
@@ -224,45 +224,108 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                 raise ValueError("Invalid time")
             return value
 
-        async def speak_streaming(ev: dict) -> None:
-            """Forward each chunk as it arrives, so the page starts on the first one."""
+        # A reply's audio outlives the message that started it: the page is still playing
+        # when the next message arrives. So the chunks are forwarded in a task of their own
+        # and this loop stays free to read the stop. `live_stream` is the one reply that can
+        # still be cancelled, and `stream_tasks` keeps a reference to the forwarder so it is
+        # not collected mid-reply.
+        stream_lock = threading.Lock()
+        live_stream: list[dict] = []
+        stream_tasks: set[asyncio.Task] = set()
+        replies_sent = [0]
+
+        def begin_stream() -> dict:
+            with stream_lock:
+                replies_sent[0] += 1
+                state = {"stop": threading.Event(), "turn": replies_sent[0]}
+                live_stream[:] = [state]
+            return state
+
+        def stop_stream() -> bool:
+            """Stop the reply being made now, if there is one. Returns whether there was."""
+            with stream_lock:
+                live = live_stream[:]
+                live_stream.clear()
+            for state in live:
+                state["stop"].set()
+            return bool(live)
+
+        async def speak_streaming(ev: dict) -> float | None:
+            """Forward each chunk as it arrives, so the page starts on the first one.
+
+            Returns the time to the first chunk, which is the voice stage the page shows.
+            The forwarding runs in a task so that a stop can reach a reply that is still
+            being generated: awaiting the whole stream here is what made the page's Stop
+            reply cosmetic, because the stop message sat unread until the audio was done.
+            """
             loop = asyncio.get_running_loop()
             queue: asyncio.Queue = asyncio.Queue()
+            state = begin_stream()
+            stop, turn_id = state["stop"], state["turn"]
+            first: asyncio.Future = loop.create_future()
+            t0 = time.perf_counter()
 
             def worker() -> None:
                 try:
                     for chunk, mime in tts.synthesize_stream(ev.get("speech") or ev["text"]):
+                        if stop.is_set():
+                            break   # closing the generator closes the provider request
                         loop.call_soon_threadsafe(queue.put_nowait, (chunk, mime))
                 except Exception as exc:  # noqa: BLE001 - reported to the page, not raised
                     loop.call_soon_threadsafe(queue.put_nowait, exc)
                 finally:
                     loop.call_soon_threadsafe(queue.put_nowait, None)
 
+            async def forward() -> None:
+                sent_any = False
+                try:
+                    while not stop.is_set():
+                        try:
+                            item = await asyncio.wait_for(queue.get(), 0.1)
+                        except asyncio.TimeoutError:
+                            continue   # a stop has to be able to land between chunks
+                        if item is None:
+                            break
+                        if isinstance(item, Exception):
+                            ev["tts_error"] = f"{type(item).__name__}: {item}"
+                            break
+                        chunk, mime = item
+                        if stop.is_set():
+                            break
+                        if not sent_any:
+                            ev["audio"] = base64.b64encode(chunk).decode()
+                            ev["mime"] = mime
+                            ev["stream"] = True
+                            ev["turn"] = turn_id
+                            await sock.send_text(json.dumps(ev))
+                            sent_any = True
+                            if not first.done():
+                                first.set_result((time.perf_counter() - t0) * 1000)
+                        else:
+                            await sock.send_text(json.dumps({
+                                "type": "audio_chunk", "mime": mime, "turn": turn_id,
+                                "audio": base64.b64encode(chunk).decode()}))
+                    if sent_any:
+                        # the turn is closed on the wire even when it was cut short, so the
+                        # page never waits for audio that is not coming
+                        await sock.send_text(json.dumps({"type": "audio_end", "turn": turn_id}))
+                    elif not stop.is_set():
+                        # nothing arrived: the page speaks it itself, as with no cloud voice
+                        await sock.send_text(json.dumps(ev))
+                except Exception:  # noqa: BLE001 - the socket went away mid-reply
+                    log.debug("stream forward ended early", exc_info=True)
+                finally:
+                    with stream_lock:
+                        if live_stream and live_stream[0] is state:
+                            live_stream.clear()
+                    if not first.done():
+                        first.set_result(None)
+
             threading.Thread(target=worker, daemon=True, name="tts-stream").start()
-            sent_any = False
-            while True:
-                item = await queue.get()
-                if item is None:
-                    break
-                if isinstance(item, Exception):
-                    ev["tts_error"] = f"{type(item).__name__}: {item}"
-                    break
-                chunk, mime = item
-                if not sent_any:
-                    ev["audio"] = base64.b64encode(chunk).decode()
-                    ev["mime"] = mime
-                    ev["stream"] = True
-                    await sock.send_text(json.dumps(ev))
-                    sent_any = True
-                else:
-                    await sock.send_text(json.dumps({
-                        "type": "audio_chunk", "mime": mime,
-                        "audio": base64.b64encode(chunk).decode()}))
-            if sent_any:
-                await sock.send_text(json.dumps({"type": "audio_end"}))
-            else:
-                # nothing arrived: the page speaks it itself, exactly as with no cloud voice
-                await sock.send_text(json.dumps(ev))
+            task = asyncio.create_task(forward())
+            stream_tasks.add(task)
+            task.add_done_callback(stream_tasks.discard)
+            return await first
 
         async def emit(events: list[dict]) -> float | None:
             """Send events; return how long the first reply took to synthesise."""
@@ -270,7 +333,7 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
             for ev in events:
                 speech_form(ev)
                 if ev.get("type") == "speak" and getattr(tts, "streaming", False):
-                    await speak_streaming(ev)
+                    tts_ms = await speak_streaming(ev)
                     continue
                 if ev.get("type") == "speak":
                     audio = None
@@ -409,6 +472,9 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                     else:
                         guard = None
                     events = session.on_frame(pcm, playing, now_ms(msg.get("t")), ref)
+                    if any(e.get("type") == "stop" for e in events):
+                        # a voiced cut-in: the state machine stops, so the audio must too
+                        stop_stream()
                     await emit(events)
                     try:
                         end = turn.feed(pcm, playing=playing, interrupted=bool(events),
@@ -530,8 +596,18 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                         words_reference=int(msg.get("reference", 0)),
                         note="heard test"))
                     await sock.send_text(json.dumps({"type": "heard_recorded"}))
+                elif kind == "stop":
+                    # The page's own Stop reply. Silence the speaker, stop generating the
+                    # rest of the answer, and put the session back to listening: the stop is
+                    # one message, so nothing can arrive after it for the page to drop.
+                    stop_stream()
+                    guard = None
+                    t = now_ms(msg.get("t"))
+                    await emit(session.on_speech_done(t) + session.on_stop_ack(t))
                 elif kind == "speech_done":
                     guard = None
+                    # the page is not playing any more: do not keep making audio for it
+                    stop_stream()
                     await emit(session.on_speech_done(now_ms(msg.get("t"))))
                 elif kind == "idle":
                     await emit(session.on_idle_timeout(now_ms(msg.get("t"))))

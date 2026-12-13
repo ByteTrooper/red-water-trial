@@ -18,6 +18,10 @@
   let socket,connecting,stream,worklet,context,micSource,player,synth,request,idleTimer,startTimer;
   // a streamed reply arrives as many small buffers, scheduled back to back
   let sources=[],decodeChain=Promise.resolve(),playHead=0,streamDone=false,firstAudio=null;
+  // A reply can be stopped while its chunks are still arriving. `reply` names the turn the
+  // page is playing and `replyEpoch` the generation that started it; a chunk that names
+  // another turn, or arrives after a stop, is dropped instead of scheduled.
+  let reply=null,replyEpoch=0;
   let cid=crypto.randomUUID(),epoch=0,generation=0,playing=false,speaking=false,quiet=0,count=0,lead=[];
   let pending,executed,turns=[],source='',lastEnd=0,lastVoice=0,adaptive=false,clips=false;
   let upload=0,busy=false,waitingClip=false,clipTimer,selected='rules',confirmed,info,infoRun=0;
@@ -154,11 +158,12 @@
   // arrive as audio_chunk, and audio_end says there are no more. Each buffer is scheduled
   // after the one before it, so a reply plays to the end instead of stopping on the first
   // buffer's onended.
-  function enqueueChunk(b64){
-    if(!b64)return;
+  function enqueueChunk(b64,turn){
+    if(!b64||turn!==reply||replyEpoch!==epoch)return;
     let bytes;
     try{bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0))}catch{return}
     decodeChain=decodeChain.then(()=>context.decodeAudioData(bytes.buffer)).then(buf=>{
+      if(turn!==reply||replyEpoch!==epoch)return;   // stopped while this one was decoding
       const at=Math.max(context.currentTime,playHead);
       const src=context.createBufferSource();src.buffer=buf;
       src.connect(context.destination);
@@ -172,14 +177,16 @@
       if(!playing){playing=true;const f=firstAudio;firstAudio=null;f&&f()}
     }).catch(()=>{});
   }
-  function streamEnded(){
+  function streamEnded(turn){
+    if(turn!==reply||replyEpoch!==epoch)return;   // a reply that was already stopped
     streamDone=true;
     if(!sources.length)done();   // every buffer already played
   }
-  async function say(text,encoded,tag,streamed){
+  async function say(text,encoded,tag,streamed,turn){
     text=text.replace(/\buser:\s*/gi,'');
     stopAudio();
     const current=epoch;
+    reply=turn??null;replyEpoch=current;
     chat('assistant',text,tag);ui.state('speaking',text);phase('speaking');
     $('#silence').disabled=false;
     const failed=()=>{
@@ -214,7 +221,7 @@
         if(current!==epoch)return;
         clearTimeout(startTimer);
       }
-      if(streamed){firstAudio=started;enqueueChunk(encoded);return}
+      if(streamed){firstAudio=started;enqueueChunk(encoded,reply);return}
       const buffer=await context.decodeAudioData(wav);
       if(current!==epoch)return;
       player=context.createBufferSource();player.buffer=buffer;
@@ -328,11 +335,11 @@
       case 'turn_timing':timing(e);break;
       case 'speak':
         if(previousRequest===examples[1].dataset.words&&turns.includes(examples[0].dataset.words))guide(2);
-        say(e.speech||e.text,e.audio,tag(e.brain),!!e.stream);break;
-      case 'audio_chunk':enqueueChunk(e.audio);break;
-      case 'audio_end':streamEnded();break;
+        say(e.speech||e.text,e.audio,tag(e.brain),!!e.stream,e.turn);break;
+      case 'audio_chunk':enqueueChunk(e.audio,e.turn);break;
+      case 'audio_end':streamEnded(e.turn);break;
       case 'stop':
-        stopAudio();send('stop_ack');
+        stopAudio();reply=null;send('stop_ack');
         if(stream){speaking=true;quiet=count=0;lastVoice=performance.now();$('#end-turn').disabled=false}
         status('Reply stopped. Keep speaking.');ui.state('interrupted','Listening for your next request.');
         phase('interrupted');break;
@@ -636,9 +643,19 @@
   }
   $('#say-form').onsubmit=e=>{e.preventDefault();submit($('#words').value.trim())};
   document.querySelectorAll('.examples button').forEach(b=>b.onclick=()=>submit(b.dataset.words));
-  $('#silence').onclick=()=>{
-    done();ui.state('interrupted','Reply stopped.');phase('interrupted');status('Reply stopped. Ask another question when ready.');
-  };
+  // Stop reply: the page goes quiet and the server stops making the rest of the answer.
+  // Cancelling every scheduled buffer is what makes the silence immediate; telling the
+  // server is what stops the next chunk arriving at all. Either alone leaves a leak.
+  function stopReply(){
+    if($('#silence').disabled)return;
+    stopAudio();
+    reply=null;
+    send('stop');
+    ui.state('interrupted','Reply stopped.');phase('interrupted');
+    status('Reply stopped. Ask another question when ready.');
+    idleSoon();
+  }
+  $('#silence').onclick=stopReply;
   $('#retry-conn').onclick=async()=>{
     phase('retrying');status('Reconnecting…');
     try{
