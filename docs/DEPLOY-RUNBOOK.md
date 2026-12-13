@@ -9,11 +9,33 @@ identity per reviewer); it is the smaller thing you can hand out in a message.
 
 | | |
 | --- | --- |
-| URL | _filled in after the first deploy_ |
-| Host | Render, free web service, Singapore |
+| URL | <https://redwater-demo.onrender.com> |
+| Host | Render, free web service, region Singapore (Southeast Asia) |
+| Service | `redwater-demo`, `srv-dcf24a56e07s73ba0eig`, from Blueprint `exs-dcf23qc0916s739kh3c0` |
 | Repo / branch | `ByteTrooper/red-water-trial`, `pilot-preview` |
+| Running commit | `ef5746f` (deployed 13 Dec 2026, 10:13 IST) |
 | Start command | `python -m redwater.demo --site showcase` |
+| Runtime | CPython 3.12 from `.python-version`; pip installs fastapi, uvicorn and faster-whisper with no compiler |
 | Login | one shared user and password, in the vault as "Red Water demo login" |
+
+### Verified on the live service
+
+Filled in as each check is run; nothing here is claimed before it was observed.
+
+| Check | Result |
+| --- | --- |
+| `GET /health` with no credential | `200 {"status": "ok"}` |
+
+### Two things that look like problems and are not
+
+* **A deploy exits with status 2 and the log says "refusing to serve the demo: set
+  REDWATER_DEMO_PASSWORD"** when the password variable is missing. That is the app
+  declining to serve an unprotected demo, which is the intended behaviour. Add the
+  variable and redeploy.
+* **The Render GitHub app has to list this repo.** It was installed on the account with
+  only `bolna-takehome` selected, so `red-water-trial` was added to it at
+  <https://github.com/settings/installations/190219305>. Without that, the Blueprint
+  screen never offers the repository.
 
 ## What is being served
 
