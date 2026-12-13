@@ -3,6 +3,20 @@
 Two days, one person, and the trial starts at 9:30. This is the whole morning on one
 screen. Everything else is linked from the bottom.
 
+## Step 0, before anything else: install
+
+Nothing below runs in a bare clone. This one block installs the dependencies and puts
+`teamctl` and `redwater` on your PATH, which is what makes the next section work:
+
+```bash
+git clone <repo> rwt && cd rwt
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev,server,stt]"    # dev+server is enough for a typed demo; stt adds the mic
+```
+
+If you skip it, every command below fails with an ImportError or "command not found",
+and the failures look like bugs in the code rather than a missing step.
+
 ## 9:30 to 10:00, in this order
 
 1. **Prove the tooling and the device on your own machine, in three commands.**
@@ -12,7 +26,8 @@ screen. Everything else is linked from the bottom.
    teamctl demo     # three throwaway tasks: one lands, one stopped by the gate, one by its file scope
    ```
    Keys are optional. With none set the product runs on the local path and `make providers`
-   says which ones are missing instead of failing.
+   says which ones are missing instead of failing. `teamctl` is the command the install
+   above put on your PATH; if it is missing, the install step was skipped.
 2. **Start the client's time tracker** when work starts. Their rule: 45% activity minimum while
    tracked, and nothing automated may touch that app.
 3. **Onboarding call.** The two things to get: the Pi's AnyDesk ID (take theirs, connect
@@ -24,7 +39,6 @@ screen. Everything else is linked from the bottom.
    ```
 5. **Run the gate once, then use the page.**
    ```bash
-   pip install -e ".[dev,server,stt]"
    make check                      # green means the repo is healthy before you change it
    ```
    On the page, press *Start listening*, call it by name, cut in on it once. If the microphone is
@@ -32,13 +46,13 @@ screen. Everything else is linked from the bottom.
 
 ## If something looks broken while you are on the call
 
-`main` is where I keep working, so its head can be mid-change. The last commit that
-passed `make check` is tagged:
+The branch you cloned is the submitted one, and its head passed `make check`. The last
+commit known to pass is also tagged:
 
 ```bash
 git checkout known-good      # the green snapshot
 make check && make redwater  # still green, still demoable
-git checkout main            # back to the live branch afterwards
+git switch -                 # back to the branch you came from
 ```
 
 Nothing you need for the demo lives only in an uncommitted file.
