@@ -179,8 +179,10 @@ MAX_TURNS, MAX_CHARS = 12, 2000
 MODEL_NAME = re.compile(r"^[A-Za-z0-9._:/-]{1,80}$")
 GROUND = (" How to answer. For a question about this meeting (a decision, an owner, what was said), "
           "use the transcript below, quote a short phrase when you state a decision or an owner, and "
-          "mark anything you infer with '(inferred)'. If the meeting did not cover it, say the meeting "
-          "did not cover it; never tell someone their question is not in the transcript. For anything "
+          "mark anything you infer with '(inferred)'. What the person said to you in this session counts: "
+          "if they told you a detail and ask for it back, quote it. Only if neither the meeting nor what "
+          "they said covers it, say the meeting did not cover it; never tell someone their question is "
+          "not in the transcript. For anything "
           "else (a general question, what you can do, the date), answer plainly from what you know. "
           "Only say you cannot answer when you truly have no way to know, and then say what you would "
           "need rather than blaming the notes. When asked the date or the time, use the current_datetime "
@@ -315,7 +317,9 @@ class ChatBrain(RulesBrain):
         log.debug("brain turn: engine=%s registry=%s tools=%s facts=%s",
                   self.engine, self.registry is not None,
                   len(self.registry.names()) if self.registry else 0, bool(facts))
-        user = (f"What they have asked so far, most recent last:\n{self._context()}\n\n"
+        said = "\n".join(f"- {line}" for line in self.heard[-8:]) or "(nothing yet)"
+        user = (f"What they have said to you in this session, most recent last:\n{said}\n\n"
+                + (f"What they asked before that:\n{self._context()}\n\n" if self.memory else "")
                 + (f"Known facts: {facts}\n\n" if facts else "")
                 + f"Transcript of the meeting (most recent last):\n{self._transcript()}\n\n"
                 + f"Rule-extracted notes: {s.render()[:800]}\n\nInstruction: {instruction[:1000]}")
