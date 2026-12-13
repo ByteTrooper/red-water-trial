@@ -205,7 +205,7 @@
 <aside class="incident"><div class="micro">A failure the tests missed</div><h3>The first answer worked. The second never came.</h3><p>The session stayed in <code>SPEAKING</code> after playback ended. The next button press looked like an interruption. The unit tests passed, but a WebSocket smoke test exposed the missing transition. Today the browser sends <code>speech_done</code> so the session can listen again.</p><code>scripts/smoke_ws.py · docs/INCIDENTS.md</code></aside>
 </section>
 <section id="results"><h2>Test results<span>.</span></h2><p class="sub">Laptop simulations only. In the tuned room the detector caught 9 of 9 interruptions. On a first reply with equally loud echo, playback alone caused 4 false stops in 9 trials. These are detector results, not Pi speaker timings.</p>
-<h3>Speech-to-text word error (%), 100-clip samples; lower is better</h3>
+<h3>Speech-to-text word error (%), 100-clip samples; lower is better <span class="cap">(the four rows in <code>evidence.md</code> line 106)</span></h3>
 <div id="wer"></div>
 <p class="cap">LibriSpeech test-clean (2,620 clips, corpus not shipped in this repo, recorded in <code>evidence.md</code>): faster-whisper tiny.en 6.7%, median 0.067x real time. Sherpa 20M streaming was far worse (27%), so it is an option, not the default. (An earlier 81.8% claim for it was overturned by this measurement.)</p>
 <h3>Wake gate on spoken audio (Piper voices + real LibriSpeech room talk)</h3>
@@ -464,7 +464,11 @@ if($('#load'))$('#load').onclick=()=>{
 };
 // bars
 function bars(el,rows,max,unit){$(el).innerHTML=rows.map(r=>`<div class="row"><span>${r[0]}</span><div><div class="bar" style="width:${Math.max(1,r[1]/max*100)}%;background:${r[2]||'var(--ac)'}"></div></div><b>${r[1]}${unit}</b></div>`).join('')}
-bars('#wer',D.wer.map(r=>[(r.backend.startsWith('sherpa')?'sherpa 20M':'faster-whisper')+' / '+r.cond,r.wer,r.backend.startsWith('sherpa')?'var(--warn)':'var(--ok)']),35,'%');
+// only the rows evidence.md line 106 states: the 100-clip test-other, kitchen and traffic
+// runs for faster-whisper, and the streaming 20M clean run. The other four rows in the raw
+// data have no line in the repo, so they are not shown rather than shown unsourced.
+const WER_SOURCED=[['local:tiny.en','other'],['local:tiny.en','clean+kitchen10dB'],['local:tiny.en','clean+traffic5dB'],['sherpa','clean']];
+bars('#wer',D.wer.filter(r=>WER_SOURCED.some(([b,c])=>r.backend===b&&r.cond===c)).map(r=>[(r.backend.startsWith('sherpa')?'sherpa 20M':'faster-whisper')+' / '+r.cond,r.wer,r.backend.startsWith('sherpa')?'var(--warn)':'var(--ok)']),35,'%');
 (function(){const r=D.wake.results,g=[];for(const k in r){const[c,t]=k.split('/');g.push(`<tr><td>${c}</td><td>${t}</td><td class="${t.startsWith('true')?'':'ok'}">${r[k]}</td></tr>`)}
 $('#wake').innerHTML='<div class="tw"><table><tr><th>Condition</th><th>Clip set</th><th>Woke</th></tr>'+g.join('')+'</table></div>'})();
 (function(){const t=$('#echo');for(const k in D.echo){const v=D.echo[k],p=k.split('/'),nl=p[0].endsWith('True');
