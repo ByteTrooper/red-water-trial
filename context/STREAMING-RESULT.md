@@ -65,9 +65,21 @@ of the reply.
 - The rules path is unchanged: it yields one chunk carrying the whole reply, so the no-key
   device produces the same events it produced before.
 
-## What is not verified
+## The page, in a real browser
 
-The page's side was not exercised in a real browser here: the concatenated MP3 stream
-(one MediaSource across several sentence encodes) and the sentence queue for providers
-that cannot stream are covered by server-side tests and a protocol harness, not by
-Chrome with a speaker. That is the check to run before this ships.
+`scripts/check_browser_playback.py`: headless Chrome, the real page, the real socket, the
+real voice, Chrome's fake microphone playing the clip and a fake speaker.
+
+| Run | Page clock, speech end -> first sound | Playback |
+| --- | --- | --- |
+| `demo-live` + `sarvam_stream` | **1216 ms**, and 1774 ms with the mic hot | playing from 1.25 s to 5.75 s, whole reply, no stall |
+| this branch + `sarvam` (REST, queued) | 3577 ms one sentence, 4430 ms three sentences | three clips in order, continuous from 4.5 s |
+
+The turn was typed through the page's own socket rather than spoken: Chrome's fake
+capture loops the clip, so the server endpointer never sees an end of speech. The
+microphone path was live in the same runs (376-500 frames reached the server, AEC on),
+and a fake-mic cut-in during playback stopped the page in 136.8 ms.
+
+Not measured here: the hosted instance. Its 2795 ms was taken with Deepgram on a
+different network, so the flip to `sarvam_stream` there should be re-checked against the
+live URL with the same script before it is called done.
