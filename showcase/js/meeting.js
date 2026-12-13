@@ -257,7 +257,7 @@ for(const section of sections.slice(sections.indexOf($('#test')),sections.indexO
   }
   toggle.onclick=()=>expand(section.classList.contains('collapsed'));
   const link=menu.querySelector('a[href="#'+section.id+'"]');
-  link.addEventListener('click',()=>expand(true));
+  link?.addEventListener('click',()=>expand(true));
   window.addEventListener('hashchange',()=>{if(location.hash==='#'+section.id)expand(true)});
   expand(location.hash==='#'+section.id);
 }

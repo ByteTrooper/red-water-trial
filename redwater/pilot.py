@@ -8,6 +8,7 @@ import hashlib
 import os
 import re
 import time
+from html import escape
 from pathlib import Path
 
 import uvicorn
@@ -38,6 +39,23 @@ def instance_line(cfg: Config, hosted: bool) -> str:
     return (f"Hosted demo. Audio and text leave this server: recognition by {stt}, "
             f"replies by {brain}, voice by {tts}. Calls are billed to the trial's free tiers; "
             "the panel below names every option and its cost.")
+
+
+def mic_disclosure(cfg: Config) -> str:
+    """First-use reminder on the hosted site, accounting for the configured providers."""
+    stt = {"deepgram": "Deepgram", "sarvam": "Sarvam"}.get(cfg.stt)
+    tts = {"sarvam": "Sarvam", "sarvam_stream": "Sarvam", "elevenlabs": "ElevenLabs"}.get(cfg.tts)
+    note = "Use fictional details only. Room speech goes to the voice server before the wake phrase"
+    if stt:
+        note += f" and to {stt} for transcription"
+    note += "."
+    if cfg.llm == "hosted":
+        provider = {"groq": "Groq", "sarvam": "Sarvam"}.get(
+            os.environ.get("REDWATER_HOSTED_PROVIDER", "groq"), "the hosted model provider")
+        note += f" The hosted model can send requests and recent meeting text to {provider}."
+    if tts:
+        note += f" Reply text goes to {tts} for speech."
+    return note
 
 
 def page(site: Path, mode: str):
@@ -88,6 +106,8 @@ class Pilot:
         self.mode = "review" if review else ("hosted" if self.hosted else "local")
         self.html, self.assets, hashes = page(site, self.mode)
         self.html = self.html.replace("__REDWATER_INSTANCE__", instance_line(cfg, self.hosted))
+        self.html = self.html.replace(
+            "__REDWATER_MIC_DISCLOSURE__", escape(mic_disclosure(cfg)) if self.hosted else "")
         if self.public_origin:
             # The page's sign-out link points at Cloudflare Access, which is not in front
             # of a shared-login deployment. Ours asks for the password again.

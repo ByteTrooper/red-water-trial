@@ -42,6 +42,7 @@ def site(tmp_path):
         '<head></head><script src="js/app.js"></script>'
         '<a href="/cdn-cgi/access/logout">Sign out</a>'
         '<p>revision __REDWATER_REVISION__</p>'
+        '<p data-hosted-disclosure="__REDWATER_MIC_DISCLOSURE__">Mic</p>'
         '<!-- local:start -->local diagnostics<!-- local:end -->')
     return tmp_path
 
@@ -109,6 +110,23 @@ def test_the_page_states_the_revision_it_was_built_from(site, monkeypatch):
         page = fresh.get("/", auth=(USER, PASSWORD)).text
     assert "revision abc1234" in page
     assert "__REDWATER_REVISION__" not in page
+
+
+def test_hosted_mic_disclosure_names_each_configured_provider(site, client, monkeypatch):
+    review_page = client.get("/", auth=(USER, PASSWORD)).text
+    assert 'data-hosted-disclosure=""' in review_page
+    monkeypatch.setenv("REDWATER_HOSTED_PROVIDER", "groq")
+    cfg = Config(stt="deepgram", llm="hosted", tts="sarvam", endpoint="browser",
+                 log_path=str(site / "hosted.jsonl"))
+    built, _ = build_app(site, cfg, USER, PASSWORD, ORIGIN, hosted=True)
+    with TestClient(built, base_url=ORIGIN) as hosted:
+        page = hosted.get("/", auth=(USER, PASSWORD)).text
+    assert 'name="redwater-runtime" content="hosted"' in page
+    assert "Room speech goes to the voice server before the wake phrase" in page
+    assert "and to Deepgram for transcription" in page
+    assert "recent meeting text to Groq" in page
+    assert "Reply text goes to Sarvam for speech" in page
+    assert "__REDWATER_MIC_DISCLOSURE__" not in page
 
 
 def test_health_answers_without_the_login_and_says_nothing(client):

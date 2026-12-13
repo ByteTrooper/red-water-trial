@@ -236,3 +236,8 @@ footer{justify-content:space-between;gap:12px;padding-block:30px;font-size:14px}
  #echo td:before{text-align:left}
  #echo td{padding-block:3px}
 }
+
+/* Provider option labels must not set the minimum width of their grid tracks. */
+#providers .card{min-width:0}
+#providers select{width:100%;max-width:100%;min-width:0}
+#providers .cap{overflow-wrap:anywhere}

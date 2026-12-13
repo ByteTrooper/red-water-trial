@@ -1,6 +1,6 @@
 (()=>{
   const ui=window.signalView;
-  const mode=$('meta[name=redwater-runtime]')?.content,review=mode==='review';
+  const mode=$('meta[name=redwater-runtime]')?.content,review=mode==='review',hosted=mode==='hosted';
   const loopback=['127.0.0.1','localhost','[::1]'].includes(location.hostname);
   const params=new URLSearchParams(location.search);
   const port=(name,fallback)=>{
@@ -194,7 +194,9 @@
         'Requests and meeting context go to the configured Ollama host, which may be on the network.';
     }
     $('#engine-status').textContent=note;
-    $('#privacy-line').textContent=(review?'The mic sends room speech to the review server before the wake phrase.':
+    const privacy=$('#privacy-line');
+    privacy.textContent=(hosted?privacy.dataset.hostedDisclosure:review?
+      'The mic sends room speech to the review server before the wake phrase.':
       'Room speech can enter meeting notes before the wake phrase.')+(selected==='rules'?'':' '+note);
   }
   function engineSend(){
@@ -226,7 +228,7 @@
   }
   document.querySelectorAll('input[name=engine]').forEach(r=>r.onchange=()=>{
     if(review)return;
-    if(r.value==='hosted'&&!confirm('Send new requests and recent meeting context to the configured hosted provider? Audio stays on the voice server.')){
+    if(r.value==='hosted'&&!confirm('Send new requests and recent meeting context to the configured language model provider?')){
       document.querySelector('input[name=engine][value="'+selected+'"]').checked=true;return;
     }
     selected=r.value;confirmed=null;renderEngine();engineSend();

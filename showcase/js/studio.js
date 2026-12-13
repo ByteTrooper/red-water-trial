@@ -285,9 +285,10 @@ document.addEventListener('click',e=>{if(!menu.contains(e.target)||e.target.clos
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.open){menu.open=false;menu.querySelector('summary').focus()}});
 const sections=[...document.querySelectorAll('main section')],nav=$('nav');
 sections.forEach((section,i)=>{
-  if(!section.querySelector('.eb')){
+  const link=menu.querySelector('a[href="#'+section.id+'"]');
+  if(link&&!section.querySelector('.eb')){
     const label=document.createElement('div');
-    label.className='eb';label.textContent=String(i+2).padStart(2,'0')+' / '+menu.querySelector('a[href="#'+section.id+'"]').textContent;
+    label.className='eb';label.textContent=String(i+2).padStart(2,'0')+' / '+link.textContent;
     section.prepend(label);
   }
 });
