@@ -160,6 +160,13 @@ def check_live(b):
     assert b.js("$('#turn-parts button:nth-child(3) b').textContent==='No match'")
     b.click("#turn-parts button:nth-child(3)")
     assert b.js("$('#turn-detail').textContent.includes('quiet')")
+    # Keyboard only: Enter on a focused stage selects it and keeps a visible focus ring.
+    b.js("$('#turn-parts button:nth-child(4)').focus()")
+    for key in ("keyDown", "keyUp"):
+        extra = {"text": "\r"} if key == "keyDown" else {}
+        b.call("Input.dispatchKeyEvent", type=key, key="Enter", code="Enter", windowsVirtualKeyCode=13, **extra)
+    assert b.js("$('#turn-parts button:nth-child(4)').getAttribute('aria-pressed')==='true'")
+    assert b.js("$('#turn-parts button:nth-child(4)').matches(':focus-visible')")
     b.screenshot("recap")
     b.click("#silence")
     b.click("#jump-notes")
