@@ -236,6 +236,23 @@ class ChatBrain(RulesBrain):
             self.memory.append(f"you answered: {text}")
             del self.memory[:-self.MEMORY_TURNS]
 
+    CLOCK = re.compile(r"\b(date|day|time|clock|today|tonight|tomorrow|yesterday)\b", re.I)
+
+    def prefetch(self, instruction: str) -> str:
+        """Facts the model should not have to guess, fetched before it is asked.
+
+        The clock is the one that matters: a reasoning model sometimes answers an empty
+        turn instead of calling the tool, so the time is put in front of it as a fact and
+        the tool stays available for everything else.
+        """
+        reg = self.registry
+        if reg is None or "current_datetime" not in reg.names():
+            return ""
+        if not self.CLOCK.search(instruction or ""):
+            return ""
+        entry = reg.call("current_datetime", {})
+        return f"The server clock now reads {entry.result}." if entry.ok else ""
+
     def _context(self) -> str:
         if not self.memory:
             return "(nothing yet: this is the first thing they have asked)"
@@ -257,9 +274,11 @@ class ChatBrain(RulesBrain):
         route = self.router.route(instruction)
         pm = route.soul == personas.PM and not DIRECT.match(instruction)  # a plain question gets a plain answer
         style = personas.style_for(personas.PM if pm else personas.SECRETARY)
+        facts = self.prefetch(instruction)
         user = (f"What they have asked so far, most recent last:\n{self._context()}\n\n"
-                f"Transcript of the meeting (most recent last):\n{self._transcript()}\n\n"
-                f"Rule-extracted notes: {s.render()[:800]}\n\nInstruction: {instruction[:1000]}")
+                + (f"Known facts: {facts}\n\n" if facts else "")
+                + f"Transcript of the meeting (most recent last):\n{self._transcript()}\n\n"
+                + f"Rule-extracted notes: {s.render()[:800]}\n\nInstruction: {instruction[:1000]}")
         self.remember(instruction)
         tools = list(getattr(self.registry, "calls", [])) if self.registry else []
         try:
@@ -399,6 +418,9 @@ class HostedBrain(ChatBrain):
                 text = (message.get("content") or "").strip()
                 if text:
                     return text
+                log.warning("hosted turn was empty: finish=%s reasoning=%s",
+                            message.get("finish_reason") or "?",
+                            (message.get("reasoning") or "")[:120])
                 # an empty turn happens with reasoning models: ask once more, plainly
                 messages.append({"role": "user", "content":
                                  "Answer the last instruction in one spoken sentence."})
