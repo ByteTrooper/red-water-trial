@@ -1,0 +1,34 @@
+{
+  "ok": false,
+  "summary": "lint=pass, test=FAIL",
+  "results": [
+    {
+      "check": "lint",
+      "passed": true,
+      "ms": 19,
+      "tail": [
+        "All checks passed!"
+      ]
+    },
+    {
+      "check": "test",
+      "passed": false,
+      "ms": 12248,
+      "tail": [
+        "        a = t.propose(\"create_followup\", title=\"send the deck\", owner=\"Ana\")",
+        "        t.approve(a.id)",
+        ">       assert a.state == EXECUTED",
+        "E       AssertionError: assert 'approved' == 'executed'",
+        "E         ",
+        "E         - executed",
+        "E         + approved",
+        "",
+        "tests/test_tools.py:20: AssertionError",
+        "=========================== short test summary info ============================",
+        "FAILED tests/test_session.py::test_asks_permission_before_acting - AssertionE...",
+        "FAILED tests/test_tools.py::test_approve_writes_once_and_undo_restores_exactly"
+      ]
+    }
+  ],
+  "at": 1797134095.7688832
+}
