@@ -468,8 +468,12 @@ class HostedBrain(ChatBrain):
             made = _tool_use_failure(raw)
             if made is not None:
                 raise made from None
-            log.warning("hosted request rejected: %s body=%s raw=%s", exc,
-                        json.dumps(body)[:600], raw[:400].decode("utf-8", "replace"))
+            # Never log the payload: the request body carries the transcript and the
+            # instruction. Status, error type and sizes are enough to debug a rejection.
+            log.warning("hosted request rejected: status=%s error=%s body_bytes=%d "
+                        "response_bytes=%d messages=%d",
+                        getattr(exc, "code", "?"), type(exc).__name__, len(json.dumps(body)),
+                        len(raw), len(body.get("messages") or []))
             raise
         return data["choices"][0]["message"] or {}
 

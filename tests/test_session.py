@@ -138,7 +138,8 @@ def test_context_and_call_in_one_transcript_keep_only_meeting_speech(session):
     assert "Friday" in reply and "Ben" in reply and "Thursday" in reply
     assert [t.text for t in session.brain.turns] == [line]
     session.on_speech_done()
-    question = session.on_transcript("Who owns the budget review?")
+    # the device answers only when called by name: a follow-up has to say it again
+    question = session.on_transcript("Red Water, who owns the budget review?")
     assert "Ben" in next(e["text"] for e in question if e["type"] == "speak")
     assert [t.text for t in session.brain.turns] == [line]
 
