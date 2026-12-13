@@ -1,4 +1,4 @@
-.PHONY: check lint test evals redwater replay diagram stats providers clean
+.PHONY: check lint test evals eval-set bargein redwater replay diagram stats providers clean
 
 # one command, and it leaves a record: the report lands in logs/checks/
 check:
@@ -12,6 +12,13 @@ test:
 
 evals:
 	python -m evals.run --offline
+
+# the held-out set and the barge-in run: both need the `stt` extra, so not in `check`
+eval-set:
+	python scripts/measure_eval_set.py --tts
+
+bargein:
+	python scripts/measure_bargein.py
 
 stats:
 	python -m team.cli stats

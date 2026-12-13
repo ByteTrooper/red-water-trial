@@ -1,0 +1,152 @@
+{
+ "frame_ms": 20,
+ "pre_roll_ms": 500,
+ "cut_ins": [
+  {
+   "clip": "real-normal-clean.wav",
+   "fired": true,
+   "onset_ms": 820,
+   "detected_ms": 840,
+   "stop_ms": 20,
+   "early": false
+  },
+  {
+   "clip": "real-normal-noisy.wav",
+   "fired": true,
+   "onset_ms": 840,
+   "detected_ms": 860,
+   "stop_ms": 20,
+   "early": false
+  },
+  {
+   "clip": "real-slow-clean.wav",
+   "fired": true,
+   "onset_ms": 860,
+   "detected_ms": 880,
+   "stop_ms": 20,
+   "early": false
+  },
+  {
+   "clip": "real-slow-noisy.wav",
+   "fired": true,
+   "onset_ms": 880,
+   "detected_ms": 900,
+   "stop_ms": 20,
+   "early": false
+  },
+  {
+   "clip": "real-fast-clean.wav",
+   "fired": true,
+   "onset_ms": 780,
+   "detected_ms": 800,
+   "stop_ms": 20,
+   "early": false
+  },
+  {
+   "clip": "real-fast-noisy.wav",
+   "fired": true,
+   "onset_ms": 800,
+   "detected_ms": 820,
+   "stop_ms": 20,
+   "early": false
+  },
+  {
+   "clip": "real-veryfast-clean.wav",
+   "fired": true,
+   "onset_ms": 760,
+   "detected_ms": 780,
+   "stop_ms": 20,
+   "early": false
+  },
+  {
+   "clip": "real-veryfast-noisy.wav",
+   "fired": true,
+   "onset_ms": 780,
+   "detected_ms": 800,
+   "stop_ms": 20,
+   "early": false
+  },
+  {
+   "clip": "synth-01-plain.wav",
+   "fired": true,
+   "onset_ms": 520,
+   "detected_ms": 540,
+   "stop_ms": 20,
+   "early": false
+  },
+  {
+   "clip": "synth-02-wake-phrase.wav",
+   "fired": true,
+   "onset_ms": 520,
+   "detected_ms": 540,
+   "stop_ms": 20,
+   "early": false
+  },
+  {
+   "clip": "synth-08-instruction.wav",
+   "fired": true,
+   "onset_ms": 520,
+   "detected_ms": 540,
+   "stop_ms": 20,
+   "early": false
+  },
+  {
+   "clip": "synth-11-pause.wav",
+   "fired": true,
+   "onset_ms": 560,
+   "detected_ms": 580,
+   "stop_ms": 20,
+   "early": false
+  },
+  {
+   "clip": "real-normal-noisy.wav",
+   "fired": true,
+   "onset_ms": 840,
+   "detected_ms": 860,
+   "stop_ms": 20,
+   "early": false
+  },
+  {
+   "clip": "synth-01-plain.wav",
+   "fired": true,
+   "onset_ms": 540,
+   "detected_ms": 560,
+   "stop_ms": 20,
+   "early": false
+  }
+ ],
+ "cut_in_count": 14,
+ "cut_ins_stopped": 14,
+ "cut_ins_failed": 0,
+ "stop_ms_median": 20.0,
+ "stop_ms_p95": 20,
+ "stop_ms_worst": 20,
+ "failures": [],
+ "quiet_user": [],
+ "echo": [
+  {
+   "case": "our voice over room tone, raw echo (no cancellation)",
+   "mode": "after",
+   "false_stops": 1,
+   "frames": 95
+  },
+  {
+   "case": "our voice over room tone, raw echo (no cancellation)",
+   "mode": "before",
+   "false_stops": 1,
+   "frames": 95
+  },
+  {
+   "case": "our voice over room tone, 15% residual echo (what AEC leaves)",
+   "mode": "after",
+   "false_stops": 0,
+   "frames": 95
+  },
+  {
+   "case": "our voice over room tone, 15% residual echo (what AEC leaves)",
+   "mode": "before",
+   "false_stops": 1,
+   "frames": 95
+  }
+ ]
+}
