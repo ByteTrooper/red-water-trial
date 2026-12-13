@@ -38,6 +38,7 @@ class Task:
     attempts: int = 0
     notes: list[str] = field(default_factory=list)
     claimed_at: float | None = None
+    owner_pid: int | None = None
     finished_at: float | None = None
     commit: str | None = None
 
@@ -45,6 +46,15 @@ class Task:
     def from_dict(cls, d: dict) -> Task:
         known = {f for f in cls.__dataclass_fields__}
         return cls(**{k: v for k, v in d.items() if k in known})
+
+
+def _process_alive(pid: int) -> bool:
+    """False when the process that took the claim is not running any more."""
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
 
 
 def _overlaps(a: list[str], b: list[str]) -> bool:
@@ -150,6 +160,7 @@ class Board:
             target.branch = f"agent/{target.id}"
             target.attempts += 1
             target.claimed_at = time.time()
+            target.owner_pid = os.getpid()
             self._write({"tasks": [asdict(t) for t in tasks], "version": data.get("version", 1)})
             return target
 
@@ -186,6 +197,7 @@ class Board:
             if target is None or target.status != DOING:
                 return False
             target.claimed_at = time.time()
+            target.owner_pid = os.getpid()
             self._write({"tasks": [asdict(t) for t in tasks], "version": data.get("version", 1)})
             return True
 
@@ -193,15 +205,19 @@ class Board:
         """Claims nobody is refreshing any more."""
         ttl = LEASE_TTL_SECONDS if ttl_seconds is None else ttl_seconds
         cutoff = time.time() - ttl
-        return [t for t in self.tasks(DOING) if (t.claimed_at or 0) < cutoff]
+        gone = [t for t in self.tasks(DOING)
+                if t.owner_pid and not _process_alive(t.owner_pid)]
+        old = [t for t in self.tasks(DOING) if (t.claimed_at or 0) < cutoff]
+        return list({t.id: t for t in gone + old}.values())
 
     def reclaim_stale(self, ttl_seconds: float | None = None) -> list[str]:
         """Put stale claims back on the queue, with the reason written on the task."""
         ids = []
         for task in self.stale(ttl_seconds):
-            self.update(task.id, status=TODO, owner=None)
-            self.note(task.id, f"lease reclaimed after {int((time.time() - (task.claimed_at or 0)) / 60)} "
-                               "min without a heartbeat: the worker holding it is gone")
+            self.update(task.id, status=TODO, owner=None, owner_pid=None)
+            why = ("its process is gone" if task.owner_pid and not _process_alive(task.owner_pid)
+                   else f"{int((time.time() - (task.claimed_at or 0)) / 60)} min without a heartbeat")
+            self.note(task.id, f"lease reclaimed: {why}")
             ids.append(task.id)
         return ids
 

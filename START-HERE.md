@@ -12,7 +12,8 @@ screen. Everything else is linked from the bottom.
    teamctl demo     # three throwaway tasks: one lands, one stopped by the gate, one by its file scope
    ```
    Keys are optional. With none set the product runs on the local path and `make providers`
-   says which ones are missing instead of failing.
+   says which ones are missing instead of failing. `teamctl demo` needs the page from
+   `make redwater` running in another terminal; start that first.
 2. **Start the MustMate timer** when work starts. Their rule: 45% activity minimum while
    tracked, and nothing automated may touch that app.
 3. **Onboarding call.** The two things to get: the Pi's AnyDesk ID (take theirs, connect
@@ -29,6 +30,13 @@ screen. Everything else is linked from the bottom.
    ```
    On the page, press *Start listening*, call it by name, cut in on it once. If the microphone is
    silent, type in the box and keep moving; the voice path is a fix, not a blocker.
+
+## Two different pages, on purpose
+
+`make redwater` gives you the local page on 127.0.0.1:8765: your machine, your microphone, the
+local recogniser, nothing leaving the box. The deployed page behind the login is a smaller
+review build for other people's browsers, and its numbers are the ones in `evidence.md`, not
+this machine's. Say which one you are showing before you show it.
 
 ## If something looks broken while you are on the call
 

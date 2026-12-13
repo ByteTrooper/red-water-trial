@@ -83,7 +83,7 @@ To watch a run happen on a fresh clone, archive the finished tasks first:
 
 ```bash
 teamctl reset                      # archive what a previous run finished
-teamctl plan                       # seed the queue from team/backlog.json
+teamctl plan --fresh               # seed the queue from team/backlog.json, ignoring archived titles
 teamctl board                      # what is queued, claimed, in review
 teamctl run --parallel 4           # work the queue now (stub adapter, no keys)
 teamctl run --adapter cli --agent claude   # same queue, Claude Code as the worker

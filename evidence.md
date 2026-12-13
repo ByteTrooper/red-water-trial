@@ -39,7 +39,7 @@ the one row still honestly empty.
 | --- | --- | --- | --- | --- | --- |
 | Interruptions handled | % of 20 tries | 100% (20/20) | 100% (20/20) | harness | `logs/replay-before.json`, `logs/replay-after.json` |
 | Reconnects restored | % of 10 tries | 100% (10/10) | 100% (10/10) | harness | `logs/replay-*.json` |
-| Reconnects restored on the device | % of 10 tries | - | **100% (10/10)** | device, real Chrome | `logs/metrics.jsonl`, `scenario: reconnect` |
+| Reconnects restored on the device | % of 10 tries | - | **100% (10/10)** on 12 Dec; the log now totals 17/17 across both days | device, real Chrome | `logs/metrics.jsonl`, `scenario: reconnect`; `python scripts/measure_report.py` prints the running total |
 | Cut-in detection latency | ms | 20 (1 frame) | 40 (2 frames) | harness | same |
 | False stops from a noisy room | count of 5 | **5/5** | **0/5** | harness | same |
 | Voice still detected in that room | count of 5 | 5/5 | 5/5 | harness | same |

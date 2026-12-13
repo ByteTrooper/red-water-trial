@@ -105,7 +105,7 @@ class Runner:
             status = REVIEW if clean else "blocked"
         note = f"{result.summary}; check: {check['summary']}; {dur}s"
         if clean and not changed:
-            note += "; the worker changed no files"
+            note += "; no file changes; nothing to commit"
         if outside:
             note += f"; OUT OF SCOPE: {outside}"
         self.board.update(claimed.id, status=status, commit=commit or None)

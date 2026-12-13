@@ -145,6 +145,10 @@ def main() -> int:
         print(f"  {len(failed)} provider(s) failed. The server falls back to the rules brain "
               "or the browser voice, so the demo still runs, but say so rather than pretending.")
         return 1
+    if len(skipped) == len(rows):
+        print("  No provider was configured, so nothing was tested. Set a key and run it again; "
+              "the product still runs on the local path.")
+        return 0
     print(f"  Every configured provider answered ({len(skipped)} skipped for want of a key).")
     return 0
 

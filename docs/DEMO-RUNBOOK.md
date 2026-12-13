@@ -1,9 +1,8 @@
-# Runbook: onboarding morning (Sat 12 Dec)
+# Runbook: onboarding morning (re-dated 13 Dec)
 
 Everything here is ordered so that a broken step costs minutes, not the day.
 
 ## Before 9:30
-- [ ] Agreement signed, and Chandra replied to. Nothing else matters until this is done.
 - [ ] AnyDesk installed. **Do not send your own AnyDesk ID**; take the device's ID and
       connect out to their Pi.
 - [ ] MustMate running, timer started when work starts. Their rule: 45% activity
@@ -39,4 +38,4 @@ Everything here is ordered so that a broken step costs minutes, not the day.
 - [ ] Read `MORNING-REVIEW.md`, merge what you accept, re-run `make check`.
 - [ ] Record Loom 1 and Loom 2 from `docs/LOOM-SCRIPTS.md`.
 - [ ] Rehearse the pitch from `docs/PITCH.md` once, out loud, timed.
-- [ ] Push the repo private, confirm the link opens for them.
+- [ ] Confirm the repo is private and the link opens for them. It is already private; nothing to push.
