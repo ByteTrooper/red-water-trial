@@ -6,12 +6,12 @@ Give invited MUST reviewers a private browser demo where they can speak or type,
 
 Work down the checklist in order. Mark items complete only with a result, revision and evidence link. Record blockers and the next owner. Prepare the release locally first. Confirm the intended domain, operator, budget and reviewer list with the project owner before publishing or contacting anyone.
 
-**First blocker on GitHub** — On `pilot-preview`, `redwater/pilot.py` and `scripts/check_showcase.py` exist. The remote `redwater/aec.py` lacks `PlaybackGuard`. The paths `showcase/index-codex.html` and `docs/PILOT-RESULTS.md` returned 404. Obtain the matching local changes from `wt-brains` and the sibling `showcase` folder, or locate their equivalents, before packaging. This handoff adds documentation only.
+**Repository update** — The pilot branch now includes the frontend, five audio samples, playback guard, echo replay and pilot results. Use the repository root and `--site showcase`. The earlier missing-file findings in the handoff report describe the previous checkout.
 
 ## 1. Reproduce the candidate from a clean checkout
 
-- [ ] Confirm the pilot branch contains `redwater/pilot.py`, `redwater/access.py`, `scripts/check_showcase.py`, the latest echo and recap changes, and the matching frontend. Compare against the local pilot work before assuming all changes reached GitHub. Read `docs/PILOT-PLAN.md` and `docs/PILOT-RESULTS.md` where available.
-- [ ] Package the showcase alongside the server. The development layout uses `../showcase`. Include `index-codex.html`, CSS, JS, the audio worklet, embedded meshes, images and all five WAVs. Make the site path explicit in CI and at startup. Verify that a fresh machine needs no private laptop paths. Preserve the original comparison page.
+- [x] Confirm the pilot branch contains `redwater/pilot.py`, `redwater/access.py`, `scripts/check_showcase.py`, the latest echo and recap changes, and the matching frontend. Compare against the local pilot work before assuming all changes reached GitHub. Read `docs/PILOT-PLAN.md` and `docs/PILOT-RESULTS.md` where available.
+- [x] Package the showcase alongside the server. Use the bundled `showcase/` directory. Include `index-codex.html`, CSS, JS, the audio worklet, embedded meshes, images and all five WAVs. Make the site path explicit in CI and at startup. Verify that a fresh machine needs no private laptop paths. Preserve the original comparison page.
 - [ ] Pin dependencies, Python version, model revisions and checksums. Review redistribution terms for voices, models, recordings and artwork. Cache the local English recognizer and install the eSpeak NG library and English data. Keep model caches, secrets, personal recordings and runtime logs out of the release.
 - [ ] Run the following from the backend root in an isolated environment. Set the site path to match the packaged layout. The offline launch requires a cached recognizer or an explicit local model directory via `--model`.
 
@@ -22,10 +22,12 @@ python3 -m pytest -rs
 python3 -m evals.run --offline
 python3 -m scripts.check_echo
 python3 -m scripts.check_responsiveness
-HF_HUB_OFFLINE=1 python3 -m redwater.pilot --site ../showcase --port 8795
+HF_HUB_OFFLINE=1 python3 -m redwater.pilot --site showcase --port 8795
 ```
 
 - [ ] Open http://127.0.0.1:8795/ locally. Exercise the actual voice service and guided simulation separately. Record the output of each check, including skipped tests and model availability.
+
+The combined local candidate passed 184 tests with three optional modules skipped. Chrome passed the checks at all four widths, including guided and live entry, copy notes, five WAVs, simulated microphone, reconnect and clear. See [desktop](../showcase/proof/pilot/voice-1440.png) and [mobile](../showcase/proof/pilot/voice-390.png). Repeat on the target host.
 
 ## 2. Prepare private deployment
 
@@ -33,7 +35,7 @@ HF_HUB_OFFLINE=1 python3 -m redwater.pilot --site ../showcase --port 8795
 - [ ] Build a reproducible service package with a non-root account, read-only application assets, a writable metrics directory, restart policy and startup model preload. Stamp `REDWATER_REVISION` with the release identifier. Confirm a cold restart can recognize a sample and return playable audio.
 - [ ] Serve the UI, static assets, samples and `/ws` through one HTTPS hostname. Route the complete hostname through an identity gate and private tunnel to the loopback listener. Keep the origin inaccessible directly. Verify the forwarded Host, browser Origin, WebSocket upgrade, TLS, idle timeout and reconnect behavior. Do not expose a second public static host.
 - [ ] Configure Cloudflare Access or adapt the verifier for the chosen provider. For the existing implementation, configure email sign-in and exact invite lists at the edge and application. Supply `REDWATER_ACCESS_TEAM` (team slug), `REDWATER_ACCESS_AUD` (application audience), `REDWATER_INVITED_EMAILS` (comma-separated emails) and `REDWATER_REVIEW_ORIGIN` (exact HTTPS origin without trailing slash) through service configuration. Never put credentials or reviewer details in the client or handoff.
-- [ ] Launch the candidate with `HF_HUB_OFFLINE=1 python3 -m redwater.pilot --review --site ../showcase --port 8795`. Keep local recognition, rules and a local voice for review. Confirm startup fails on incomplete identity configuration. Verify no hosted engine switch, debug route, raw metrics, source file or unlisted asset is exposed.
+- [ ] Launch the candidate with `HF_HUB_OFFLINE=1 python3 -m redwater.pilot --review --site showcase --port 8795`. Keep local recognition, rules and a local voice for review. Confirm startup fails on incomplete identity configuration. Verify no hosted engine switch, debug route, raw metrics, source file or unlisted asset is exposed.
 - [ ] Verify access on every route and socket with missing, expired, invalid, wrong-audience and uninvited identities. Test foreign origins, logout, invite revocation, active socket expiry, payload and rate limits, concurrent tabs and two reviewers using the same client ID. Confirm one reviewer cannot retrieve the other’s recap or tasks.
 - [ ] Check the privacy notice before microphone permission. Explain that pre-wake speech travels to the review host. Use fictional meetings. Verify clear, reconnect expiry and sign-out. Inspect application, tunnel and identity logs for sensitive content. Define retention, deletion and who can read operational metrics.
 - [ ] Add private readiness checks, error alerts, inference queue and resource monitoring. Track disconnects, timeouts and latency percentiles without storing meeting content. Rehearse rollback by disabling the route, stopping the service, restoring the previous package and configuration, then repeating the sign-in and speech smoke tests.

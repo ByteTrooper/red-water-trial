@@ -62,10 +62,10 @@ Speech and guest scripts can be slower and require their documented local fixtur
 
 ## Rehearse the pilot
 
-Use the backend repository root with the showcase directory beside it. Install the project in a virtual environment with `python3 -m pip install -e ".[dev,server,stt,review]"`. The preview uses the system eSpeak NG library and English data. Cache the speech model first or pass `--model` with a local model directory.
+Use the backend repository root with the bundled showcase directory inside it. Install the project in a virtual environment with `python3 -m pip install -e ".[dev,server,stt,review]"`. The preview uses the system eSpeak NG library and English data. Cache the speech model first or pass `--model` with a local model directory.
 
 ```sh
-HF_HUB_OFFLINE=1 python3 -m redwater.pilot --site ../showcase
+HF_HUB_OFFLINE=1 python3 -m redwater.pilot --site showcase
 ```
 
 Open http://127.0.0.1:8795/ and try these steps with fictional data.

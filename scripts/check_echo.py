@@ -7,7 +7,7 @@ import numpy as np
 from redwater.aec import PlaybackGuard
 from redwater.bargein import Detector, frame_rms
 
-SAMPLES = Path(__file__).resolve().parents[2] / "showcase" / "samples"
+SAMPLES = Path(__file__).resolve().parents[1] / "showcase" / "samples"
 
 
 def voice(index):

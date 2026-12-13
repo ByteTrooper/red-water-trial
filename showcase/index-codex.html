@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%277%27 fill=%27%23ff5a4d%27/%3E%3C/svg%3E">
+<title>Red Water — Raspberry Pi 5 smart speaker</title>
+<meta name="theme-color" content="#151617">
+<link rel="stylesheet" href="css/studio.css">
+<link rel="stylesheet" href="css/meeting.css">
+<link rel="stylesheet" href="css/software.css">
+<link rel="stylesheet" href="css/voice.css">
+<link rel="stylesheet" href="css/engine.css">
+<link rel="stylesheet" href="css/demo.css">
+</head><body id="top">
+<a class="sr" href="#proto">Skip to prototype</a>
+<nav>
+<a href="#top" class="brand"><svg width="36" height="34" viewBox="0 0 36 34" aria-hidden="true"><path d="M3 15v5m7-10v15m7-22v28m7-23v17m7-11v6" stroke="currentColor" stroke-width="4.5" fill="none" stroke-linecap="round"/></svg>Red Water</a>
+<div class="quick"><a href="#proto">Prototype</a><a href="#arch">Software</a><a href="#harness">Dev harness</a><a href="#results">Results</a><a href="#hw">Hardware</a></div>
+<details id="index"><summary>Index <i></i></summary><div><a href="#top">Enclosure</a><a href="#proto">Prototype</a><a href="#arch">Software architecture</a><a href="#harness">Development harness</a><a href="#results">Results</a><a href="#meeting">Meeting mode</a><a href="#sound">Mic check</a><a href="#live">Live demo</a><a href="#test">How to test</a><a href="#brief">Brief</a><a href="#state">Progress</a><a href="#models">Models tried</a><a href="#research">Research</a><a href="#open">Open ideas</a><a href="#where">Where things are</a><a href="#hw">Hardware concept</a></div></details><a href="#meeting" id="mini-clock" hidden aria-label="Go to meeting timer"></a>
+</nav>
+<header>
+<div class="hero"><div class="copy">
+<div class="eb">Raspberry Pi 5 &nbsp;/&nbsp; Smart speaker</div>
+<h1>Red Water<span>.</span></h1>
+<p>A meeting speaker that wakes on its name, stops when you interrupt and asks before acting.</p>
+<div class="actions"><a class="btn" href="#proto"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M9 22h6"/></svg>Try live voice</a><a class="link" id="preview-tour" href="#proto"><span class="play"></span> Watch demo</a></div></div>
+<div class="studio">
+<div class="corners" aria-hidden="true"></div>
+<svg class="resonance" viewBox="0 0 600 500" aria-hidden="true" fill="none" stroke="currentColor">
+<circle cx="300" cy="250" r="213" stroke-dasharray="1 7" stroke-width="5"/>
+<circle cx="300" cy="250" r="197"/><circle cx="300" cy="250" r="170" stroke-dasharray="2 5"/>
+<path d="M300 26v20m0 408v20M76 250h20m408 0h20" stroke-width="2"/></svg>
+<div class="view-title">01 &nbsp;/&nbsp; Enclosure concept</div>
+<button id="reset" aria-label="Reset enclosure view" title="Reset view">↺</button>
+<div class="v3d" id="v-enc" role="group" aria-label="Enclosure concept, drag to rotate"></div>
+<div class="tools"><span class="rotate">⤾ &nbsp;Drag to rotate</span>
+<label>Explode <input type="range" id="ex" min="0" max="60" value="0" aria-label="Explode the enclosure"></label>
+<button id="ax" type="button" aria-pressed="false">Auto explode</button></div></div></div>
+<div class="kpis"><div class="source"><b>Simulation results</b><small>Laptop-simulated.<br>Not measured on a Pi.</small></div>
+<div>6.7%<small>Word error · 2,620 clips</small></div><div>0 <em>/</em> 672<small>False wakes</small></div><div>~120 <em>ms</em><small>Talk-over detection · tuned room</small></div></div>
+</header>
+<main>
+<section id="proto"><div class="eb">02 &nbsp;/&nbsp; Voice prototype</div><div class="demo-heading"><h2>Follow the signal<span>.</span></h2>
+<div id="voice-tabs" role="group" aria-label="Demo mode" class="controls filters"><button aria-pressed="true" id="actual">Live voice</button><button aria-pressed="false" id="guided">Guided simulation</button></div></div>
+<div id="voice-input">
+<div id="review-banner" hidden><strong>Private review</strong><span>Use fictional details only. Audio and text go to the review server. No audio files are saved there.</span><a href="/cdn-cgi/access/logout" id="sign-out">Sign out</a></div>
+<div class="voice-desk">
+<div class="voice-session">
+<div class="session-head"><strong>Conversation</strong><span id="connection">Not connected</span></div>
+<div class="monitor"><div class="session-line"><p id="voice-phase" class="voice-phase" data-s="off">Mic off</p><div id="input-meter" aria-hidden="true"></div></div>
+<p id="local-message" role="status">Start the microphone or try the steps below.</p>
+<button id="retry-conn" hidden>Retry connection</button></div>
+<div class="controls voice-controls"><button id="listen" class="primary">Start microphone</button><button id="wake-manual">Wake manually</button><button id="end-turn" disabled>Done speaking</button><button id="silence" disabled>Stop reply</button></div>
+<p id="privacy-line">While the mic is on, room speech can enter notes before the wake phrase.</p>
+<div id="chat-log" role="log" tabindex="0" aria-label="Conversation transcript" aria-live="polite"></div>
+<div id="voice-actions" hidden>
+<small id="action-state">Check before approving</small><strong id="action-summary"></strong>
+<div class="controls"><button id="accept-action" class="primary">Approve</button><button id="edit-action">Edit request</button><button id="reject-action">Reject</button><button id="reverse-action">Undo</button></div>
+</div>
+<form id="say-form"><input id="words" placeholder="Type a message…" aria-label="Meeting speech or command" maxlength="600" autocomplete="off" required><button class="primary">Send ↗</button></form>
+<div class="example-title"><strong>Try a meeting</strong><small>No mic needed</small></div>
+<div class="controls examples" aria-label="Try a typed conversation">
+<button data-words="We decided to ship on Friday. Ben owns the budget review by Thursday.">Share a decision</button>
+<button data-words="Red Water, summarize the meeting.">Ask for a recap</button>
+<button data-words="Red Water, follow up for Ana to send the deck.">Propose a task</button>
+</div>
+<div class="session-foot"><a href="#conversation" id="jump-notes">Meeting notes ↓</a><button id="clear-live">Clear session</button></div>
+<div id="timing" aria-live="polite">
+<div><small id="play-label">Playback start</small><b id="reply-latency">—</b></div>
+<div><small id="turn-label">Server processing</small><b id="turn-ms">—</b></div>
+<p id="turn-note">The next reply will show its timing here.</p>
+</div>
+<dl id="stages" hidden><div><dt>Quiet pause</dt><dd id="ms-pause">—</dd></div><div><dt>Transcribe</dt><dd id="ms-decode">—</dd></div><div><dt>Respond</dt><dd id="ms-brain">—</dd></div><div><dt>Voice</dt><dd id="ms-tts">—</dd></div></dl>
+</div>
+<div class="voice-lab">
+<div class="upload">
+<div class="lab-title"><strong>Test a recording</strong><span>5 samples</span></div>
+<div id="samples" role="group" aria-label="Try a sample">
+<button type="button" data-src="samples/1-wake-question.wav"><i aria-hidden="true"></i><b>Wake &amp; ask</b><svg viewBox="0 0 120 28" aria-hidden="true"><path d="M2 13v2M6 13v2M10 13v2M14 13v2M18 13v2M22 11v6M26 2v24M30 5v18M34 6v16M38 4v20M42 10v8M46 8v12M50 12v4M54 10v8M58 9v10M62 12v4M66 6v16M70 7v14M74 9v10M78 9v10M82 11v6M86 6v16M90 7v14M94 9v10M98 10v8M102 12v4M106 13v2M110 13v2M114 12v4M118 13v2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><time>0:03</time><span>Reply</span></button>
+<button type="button" data-src="samples/2-meeting-decision.wav"><i aria-hidden="true"></i><b>Meeting decision</b><svg viewBox="0 0 120 28" aria-hidden="true"><path d="M2 12v4M6 8v12M10 6v16M14 6v16M18 4v20M22 9v10M26 12v4M30 8v12M34 3v22M38 6v16M42 4v20M46 3v22M50 5v18M54 2v24M58 10v8M62 12v4M66 2v24M70 10v8M74 7v14M78 4v20M82 11v6M86 5v18M90 5v18M94 4v20M98 11v6M102 12v4M106 6v16M110 4v20M114 12v4M118 12v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><time>0:09</time><span>Quiet</span></button>
+<button type="button" data-src="samples/3-action-item.wav"><i aria-hidden="true"></i><b>Assign a task</b><svg viewBox="0 0 120 28" aria-hidden="true"><path d="M2 12v4M6 12v4M10 10v8M14 7v14M18 2v24M22 2v24M26 8v12M30 3v22M34 6v16M38 11v6M42 12v4M46 12v4M50 2v24M54 5v18M58 3v22M62 8v12M66 12v4M70 12v4M74 4v20M78 5v18M82 6v16M86 3v22M90 8v12M94 8v12M98 4v20M102 7v14M106 6v16M110 11v6M114 12v4M118 12v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><time>0:06</time><span>Review</span></button>
+<button type="button" data-src="samples/4-summary-request.wav"><i aria-hidden="true"></i><b>Summarise</b><svg viewBox="0 0 120 28" aria-hidden="true"><path d="M2 13v2M6 13v2M10 12v4M14 7v14M18 4v20M22 8v12M26 9v10M30 7v14M34 8v12M38 3v22M42 8v12M46 11v6M50 13v2M54 13v2M58 12v4M62 2v24M66 7v14M70 5v18M74 9v10M78 12v4M82 10v8M86 4v20M90 7v14M94 6v16M98 7v14M102 5v18M106 9v10M110 11v6M114 13v2M118 12v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><time>0:06</time><span>Reply</span></button>
+<button type="button" data-src="samples/5-noisy-chatter.wav"><i aria-hidden="true"></i><b>Noisy chatter</b><svg viewBox="0 0 120 28" aria-hidden="true"><path d="M2 10v8M6 10v8M10 6v16M14 6v16M18 6v16M22 6v16M26 8v12M30 7v14M34 5v18M38 7v14M42 7v14M46 7v14M50 9v10M54 6v16M58 2v24M62 10v8M66 6v16M70 5v18M74 9v10M78 5v18M82 7v14M86 6v16M90 9v10M94 6v16M98 5v18M102 6v16M106 5v18M110 8v12M114 9v10M118 10v8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><time>0:11</time><span>Quiet</span></button>
+</div>
+<small>Each clip starts with the speaker asleep. Labels show the expected response to synthetic speech and room noise.</small>
+<div class="upload-row"><input type="file" id="audio-file" accept=".wav,.mp3,.m4a,.ogg,.oga,.flac,audio/*"><label for="audio-file" class="upload-btn">Choose your audio</label><small>60 s · 10 MB max</small></div>
+<div id="file-progress" hidden><progress id="clip-progress" max="100" value="0" aria-label="Audio sent"></progress><button id="cancel-file">Cancel</button></div>
+<p id="upload-msg" class="upload-msg" role="status"></p>
+</div>
+<details id="voice-settings"><summary>Voice settings <span id="engine-name">Rules</span></summary>
+<div class="voice-options"><label for="mic-sensitivity">Mic threshold <output id="sensitivity-value" for="mic-sensitivity">1.2%</output></label><input id="mic-sensitivity" type="range" min="5" max="30" value="12" aria-describedby="sensitivity-help"><small id="sensitivity-help">Lower for quiet speech. Raise if noise triggers the meter.</small></div>
+<div class="engine" id="engine"><fieldset><legend>Response engine</legend><div class="seg"><label><input type="radio" name="engine" value="rules" checked><span>Rules</span></label><label><input type="radio" name="engine" value="ollama"><span>Ollama</span></label><label><input type="radio" name="engine" value="hosted"><span>Hosted API</span></label></div></fieldset>
+<p id="engine-status" class="engine-line">Rules run on the voice server.</p>
+<div id="engine-ollama" class="engine-row" hidden><label for="ollama-model">Model</label><input id="ollama-model" value="qwen2.5:1.5b" maxlength="80" autocomplete="off" spellcheck="false"><button id="engine-check" type="button">Check connection</button></div>
+<p id="engine-hosted" class="engine-line" hidden><span id="hosted-key"></span> <a href="#engine-setup" id="hosted-link">Setup instructions</a></p>
+<p id="engine-fallback" class="engine-warn" hidden><span id="engine-fallback-text"></span> <button id="engine-retry" type="button">Retry</button></p>
+<details id="engine-setup"><summary>Engine setup</summary><p>Ollama: run it on this computer and pull the model named above. Hosted API: the key lives only in the voice service environment on the server; this page never asks for or stores a key. Restart the service after changing it. Rules is the default and needs nothing.</p></details></div>
+</details>
+</div>
+</div>
+</div>
+<button id="mic-indicator" hidden>● &nbsp; Mic on · Stop</button>
+<div id="simulation" hidden>
+<p class="sub">Follow a scripted conversation or try an action. You decide whether the timer starts. The animation uses illustrative timings and never opens your mic.</p>
+<div id="pr-btns" class="pr-btns"><button data-sc="ask">Wake &amp; ask</button><button data-sc="over">Talk over it</button><button data-sc="noise">Noise only</button><button data-sc="act">Request a timer</button></div>
+</div><div class="pr-grid"><div class="card pr-3d"><div class="v3d" id="v-proto" role="group" aria-label="3D model of the speaker with wires carrying signal between mic, Pi, amp and speaker"></div>
+<div class="cap"><button id="pr-lid" class="btn alt" type="button">Show lid</button> Drag to rotate the assembly</div></div>
+<div class="card pr-ctl"><div class="readout" aria-live="polite"><div class="pr-st"><span class="dot"></span><b id="pr-state" data-s="idle">Asleep</b></div><p id="pr-msg" class="pr-msg">powered on</p>
+<div class="timeline" aria-hidden="true"></div>
+<div id="approval" class="controls" hidden>
+<button class="primary" id="approve">Start 5 min</button><button id="decline">Decline</button></div>
+<div id="confirmed" class="controls" hidden><button id="undo-timer">Undo timer</button><a href="#meeting">View timer ↘</a></div></div>
+<canvas id="pr-scope" width="520" height="150" aria-label="Live mic and speaker waveforms"></canvas><div id="event-log-title" class="log-title">Event log · traces illustrative</div><div id="pr-log" class="pr-log" tabindex="0" aria-label="Event log"></div></div></div>
+<div id="conversation">
+<div class="split"><h3>Meeting insights</h3><div class="note-tools"><button id="copy-notes" hidden>Copy notes</button><button id="make-recap">Build recap</button></div></div>
+<p class="cap">The live recap groups meeting excerpts by decision, follow-up, question and risk. Check names and deadlines against what you heard.</p>
+<p id="copy-status" role="status"></p><div id="insights" aria-live="polite"></div>
+</div>
+<div class="card signal-map"><h3>Proposed signal path</h3><p class="cap">This animation shows the intended hardware flow. The current software transcribes speech before checking the wake phrase. <a href="#arch">Trace the software below ↓</a></p><svg id="pr-svg" viewBox="0 0 960 190" role="img" aria-label="Signal pipeline from microphone to speaker" style="width:100%"><style>#pr-svg text{font:12px ui-monospace,monospace;fill:#9aa4b2}#pr-svg .bx rect{fill:#171c24;stroke:#2a313c;stroke-width:1.5;transition:fill .25s,stroke .25s}#pr-svg .bx.on rect{stroke:#ff775b;fill:#51291e}#pr-svg .bx.on text{fill:#fff}#pr-svg .w{fill:none;stroke-width:3;transition:opacity .25s}#pr-svg .w.on{stroke-dasharray:8 6;animation:fl .6s linear infinite}#pr-svg .gate.rej rect{stroke:var(--bad)}@keyframes fl{to{stroke-dashoffset:-14}}</style>
+<g class="bx stg" data-k="mic"><rect x="10" y="60" width="96" height="60" rx="10"/><text x="58" y="94" text-anchor="middle">I2S mic</text></g>
+<path class="w w-mic" d="M106 90H140" stroke="#f5b84b"/>
+<g class="bx stg" data-k="aec"><rect x="140" y="60" width="104" height="60" rx="10"/><text x="192" y="86" text-anchor="middle">echo</text><text x="192" y="102" text-anchor="middle">canceller</text></g>
+<path class="w w-mic" d="M244 90H274" stroke="#f5b84b"/>
+<g class="bx stg gate" data-k="wake"><rect x="274" y="60" width="104" height="60" rx="10"/><text x="326" y="86" text-anchor="middle">wake</text><text x="326" y="102" text-anchor="middle">gate</text></g>
+<path class="w w-mic" d="M378 90H408" stroke="#f5b84b"/>
+<g class="bx stg" data-k="stt"><rect x="408" y="60" width="96" height="60" rx="10"/><text x="456" y="94" text-anchor="middle">local STT</text></g>
+<path class="w w-pwr" d="M504 90H534" stroke="#5aa9ff"/>
+<g class="bx stg" data-k="brain"><rect x="534" y="60" width="104" height="60" rx="10"/><text x="586" y="86" text-anchor="middle">rules brain</text><text x="586" y="102" text-anchor="middle">+ confirm</text></g>
+<path class="w w-out" d="M638 90H668" stroke="#3ecf8e"/>
+<g class="bx stg" data-k="tts"><rect x="668" y="60" width="80" height="60" rx="10"/><text x="708" y="94" text-anchor="middle">TTS</text></g>
+<path class="w w-out" d="M748 90H778" stroke="#3ecf8e"/>
+<g class="bx stg" data-k="amp"><rect x="778" y="60" width="70" height="60" rx="10"/><text x="813" y="94" text-anchor="middle">amp</text></g>
+<path class="w w-spk" d="M848 90H878" stroke="#c9d1dc"/>
+<g class="bx stg" data-k="speaker"><rect x="878" y="60" width="72" height="60" rx="10"/><text x="914" y="94" text-anchor="middle">speaker</text></g>
+<g class="bx stg" data-k="barge"><rect x="274" y="144" width="364" height="34" rx="10"/><text x="456" y="166" text-anchor="middle">barge-in detector: stops TTS when you talk</text></g>
+<path d="M586 144V122M326 144V122" stroke="#2a313c" stroke-width="2" fill="none"/></svg></div>
+</section>
+<section id="arch">
+<h2>How Red Water works<span>.</span></h2>
+<p class="sub">Two decisions run on different clocks. The speaker needs a transcript to answer a question. To stop talking, it only needs to hear you start.</p>
+<h3 class="big">The runtime path, in plain language</h3>
+<ol class="path">
+<li><b>Mic frames</b><p>The browser cuts mono 16 kHz audio into 32 ms frames and streams them to the Python server.</p></li>
+<li><b>Endpointing</b><p>The server starts a tentative transcript after a pause. If speech resumes, it discards that draft. A manual finish reuses a valid draft.</p></li>
+<li><b>Speech to text</b><p>The server decodes the buffered utterance locally with faster-whisper.</p></li>
+<li><b>Wake gate and session</b><p>The transcript is checked for “Red Water”. The session state decides what happens next.</p></li>
+<li><b>Response engine</b><p>Rules are the default. Local operators can select a language model for answers and recaps. The private review uses rules.</p></li>
+<li><b>Approval, if needed</b><p>An action stays pending until the user approves it. Undo reverses it.</p></li>
+<li><b>Playback</b><p>The browser plays the returned audio or uses an installed voice, then acknowledges playback and interruptions.</p></li>
+</ol>
+<p class="callout"><b>Order matters.</b> In today’s browser route the server transcribes <em>before</em> it checks the wake phrase, so room speech is decoded too. The proposed physical path puts a small always-on wake detector first and wakes the speech-to-text stage only after a hit. That path is a proposal and is not built or measured on a Pi.</p>
+<h3 class="big">The session state machine</h3>
+<div class="tw"><table class="states"><tr><th>State or event</th><th>What it means</th><th>Leaves when</th></tr>
+<tr><td><code>IDLE</code></td><td>Awake but silent. Transcripts are kept for the meeting summary, nothing is spoken.</td><td>Wake phrase or button press</td></tr>
+<tr><td>Wake</td><td>An event, not a resting state. The wake phrase is stripped and the rest is the request.</td><td>Immediately to <code>LISTENING</code></td></tr>
+<tr><td><code>LISTENING</code></td><td>Ready for a request or a follow-up without another wake phrase.</td><td>Transcript arrives, or the idle timeout fires</td></tr>
+<tr><td><code>THINKING</code></td><td>The selected engine is preparing a reply.</td><td>Reply ready</td></tr>
+<tr><td><code>SPEAKING</code></td><td>Reply is playing. The mic stays open.</td><td>Playback ends, or the user cuts in</td></tr>
+<tr><td><code>INTERRUPTED</code></td><td>Talk-over detected. Speech stops before the new words are decoded.</td><td>Stop acknowledged, back to <code>LISTENING</code></td></tr>
+<tr><td>Approval and undo</td><td>A pending action waits for yes or no. Undo restores the last mock change.</td><td>Approve, reject or undo</td></tr>
+<tr><td>Timeout</td><td>With no speech while listening, the session returns to <code>IDLE</code>.</td><td>Next wake</td></tr></table></div>
+<h3 class="big">What stays local, what needs a network</h3>
+<div class="grid g2">
+<div class="card"><b>Where processing happens</b><p>Transcription, wake matching, rules and metrics run on the voice server. In a local setup that’s your own computer. In a private review, audio travels to the review host. Playback uses a local browser voice or speech returned by the server.</p></div>
+<div class="card"><b>Optional language models</b><p>Ollama runs at the configured host. Hosted mode sends text and recent meeting context to a provider after you opt in. If a model fails, rules answer and the panel shows the fallback. Only the rules can propose a task.</p></div></div>
+<div class="trace">
+<div class="micro">Explore the session logic</div>
+<div class="controls filters" id="paths" role="group" aria-label="Choose an example conversation">
+<button aria-pressed="true" data-path="ask">Ask a question</button>
+<button aria-pressed="false" data-path="interrupt">Interrupt a reply</button>
+<button aria-pressed="false" data-path="action">Approve &amp; undo</button>
+<button aria-pressed="false" data-path="quiet">Room chatter</button>
+</div>
+<div id="walk" aria-live="polite"><h3 id="quote"></h3><ol id="route"></ol><p id="outcome"></p></div>
+</div>
+<p class="cap">Illustrative walkthrough of the Python session. <a href="#proto">Try live voice</a> to try these inputs against the running software.</p>
+<h3 class="big">The stack, from mic to speaker</h3>
+<div class="layers">
+<article><code>web/app.js</code><div><h4>Browser · JavaScript &amp; Web Audio</h4><p>The browser captures mono audio at 16 kHz. Each 512-sample block carries 32 ms of sound, a playback flag and a timestamp. After 26 quiet blocks, the client signals the end of the utterance.</p></div></article>
+<article><code>server.py → session.py</code><div><h4>Python · FastAPI &amp; WebSockets</h4><p>The server buffers microphone frames for transcription and passes each frame to the interruption detector immediately. The session owns the conversation state. Recorded audio can drive the same session without a browser, which lets us replay a failure.</p></div></article>
+<article><code>stt.py → wake.py</code><div><h4>Local transcription · faster-whisper tiny.en</h4><p>The default CPU decoder uses int8 computation and a beam size of one. Speech frames arrive continuously. A pause triggers a candidate decode. If the words are incomplete, the server waits longer before deciding the turn is over.</p><p>The wake gate checks adjacent words, word boundaries and known variants such as “read water”. It rejects “fed water” and “red later” as transcripts. Recognition errors can still change what the gate sees.</p></div></article>
+<article><code>brain.py · tools.py</code><div><h4>Deterministic rules · conversation memory</h4><p>Meeting context is separate from the wake command and approval words. The rules choose a response and persona. A summary groups decisions, actions and open questions. A proposed follow-up stays pending until approved, and undo restores the previous mock state.</p></div></article>
+<article><code>bargein.py · aec.py</code><div><h4>Echo control · interruption detection</h4><p>While the mic is on, a second audio input captures the local reply as it plays. The server compares it with the mic signal and removes closely matching echoes before checking for an interruption. Browser speech synthesis uses the browser’s own echo control.</p></div></article>
+<article><code>tts.py · metrics.py</code><div><h4>Speech output · JSONL &amp; optional SQLite</h4><p>The combined preview uses eSpeak NG on the server when available. A local browser voice or Piper can also provide speech. The client reports playback start and cancellation back to the server. These callbacks measure browser events. Measuring the last audible sound still requires a physical test.</p></div></article>
+</div>
+<details class="options"><summary>Runtime switches and optional Rust core</summary><div class="tw"><table><tr><th>Setting</th><th>Choices</th></tr>
+<tr><td><code>REDWATER_STT</code></td><td>default faster-whisper; <code>sherpa</code>, <code>vosk</code>, <code>whispercpp</code></td></tr>
+<tr><td><code>REDWATER_TTS</code></td><td>Device server default is browser speech. The combined preview accepts <code>--voice espeak</code>, <code>piper</code> or <code>browser</code>.</td></tr>
+<tr><td><code>REDWATER_DB</code></td><td>SQLite metrics (WAL, one writer thread); default JSONL</td></tr>
+<tr><td><code>REDWATER_CORE=rust</code></td><td>Rust frame core: 41.6 &micro;s vs 1.54 &micro;s per frame (agent report)</td></tr></table></div>
+</details>
+</section>
+<section id="harness">
+<h2>How we built it<span>.</span></h2>
+<p class="sub">This section covers the workshop, not the product. The development environment accounts for 60% of the trial. Its job is to let several workers change the same project in parallel and leave enough evidence for someone else to review each change.</p>
+<div class="build-story">
+<div><ol class="steps-dev">
+<li><h3>Start from shared context</h3><p>The planner breaks work into board tasks. Each worker receives its role, the project rules, plan, decisions, handoff and glossary, plus the paths it may edit.</p><code>team/agents.py · context/</code></li>
+<li><h3>Claim a scope and isolate the work</h3><p>The board locks its JSON file while claiming a task. Overlapping scopes wait while a task is in progress or review. The runner creates a Git worktree per task and refreshes the lease while the worker runs.</p><code>team/board.py · team/worktree.py</code></li>
+<li><h3>Check the result independently</h3><p>The runner inspects changed paths and runs lint, tests and offline evaluations. An empty change, an out-of-scope edit or a failed check blocks the task. A passing change goes to review.</p><code>team/runner.py · team/selfcheck.py</code></li>
+<li><h3>Hand off the evidence</h3><p>The unattended runner can reclaim stale work and retry blocked tasks. The morning report separates scripted runs from external workers and lists checks, commits and failures. A reviewer decides what to merge.</p><code>team/review.py · MORNING-REVIEW.md</code></li>
+</ol></div>
+<div class="blueprint"><div class="micro">System map</div><button class="map-open" id="open-system-map" aria-haspopup="dialog">Open readable system map ↗</button><a class="diagram" href="#open-system-map" aria-label="Open system map at full size"><img src="img/diagram.svg" alt="System map preview: development harness and Red Water voice runtime"></a>
+<p class="cap">The development workflow and the voice runtime share a repository. Only the voice runtime handles a conversation.</p></div>
+</div>
+<dialog id="system-map-dialog" aria-labelledby="system-map-title"><div class="map-toolbar"><h3 id="system-map-title">Red Water system map</h3><label for="map-zoom">Zoom <output id="map-zoom-value">100%</output></label><input id="map-zoom" type="range" min="100" max="220" step="10" value="100"><button id="close-system-map" type="button">Close</button></div><div class="map-scroll"><img id="map-full" src="img/diagram.svg" alt="Full system map showing the development harness and the voice runtime"></div></dialog>
+<aside class="incident"><div class="micro">A failure the tests missed</div><h3>The first answer worked. The second never came.</h3><p>The session stayed in <code>SPEAKING</code> after playback ended. The next button press looked like an interruption. The unit tests passed, but a WebSocket smoke test exposed the missing transition. Today the browser sends <code>speech_done</code> so the session can listen again.</p><code>scripts/smoke_ws.py · docs/INCIDENTS.md</code></aside>
+</section>
+<section id="results"><h2>Test results<span>.</span></h2><p class="sub">Laptop simulations only. In the tuned room the detector caught 9 of 9 interruptions. On a first reply with equally loud echo, playback alone caused 4 false stops in 9 trials. These are detector results, not Pi speaker timings.</p>
+<h3>Speech-to-text word error (%), 100-clip samples; lower is better</h3>
+<div id="wer"></div>
+<p class="cap">Full LibriSpeech test-clean (2,620 clips): faster-whisper tiny.en 6.7%, median 0.067x real time. Sherpa 20M streaming was far worse (27%), so it is an option, not the default. (An earlier 81.8% claim for it was overturned by this measurement.)</p>
+<h3>Wake gate on spoken audio (Piper voices + real LibriSpeech room talk)</h3>
+<div id="wake"></div>
+<p class="cap">Earlier laptop run. Some calls became “watermark” or “great water”. The current text gate rejects “fed water” and “red later”. Sound-based detection is still future work.</p>
+<h3>Echo and talk-over (9 runs per row, synthetic room and voices)</h3>
+<p>Echo level is relative to a 0.06 rms user. "Cold" = first reply in a new room; "warm" = canceller already tuned to the room.</p>
+<div class="controls filters" role="group" aria-label="Filter by room setup">
+<button aria-pressed="true" data-room="all">All setups</button><button aria-pressed="false" data-room="cold">First reply</button><button aria-pressed="false" data-room="warm">Tuned room</button>
+</div>
+<div class="tw"><table id="echo"><tr><th>Setup</th><th>Echo level</th><th>Echo alone falsely stops</th><th>Talk-over stops cleanly</th><th>Median stop</th></tr></table></div>
+<p class="cap">Earlier simulation · 4/9 false stops on the first reply with equal-loudness echo. With the new playback reference, two laptop tuning sets had 0/33 false stops. A separate simulation with clocks drifting by 100 parts per million had 1/12 false stops and detected 12/12 interruption clips. The earlier test used a different setup. Room testing is still pending.</p>
+<h3>Words heard after echo cancelling (word error on the user's words)</h3>
+<div id="stt"></div>
+<div class="note">Limits: synthetic room and voices, no background noise in the echo test, clocks perfectly in sync, same phrases as the wake test. Not a Pi 5. Physical Pi 5 timings are still unmeasured.</div>
+</section>
+<section id="meeting">
+<div class="eb">06 &nbsp;/&nbsp; Browser feature</div>
+<h2>Meeting mode<span>.</span></h2>
+<p class="sub">Run a silent timer and export a recap of your typed notes. Reloading clears the timer and notes. No microphone required.</p>
+<div class="desk">
+<div class="clock-box">
+<div class="dial">
+<svg viewBox="0 0 240 240" aria-hidden="true">
+<circle cx="120" cy="120" r="115" fill="none" stroke="#393b3c" stroke-width="3"/>
+<circle id="ring" cx="120" cy="120" r="115" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" transform="rotate(-90 120 120)" pathLength="1" stroke-dasharray="1"/>
+<circle cx="120" cy="120" r="105" fill="none" stroke="#747672" stroke-width="5" pathLength="60" stroke-dasharray=".08 .92"/>
+</svg>
+<div><div class="micro" id="timer-label" role="status">Ready</div><output aria-live="off" id="clock">05:00</output></div>
+</div>
+<div class="presets" role="group" aria-label="Set duration">
+<button data-min="5" aria-pressed="true">5 min</button><button data-min="15" aria-pressed="false">15 min</button><button data-min="25" aria-pressed="false">25 min</button>
+</div>
+<div class="controls"><button id="start" class="primary">Start timer</button><button id="timer-reset">Reset</button></div>
+</div>
+<div class="pad">
+<div class="split"><h3>Meeting notes</h3><button id="privacy" aria-pressed="false">Hide notes</button></div>
+<div id="notebook">
+<form id="entry" autocomplete="off">
+<div class="categories"><label><input type="radio" name="kind" value="Decision" checked><span>Decision</span></label><label><input type="radio" name="kind" value="Action"><span>Action</span></label><label><input type="radio" name="kind" value="Question"><span>Question</span></label></div>
+<div class="field"><input id="memo" aria-label="Meeting note" required maxlength="500" placeholder="What did you decide?"><button class="primary" id="save">Add</button></div>
+<button id="cancel-edit" type="button" hidden>Cancel edit</button></form>
+<p id="blank">Add a decision, a follow-up or an open question. Your recap will group them for you.</p>
+<div id="entries"></div>
+<div class="controls utilities"><button id="undo-note" disabled>Undo</button><button id="clear" disabled>Clear</button><button id="recap" disabled>Export recap ↓</button></div>
+<p id="feedback" role="status"></p>
+</div>
+<p id="hidden-note" hidden>Notes are hidden on this screen. The timer runs independently.</p>
+</div>
+</div>
+</section>
+<section id="sound">
+<div class="eb">07 &nbsp;/&nbsp; Browser feature</div>
+<h2>Check the room<span>.</span></h2>
+<div class="sound-grid">
+<div><p class="sub">Compare your voice with the background before a meeting. Stay quiet for three seconds, then say “Red Water, what did we decide?”</p>
+<p class="cap">Uses your browser mic for this check only. Leaving this section stops it. No audio is saved or uploaded. This measures input levels, not wake accuracy or Pi performance.</p>
+<div class="controls"><button class="primary" id="mic-start">Allow mic &amp; start</button><button id="mic-stop" hidden>Stop</button></div></div>
+<div class="meter-box">
+<div class="split"><strong id="mic-title" role="status">Mic off</strong><span id="countdown"></span></div>
+<div class="scale"><div id="meter"></div></div>
+<div class="split units"><span>−72 dBFS</span><span>−36</span><span>0</span></div>
+<div class="levels"><div>Room <b id="room">—</b></div><div>Voice <b id="voice">—</b></div></div>
+<p id="advice" role="status">Start when you’re ready. The check ends after eight seconds.</p>
+</div></div>
+</section>
+<section id="live"><h2>Try the voice service<span>.</span></h2>
+<p>Use <a href="#proto">Live voice ↑</a> to send a short fictional meeting to the voice server. Room talk can become meeting context even when the speaker stays quiet. Clear the session when you finish.</p>
+<p>For a first run, try a sample. Then use headphones and allow the microphone. The browser plays the reply through a local English voice or audio returned by the server.</p>
+<!-- local:start -->
+<p>From the voice project, run the combined preview and open the address below. The separate diagnostic view includes the original before and after controls.</p>
+<pre>python -m redwater.pilot --site ../showcase --port 8795
+http://127.0.0.1:8795/</pre>
+<p><button id="load">Load diagnostics here</button></p>
+<iframe id="fr" title="Red Water diagnostics" hidden allow="microphone; autoplay" style="width:100%;height:640px"></iframe>
+<!-- local:end -->
+</section>
+<section id="test"><h2>How to test a session</h2>
+<div class="steps">
+<div class="step"><b>Start with text.</b> Choose <i>Share a decision</i>. The device records context and stays quiet. Choose <i>Ask for a recap</i> and check for Friday, Ben and Thursday.</div>
+<div class="step"><b>Use a recording.</b> Choose <i>Noisy chatter</i>. Look for a transcript with no spoken reply. Use <i>Wake &amp; ask</i> for the opposite result.</div>
+<div class="step"><b>Use the microphone.</b> Allow access and say “Red Water, what did we decide?” Pause or press <i>Done speaking</i>.</div>
+<div class="step"><b>Interrupt.</b> Talk over a long reply. Check whether playback stops and the next request is heard. The 100–200 ms goal needs an acoustic test on the device.</div>
+<div class="step"><b>Review an action.</b> Choose <i>Propose a task</i>. Check the owner, approve the mock task, then undo it. No message or calendar invite is sent.</div>
+<div class="step"><b>Reset.</b> Clear the session, then ask for a recap. Earlier names and decisions should be absent.</div>
+</div>
+</section>
+<section id="brief"><h2>The task</h2>
+<div class="grid g2">
+<div class="card"><h3 style="margin-top:0">Part 1 - environment (60%)</h3><p>Shared context, parallel agents with roles, a self-check that gates every task, an overnight unattended run plus a morning review, and a handoff.</p></div>
+<div class="card"><h3 style="margin-top:0">Part 2 - product (40%)</h3><p>Speaks only when called, handles interruptions, one mock action with approve/undo, a short summary, routes between personas. At least two metrics measured before and after a change.</p></div></div>
+<h3>Deliverables</h3>
+<p><span class="tag">repo + README + logs</span> <span class="tag">evidence.md</span> <span class="tag">one-page diagram</span> <span class="tag">Loom 1: demo up to 5 min, with a failure</span> <span class="tag">Loom 2: development workflow, incl. one time it was wrong</span> <span class="tag">~10 min live pitch + Q&amp;A</span> <span class="tag">"what you used" table</span></p>
+<div class="note">Rules that decide pass or fail: made-up numbers fail; earlier work shown as new fails (the prior scaffold, 22 commits dated 11 Dec, is disclosed); no current-employer material; no secrets in the repo.</div>
+</section>
+<section id="state"><h2>Build progress</h2><p>Audio results are laptop-simulated, not measured on a Pi.</p>
+<div class="grid g4">
+<div class="card"><div class="stat">6.7%<small>word error, LibriSpeech test-clean, 2,620 clips</small></div></div>
+<div class="card"><div class="stat">0 / 672<small>false wakes (should-not-wake clips)</small></div></div>
+<div class="card"><div class="stat">9 / 9<small>talk-over stops once echo canceller is tuned (median ~120 ms)</small></div></div>
+<div class="card"><div class="stat">4<small>commits on <code>all-in-one</code> ahead of <code>main</code>, pushed</small></div></div></div>
+<h3>Commits on branch <code>all-in-one</code> (laptop, simulated)</h3>
+<div class="tw"><table><tr><th>Commit</th><th>What</th></tr>
+<tr><td><code>4724863</code></td><td>Per-stage timing logs, fixed CLI worker command, hardened barge-in</td></tr>
+<tr><td><code>fcb2e8d</code></td><td>Pi-oriented options: local TTS (Piper), streaming STT (sherpa), echo filter, SQLite metrics, optional Rust core</td></tr>
+<tr><td><code>f1afcb2</code></td><td>Wake gate: allow one edit across the whole phrase, not one per word</td></tr>
+<tr><td><code>19484e2</code></td><td>Simulated dataset and echo results added to <code>evidence.md</code></td></tr></table></div>
+<p class="cap">Base: <code>main</code> at <code>15965b1</code>. No PR yet.</p>
+<h3>Status board</h3>
+<div class="tw"><table><tr><th>Item</th><th>State</th></tr>
+<tr><td>Meeting timer with approval and undo, typed recap and room check</td><td class="ok">Available in this browser showcase only</td></tr>
+<tr><td>Wake gate, barge-in, echo canceller, mock action, souls</td><td class="ok">built and measured (simulated)</td></tr>
+<tr><td>Local TTS / streaming STT / SQLite / Rust core</td><td class="ok">built, off by default, env-selected</td></tr>
+<tr><td>ARM64 emulation (Docker + qemu)</td><td class="warn">correctness only; STT ~35 s per turn, so no timings</td></tr>
+<tr><td>CPU-throttled laptop stand-in (1.5 cores)</td><td class="warn">~2.6x slower than laptop; an estimate of Pi 5 class, not a measurement</td></tr>
+<tr><td>Real Pi 5 numbers, real audio hardware</td><td class="bad">not measured - device rows in <code>evidence.md</code> are empty</td></tr>
+<tr><td>Overnight unattended run</td><td class="warn">command ready, needs your go</td></tr>
+<tr><td>Looms, pitch, diagram, "what you used"</td><td class="warn">drafts in <code>deliverables/</code></td></tr></table></div>
+</section>
+<section id="models"><h2>What we tried</h2><p>Performance figures below are laptop simulations, not Pi measurements.</p>
+<div class="tw"><table><tr><th>Slot</th><th>Tried</th><th>Outcome</th></tr>
+<tr><td>Speech-to-text</td><td>faster-whisper tiny.en</td><td class="ok">default: 6.7% WER, 0.067x real time, ~700 ms single clip</td></tr>
+<tr><td></td><td>sherpa-onnx 20M streaming zipformer</td><td class="warn">fast (~10 ms/clip) but 27% WER; option only; server does not stream frames to it yet</td></tr>
+<tr><td></td><td>Vosk, whisper.cpp</td><td>wired as options</td></tr>
+<tr><td>Text-to-speech</td><td>browser speechSynthesis</td><td class="ok">default</td></tr>
+<tr><td></td><td>Piper (local)</td><td>option; also used to synthesise the test audio</td></tr>
+<tr><td>Wake</td><td>Transcript matching with recognised variants</td><td class="warn">Earlier laptop run recorded 37–38/40 calls and 0/672 false wakes. Sensitive to noise.</td></tr>
+<tr><td>Echo</td><td>frequency-domain NLMS (block 256, 8 partitions) with double-talk guard</td><td class="warn">linear only; no residual suppressor; no clock-drift tracking</td></tr>
+<tr><td>Barge-in</td><td>"after" (rising edge, floor-based) vs "before" (naive level)</td><td class="ok">after: 0/9 echo false stops when tuned; naive: 5/9 at mid echo</td></tr>
+<tr><td>Core</td><td>Python vs Rust frame core</td><td>Rust faster per frame; still optional</td></tr>
+<tr><td>Metrics store</td><td>JSONL vs SQLite WAL</td><td>SQLite option, one writer thread</td></tr>
+<tr><td>Emulation</td><td>Docker + qemu arm64</td><td class="warn">correct, ~100x slower than native: no timings</td></tr></table></div>
+<p class="cap">Researched but not yet tried: Moonshine v2 streaming, Smart Turn, Silero/TEN VAD, openWakeWord custom model, WebRTC AEC3, RNNoise/DeepFilterNet, Kitten TTS, Qwen3-1.7B (see Research).</p>
+</section>
+<section id="research"><h2>Research</h2>
+<h3>Closest public projects (none matches the whole spec)</h3>
+<div class="tw"><table><tr><th>Project</th><th>Licence</th><th>What to learn</th></tr>
+<tr><td>Frame pipeline</td><td>BSD-2</td><td>interruption frames, queue flush, VAD and turn code</td></tr>
+<tr><td>Lex-au/Vocalis</td><td>Apache-2.0 (stale)</td><td>same stack as ours (FastAPI, websockets, faster-whisper); latency claims contradict</td></tr>
+<tr><td>Linux voice satellite</td><td>Apache-2.0</td><td>Pi image, local wake word, stop word active only while speaking</td></tr>
+<tr><td>livekit/agents</td><td>Apache-2.0</td><td>speech_handle, endpointing, agent_activity</td></tr>
+<tr><td>Cjayy77/chuchote</td><td>MIT</td><td>wake-word barge-in modes (no real AEC, no Pi)</td></tr></table></div>
+<p class="cap">Echo: echoff, pywebrtc-audio. Harness: taskops (no licence: do not copy), mcp_agent_mail (custom licence), vibe-kanban. GPL/AGPL: Piper successor, parallel worker terminal. Credit borrowed ideas as inspiration, never as our own work.</p>
+<h3>Recommended model stack (primary / fallback)</h3>
+<div class="tw"><table><tr><th>Slot</th><th>Primary</th><th>Fallback</th></tr>
+<tr><td>Wake word</td><td>openWakeWord, custom "red water" model (shipped models CC BY-NC-SA)</td><td>microWakeWord / Porcupine</td></tr>
+<tr><td>VAD + end of utterance</td><td>Silero VAD + Smart Turn v3.2</td><td>TEN VAD</td></tr>
+<tr><td>Speech-to-text</td><td>Moonshine v2 Small Streaming (card: 2.49% clean / 6.78% other)</td><td>Moonshine Tiny / faster-whisper tiny.en</td></tr>
+<tr><td>Text-to-speech</td><td>Piper (new repo GPL-3.0)</td><td>Kitten TTS nano; test Kokoro-82M</td></tr>
+<tr><td>Small LLM</td><td>Qwen3-1.7B Q4_K_M</td><td>Gemma 3 1B / Llama 3.2 3B (~4.6 tok/s on Pi 5)</td></tr>
+<tr><td>Echo + noise</td><td>WebRTC AEC3 + RNNoise / DeepFilterNet3</td><td>-</td></tr></table></div>
+<p class="cap">Pi 5 figures here are from the vendors' own docs or third-party benchmarks and are unverified; nothing was run on a Pi. Moonshine's card number is not comparable to our laptop test-clean figure.</p>
+</section>
+<section id="open"><h2>Open ideas and next steps</h2>
+<div class="grid g2">
+<div class="card"><h3 style="margin-top:0">Quality</h3><ul><li>Sound-based wake matching to reject near-misses</li><li>First-reply echo: residual suppressor, drift tracking, AEC3, play-back reference</li><li>Stream frames into sherpa/Moonshine for end-of-utterance, plus Smart Turn</li><li>Check real talk-over timing with the Pi speaker and microphone</li></ul></div>
+<div class="card"><h3 style="margin-top:0">Device-ready</h3><ul><li>Hardware-abstraction layer: fake and real mic, speaker, GPIO, LED</li><li>I2S mic and amp bring-up on the Pi 5 (lgpio, not RPi.GPIO)</li><li>Real Pi 5 timings: ask the company whether the test device is still available</li><li>Fill the empty device rows in <code>evidence.md</code></li></ul></div>
+<div class="card"><h3 style="margin-top:0">Trial deliverables</h3><ul><li>Overnight unattended run (needs go)</li><li>Looms: show a failure; "caught an error" candidates: simulator wait, wake gate two-error bug, the 81.8% sherpa claim, a double-feed bug in my own echo test</li><li>One-page diagram, "what you used" (several rows TBD)</li><li>Agreement dates and signature; MustMate tracked hours</li></ul></div>
+<div class="card"><h3 style="margin-top:0">Hygiene</h3><ul><li>PR from <code>all-in-one</code> to <code>main</code></li><li>No scratch notes, test scripts or audio in the repo</li><li>Stop <code>redwater-pi*</code> containers when done; ARM64 binfmt lasts until reboot</li></ul></div></div>
+</section>
+<section id="where"><h2>Where everything is</h2>
+<div class="tw"><table><tr><th>What</th><th>Path (under <code>~/NL/job-trials/red-water/</code>)</th></tr>
+<tr><td>Code (branch <code>all-in-one</code>)</td><td><code>wt-all/</code> &middot; remote <code>github.com/ByteTrooper/red-water-trial</code></td></tr>
+<tr><td>Main checkout</td><td><code>red-water-trial/</code> (<code>main</code> at <code>15965b1</code>)</td></tr>
+<tr><td>Docs and evidence</td><td><code>wt-all/evidence.md</code>, <code>START-HERE.md</code>, <code>docs/</code></td></tr>
+<tr><td>Research (git-ignored)</td><td><code>wt-all/research/</code> and <code>research/</code></td></tr>
+<tr><td>Hardware assets + enclosure</td><td><code>assets/hardware/</code> (INDEX.md, 13 folders, <code>enclosure/</code>)</td></tr>
+<tr><td>Measurement results and datasets (not in repo)</td><td><code>results/</code>, <code>datasets/</code></td></tr>
+<tr><td>Loom and pitch drafts</td><td><code>deliverables/</code></td></tr>
+<tr><td>Pi session prep; overnight command</td><td><code>PI-SESSION-PREP.md</code>, <code>OVERNIGHT-SUMMARY.txt</code></td></tr>
+<tr><td>Other session's branch</td><td><code>wt-vad/</code> (<code>vad-endpointing</code>) - not ours to touch</td></tr></table></div>
+</section>
+<section id="hw"><h2>The hardware concept<span>.</span></h2>
+<p class="sub">The next step is to put the software on a Raspberry Pi 5. These models show how the boards, speaker and enclosure could fit together. We haven’t validated the wiring, acoustics or timing on a physical build.</p><p>Drag to rotate. Click a model to zoom with the scroll wheel, or use the arrow and +/− keys. The enclosure is modelled with Sculta from real part dimensions; amp, mic and speaker are manufacturer STL files (Adafruit, MIT).</p>
+<div class="grid g2">
+<div class="card dimension"><b>Enclosure</b> <strong>94.8 × 66.8 × 48 mm</strong>Body, Pi shelf and lid. <a class="link" href="#top">Explore the enclosure ↑</a></div>
+<div><div class="v3d" id="v-amp"></div><div class="cap">MAX98357A I2S amplifier</div></div>
+<div><div class="v3d" id="v-mic"></div><div class="cap">Microphone board (PDM mic with JST SH; stand-in shape for the I2S mic)</div></div>
+<div><div class="v3d" id="v-spk"></div><div class="cap">Mini oval speaker</div></div></div>
+<div class="note">The woven shell and trim are a visual concept. The underlying enclosure is not print-ready: most parts are boxes from datasheet dimensions, the Pi 5 USB-C position is from memory, the LED hole has 0.1 mm clearance, the lid has no lip. Sculta cannot import STEP, so only STL parts loaded.</div>
+<h3>2D views</h3>
+<div class="grid g2"><div><img src="img/enclosure_quad.png" alt="quad view"><div class="cap">Four-view render</div></div><div><img src="img/enclosure_blueprint.svg" alt="blueprint"><div class="cap">Dimensioned blueprint</div></div></div>
+<h3>Components</h3>
+<div class="grid g4">
+<div class="card"><img src="img/amp.jpg" alt="amp"><div class="cap">I2S amp MAX98357A</div></div>
+<div class="card"><img src="img/mic.jpg" alt="mic"><div class="cap">I2S MEMS microphone</div></div>
+<div class="card"><img src="img/speaker.jpg" alt="speaker"><div class="cap">3 W speaker</div></div>
+<div class="card"><img src="img/ring.jpg" alt="ring"><div class="cap">NeoPixel ring (status LED)</div></div>
+<div class="card"><img src="img/pi3-stand-in.svg" alt="pi"><div class="cap">Pi 3 Fritzing view (stand-in; no Pi 5 part exists)</div></div>
+<div class="card"><img src="img/breadboard.svg" alt="breadboard"><div class="cap">Half breadboard</div></div>
+<div class="card"><img src="img/button.svg" alt="button"><div class="cap">Push button</div></div></div>
+<h3>Wiring (I2S, typical pin map, not yet verified on our own board)</h3>
+<div class="card"><svg viewBox="0 0 900 320" role="img" aria-label="Wiring from Raspberry Pi header to I2S microphone and amplifier" style="width:100%;max-width:900px;background:transparent;border:0"><style>#hw svg text{font:12px ui-monospace,monospace;fill:#e6e9ee}#hw .w{fill:none;stroke-width:2}#hw .b{fill:#222422;stroke:#53554f}#hw svg .h{font-weight:700;font-size:13px}</style>
+<rect class="b" x="310" y="20" width="280" height="280" rx="10"/>
+<text class="h" x="450" y="44" text-anchor="middle">Raspberry Pi 5 header</text>
+<rect class="b" x="20" y="60" width="170" height="220" rx="8"/>
+<text class="h" x="105" y="84" text-anchor="middle">I2S mic</text>
+<rect class="b" x="710" y="60" width="170" height="220" rx="8"/>
+<text class="h" x="795" y="84" text-anchor="middle">MAX98357A amp</text>
+<text x="32" y="114" text-anchor="start">VDD</text>
+<text x="322" y="114" text-anchor="start">3V3 (pin 1)</text>
+<path class="w" stroke="#f5b84b" d="M190 110H310"/>
+<text x="32" y="144" text-anchor="start">SCK</text>
+<text x="322" y="144" text-anchor="start">GPIO18 (pin 12)</text>
+<path class="w" stroke="#5aa9ff" d="M190 140H310"/>
+<text x="32" y="174" text-anchor="start">WS</text>
+<text x="322" y="174" text-anchor="start">GPIO19 (pin 35)</text>
+<path class="w" stroke="#3ecf8e" d="M190 170H310"/>
+<text x="32" y="204" text-anchor="start">SD</text>
+<text x="322" y="204" text-anchor="start">GPIO20 (pin 38)</text>
+<path class="w" stroke="#ff5a4d" d="M190 200H310"/>
+<text x="32" y="254" text-anchor="start">GND, L/R</text>
+<text x="322" y="254" text-anchor="start">GND (pin 39)</text>
+<path class="w" stroke="#888" d="M190 250H310"/>
+<text x="578" y="144" text-anchor="end">GPIO18</text>
+<text x="722" y="144" text-anchor="start">BCLK</text>
+<path class="w" stroke="#5aa9ff" d="M590 140H710"/>
+<text x="578" y="174" text-anchor="end">GPIO19</text>
+<text x="722" y="174" text-anchor="start">LRC</text>
+<path class="w" stroke="#3ecf8e" d="M590 170H710"/>
+<text x="578" y="204" text-anchor="end">GPIO21 (pin 40)</text>
+<text x="722" y="204" text-anchor="start">DIN</text>
+<path class="w" stroke="#ff5a4d" d="M590 200H710"/>
+<text x="578" y="234" text-anchor="end">5V (pin 2)</text>
+<text x="722" y="234" text-anchor="start">Vin</text>
+<path class="w" stroke="#f5b84b" d="M590 230H710"/>
+<text x="578" y="264" text-anchor="end">GND</text>
+<text x="722" y="264" text-anchor="start">GND</text>
+<path class="w" stroke="#888" d="M590 260H710"/>
+</svg><div class="cap">Mic and amp share the clock lines (BCLK, LRCLK); data in from the mic, data out to the amp. Needs the I2S overlay enabled on the Pi 5. Pin numbers are the usual Pi header ones and should be confirmed against the boards actually bought. The amp's speaker output is not drawn.</div></div>
+<h3>Bill of parts</h3>
+<div class="tw"><table><tr><th>Part</th><th>Role</th><th>Assets</th></tr>
+<tr><td>Raspberry Pi 5 (+ active cooler, 27 W USB-C PSU, microSD)</td><td>brain</td><td>official STEP (MIT), drawings; cooler/PSU/SD briefs only</td></tr>
+<tr><td>I2S MEMS mic (INMP441 / SPH0645) or ReSpeaker array</td><td>input</td><td>Adafruit STEP/STL; ReSpeaker USB array STEP</td></tr>
+<tr><td>MAX98357A I2S amp + 3-4 W speaker</td><td>output</td><td>STEP/STL (MIT)</td></tr>
+<tr><td>Button, NeoPixel ring / LED, jumpers, breadboard</td><td>controls, status</td><td>STEP/STL/SVG</td></tr></table></div>
+<p class="cap">Needs manual download (account or terms): active cooler, PSU, SD card and INMP441 STEP, ReSpeaker 2-Mics HAT 3D, USB speaker/DAC, jumper wires, printable enclosures. Full list: <code>assets/hardware/INDEX.md</code>.</p>
+<h3>Can we virtually assemble it and run the project on it?</h3>
+<div class="card"><b>What the emulators proved</b><p>A Raspberry Pi 3B guest booted a 64-bit Linux kernel under QEMU. Its core session passed wake, recap, interruption, reconnect, approval and undo checks with injected inputs. A separate ARM64 environment ran the voice server and decoded the five example recordings. The recogniser spelled “Ana” as “Anna” on the task sample.</p><p>Neither run validates the Pi 5 board, physical audio, GPIO, wiring, thermals or latency. We still need a real build for those.</p></div>
+</section>
+</main><footer>Red Water &nbsp; / &nbsp; MUST trial · 12–13 Dec 2026 <a href="#top">Back to top ↑</a></footer><script src="js/three.min.js"></script><script src="js/data.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+if($('#load'))$('#load').onclick=()=>{
+ const frame=$('#fr');
+ frame.hidden=false;
+ frame.src=document.querySelector('meta[name=redwater-runtime]')?'/device/':'http://127.0.0.1:8766';
+ frame.focus();
+};
+// bars
+function bars(el,rows,max,unit){$(el).innerHTML=rows.map(r=>`<div class="row"><span>${r[0]}</span><div><div class="bar" style="width:${Math.max(1,r[1]/max*100)}%;background:${r[2]||'var(--ac)'}"></div></div><b>${r[1]}${unit}</b></div>`).join('')}
+bars('#wer',D.wer.map(r=>[(r.backend.startsWith('sherpa')?'sherpa 20M':'faster-whisper')+' / '+r.cond,r.wer,r.backend.startsWith('sherpa')?'var(--warn)':'var(--ok)']),35,'%');
+(function(){const r=D.wake.results,g=[];for(const k in r){const[c,t]=k.split('/');g.push(`<tr><td>${c}</td><td>${t}</td><td class="${t.startsWith('true')?'':'ok'}">${r[k]}</td></tr>`)}
+$('#wake').innerHTML='<div class="tw"><table><tr><th>Condition</th><th>Clip set</th><th>Woke</th></tr>'+g.join('')+'</table></div>'})();
+(function(){const t=$('#echo');for(const k in D.echo){const v=D.echo[k],p=k.split('/'),nl=p[0].endsWith('True');
+const label=(nl?'clipping speaker, ':'')+(p[1]==='aec_on'?'canceller, ':p[1]==='no_cancel'?'no cancelling, ':'naive level, ')+p[2];
+const fs=v.echo_only_false_stops,bad=parseInt(fs)>=3;
+t.tBodies[0].insertAdjacentHTML('beforeend',`<tr data-setup="${p[2]}"><td>${label}</td><td>${p[3].replace('echo','')}</td><td class="${bad?'bad':'ok'}">${fs}</td><td>${v.talkover_stopped_clean}</td><td>${v.median_ms==null?'-':v.median_ms+' ms'}</td></tr>`)}})();
+bars('#stt',Object.entries(D.echostt).flatMap(([k,v])=>[['echo '+k.replace('echo','')+' raw mic',Math.round(v.wer_raw_mic*1000)/10,'var(--bad)'],['echo '+k.replace('echo','')+' after cancel',Math.round(v.wer_after_aec*1000)/10,'var(--ok)']]),40,'%');
+// STL viewer
+function parse(b64){const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+const dv=new DataView(u.buffer),n=dv.getUint32(80,true),pos=new Float32Array(n*9);
+if(84+n*50===u.length){for(let i=0;i<n;i++)for(let j=0;j<9;j++)pos[i*9+j]=dv.getFloat32(84+i*50+12+j*4,true)}
+else{const t=bin.match(/vertex\s+\S+\s+\S+\s+\S+/g).map(s=>s.trim().split(/\s+/).slice(1).map(Number)),p=new Float32Array(t.length*3);t.forEach((v,i)=>p.set(v,i*3));return p}
+return pos}
+</script>
+<script src="js/studio.js"></script>
+<script src="js/software.js"></script>
+<script src="js/meeting.js"></script>
+<script src="js/proto-codex.js"></script>
+<script src="js/voice.js"></script>
+<script src="js/system-map.js"></script>
+</body></html>

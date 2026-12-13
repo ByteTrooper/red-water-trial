@@ -1,5 +1,7 @@
 # Handoff report
 
+> **Update** — The missing showcase, audio samples, echo script and pilot results have since been packaged in this branch. See [current instructions](INSTINCT-HANDOFF.md). The findings below describe the earlier revision.
+
 What I did with `docs/INSTINCT-HANDOFF.md`, item by item, on branch `pilot-preview` at
 `3514295`. Every result below was produced by running the command shown; anything I could
 not run is marked blocked or unverified with the reason, not guessed.

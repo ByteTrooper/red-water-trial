@@ -18,7 +18,7 @@ import websockets
 from redwater.config import Config
 from redwater.server import create_app
 
-DEFAULT = Path(__file__).resolve().parents[2] / "showcase" / "samples"
+DEFAULT = Path(__file__).resolve().parents[1] / "showcase" / "samples"
 
 
 async def send(ws, kind, **data):

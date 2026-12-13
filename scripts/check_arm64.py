@@ -24,7 +24,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--container", default="redwater-pi")
     parser.add_argument("--python", default="/v/bin/python")
-    parser.add_argument("--samples", type=Path, default=ROOT.parent / "showcase" / "samples")
+    parser.add_argument("--samples", type=Path, default=ROOT / "showcase" / "samples")
     parser.add_argument("--all", action="store_true")
     args = parser.parse_args()
     bundle = io.BytesIO()

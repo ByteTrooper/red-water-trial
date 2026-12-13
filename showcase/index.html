@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%277%27 fill=%27%23ff5a4d%27/%3E%3C/svg%3E">
+<title>Red Water - work showcase</title>
+<style>
+:root{color-scheme:dark;--bg:#0c0f14;--card:#171c24;--line:#2a313c;--tx:#e6e9ee;--mut:#9aa4b2;--ac:#ff5a4d;--ok:#3ecf8e;--warn:#f5b84b;--bad:#ff6b6b;--blue:#5aa9ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.6 Inter,system-ui,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--blue);outline-offset:3px;border-radius:4px}
+.sr{position:absolute;left:-999px}.sr:focus{left:8px;top:8px;background:#fff;color:#000;padding:8px;z-index:20}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+html{scroll-behavior:smooth;scroll-padding-top:56px}
+a{color:var(--blue)}code,pre{font-family:ui-monospace,Menlo,monospace;font-size:13px}
+pre{background:#0a0d12;border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto}
+header{padding:56px 6vw 40px;border-bottom:1px solid var(--line);background:radial-gradient(900px 420px at 78% 30%,#2a1519 0,transparent 70%),var(--bg)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:32px;align-items:center;max-width:1300px;margin:auto}
+.hero>*{min-width:0}.v3d canvas{max-width:100%;width:100%!important;height:100%!important;display:block}
+.hero .v3d{height:460px;background:transparent;border:0}
+.eyebrow{font:600 12px/1 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--ac);margin-bottom:14px}
+.kpis{display:flex;gap:26px;flex-wrap:wrap;margin-top:24px}.kpis div{font-size:26px;font-weight:700;line-height:1.1}.kpis small{display:block;font-size:12px;color:var(--mut);font-weight:400;margin-top:4px}
+@media(max-width:860px){.hero{grid-template-columns:1fr}.hero .v3d{height:320px}.row{grid-template-columns:110px 1fr 52px}}
+h1{margin:0 0 12px;font-size:clamp(34px,5vw,58px);line-height:1.04;letter-spacing:-.02em}h1 b{color:var(--ac)}h2{font-size:clamp(24px,3vw,32px);letter-spacing:-.01em;margin:0 0 14px}h3{font-size:16px;margin:18px 0 8px}
+.sub{color:var(--mut);max-width:880px}
+nav{position:sticky;top:0;z-index:5;background:#0e1116ee;backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:8px 6vw;display:flex;gap:14px;flex-wrap:wrap;font-size:13px}
+nav a{color:var(--mut);text-decoration:none}nav a:hover{color:var(--tx)}
+section{padding:56px 6vw;border-bottom:1px solid var(--line);max-width:1300px;margin:auto}
+.grid{display:grid;gap:14px}.g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}.g3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}.g4{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;transition:border-color .2s}.card:hover{border-color:#44505f}
+.stat{font-size:30px;font-weight:700}.stat small{display:block;font-size:12px;color:var(--mut);font-weight:400}
+table{border-collapse:collapse;width:100%;font-size:14px}.tw{overflow-x:auto}th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}th{color:var(--mut);font-weight:600}
+.tag{display:inline-block;padding:1px 8px;border-radius:20px;font-size:12px;border:1px solid var(--line);color:var(--mut)}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.note{border-left:3px solid var(--warn);background:#1d1a12;padding:10px 14px;border-radius:0 8px 8px 0;color:#e8dcc0;margin:12px 0}
+img,iframe{max-width:100%;border-radius:10px;border:1px solid var(--line);background:#fff}
+.bar{height:16px;border-radius:4px;background:var(--ac);min-width:2px}.row{display:grid;grid-template-columns:170px 1fr 60px;gap:8px;align-items:center;margin:5px 0;font-size:13px}
+.v3d{width:100%;height:360px;border-radius:10px;border:1px solid var(--line);background:#0a0d12;position:relative;cursor:grab}
+.cap{font-size:12px;color:var(--mut);margin-top:4px}
+button,.btn{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:7px 14px;font-size:13px;cursor:pointer;text-decoration:none;display:inline-block}
+button.alt{background:#262d38}
+.step{counter-increment:s;position:relative;padding-left:38px;margin:12px 0}.step:before{content:counter(s);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;background:var(--ac);text-align:center;line-height:26px;font-weight:700}
+.steps{counter-reset:s}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#555;margin-right:6px}.dot.up{background:var(--ok)}.dot.down{background:var(--bad)}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.node{background:#222a36;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:13px}.arr{color:var(--ac)}
+</style>
+<style>
+/* redesign layer */
+:root{--ac2:#ff9a5a;--glass:#171c24cc}
+body{background:radial-gradient(1200px 600px at 85% -5%,#2a151a 0,transparent 60%),radial-gradient(900px 500px at -5% 30%,#0f2236 0,transparent 60%),var(--bg);background-attachment:fixed}
+header{background:transparent;position:relative;overflow:hidden}
+header:before{content:"";position:absolute;inset:0;background-image:linear-gradient(#ffffff0a 1px,transparent 1px),linear-gradient(90deg,#ffffff0a 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(ellipse at 60% 40%,#000 0,transparent 70%);pointer-events:none}
+header:after{content:"";position:absolute;width:520px;height:520px;right:6%;top:-120px;background:radial-gradient(circle,#ff5a4d55,transparent 65%);filter:blur(30px);animation:fl2 9s ease-in-out infinite alternate;pointer-events:none}
+@keyframes fl2{to{transform:translate(-60px,50px) scale(1.15)}}
+.hero{position:relative;z-index:1}
+h1{background:linear-gradient(180deg,#fff,#aab4c3);-webkit-background-clip:text;background-clip:text;color:transparent}h1 b{background:linear-gradient(90deg,var(--ac),var(--ac2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.kpis div{background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:12px 16px;backdrop-filter:blur(6px)}
+.kpis div{font-variant-numeric:tabular-nums}
+.btn{background:linear-gradient(90deg,var(--ac),var(--ac2));color:#1a0b0a;font-weight:700;border-radius:999px;padding:10px 20px;text-decoration:none;display:inline-block;transition:transform .15s,box-shadow .2s}.btn:hover{transform:translateY(-2px);box-shadow:0 8px 24px #ff5a4d55}.btn:active{transform:translateY(0)}
+.btn.alt{background:#ffffff0d;color:var(--tx);border:1px solid #3a4250}
+nav{background:#0b0e13d9;gap:6px;padding:8px 4vw}nav a{padding:5px 11px;border-radius:999px;transition:background .2s,color .2s}nav a.on{background:#ff5a4d22;color:#fff}
+#pbar{position:fixed;left:0;top:0;height:3px;width:0;background:linear-gradient(90deg,var(--ac),var(--ac2));z-index:30}
+section{border-bottom:0;padding:72px 6vw}
+.eb{font:600 12px/1 ui-monospace,monospace;letter-spacing:.14em;color:var(--ac);text-transform:uppercase;margin-bottom:10px}
+h2{font-size:clamp(28px,3.6vw,42px);letter-spacing:-.02em}
+.card{background:linear-gradient(160deg,#1b212bcc,#141920cc);border-radius:18px;box-shadow:0 1px 0 #ffffff0d inset,0 18px 40px -24px #000;transition:transform .2s,border-color .2s,box-shadow .2s}.card:hover{transform:translateY(-2px);border-color:#ff5a4d66}
+.rv{opacity:0;transform:translateY(22px);transition:opacity .6s,transform .6s}.rv.in{opacity:1;transform:none}
+.pr-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;margin-top:18px}.pr-grid>*{min-width:0}
+.pr-3d .v3d{height:460px}
+.pr-st{display:flex;align-items:center;gap:10px;font-size:22px}#pr-state:before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;background:currentColor;margin-right:10px;box-shadow:0 0 12px currentColor}.pr-st .dot{display:none;width:12px;height:12px;border-radius:50%;background:#2b3a4a;box-shadow:0 0 12px currentColor}
+#pr-state[data-s=wake],#pr-state[data-s=listening]{color:var(--ok)}#pr-state[data-s=thinking]{color:var(--warn)}#pr-state[data-s=speaking]{color:var(--ac)}#pr-state[data-s=interrupted]{color:#b06bff}#pr-state[data-s=reject]{color:var(--bad)}
+.pr-msg{color:var(--mut);margin:6px 0 14px;min-height:48px}
+.pr-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.pr-btns button{background:#ffffff0a;color:var(--tx);border:1px solid #3a4250;border-radius:12px;padding:10px;font:inherit;font-size:14px;cursor:pointer;transition:all .15s}.pr-btns button:hover{border-color:var(--ac);transform:translateY(-1px)}.pr-btns button.sel{background:#ff5a4d22;border-color:var(--ac)}
+#pr-scope{width:100%;height:auto;background:#0a0d12;border:1px solid var(--line);border-radius:10px}
+.pr-log{font:12px/1.5 ui-monospace,monospace;color:var(--mut);margin-top:10px;min-height:120px}.pr-log b{color:var(--ac);margin-right:6px}
+@media(max-width:860px){.pr-grid{grid-template-columns:1fr}.pr-3d .v3d{height:340px}section{padding:52px 5vw}}
+</style>
+</head><body>
+<a class="sr" href="#brief">Skip to content</a>
+<header><div class="hero"><div>
+<div class="eyebrow">MUST trial &middot; 12-13 Dec 2026</div>
+<h1>Red <b>Water</b>: a speaker that talks only when called.</h1>
+<p class="sub">A voice assistant built for a Raspberry Pi 5 speaker. It wakes on its name, stops when you talk over it, and asks before it acts. Built by a team of parallel agents. Everything below comes from files in <code>results/</code> and <code>evidence.md</code>: laptop-simulated, not yet measured on a Pi.</p>
+<div class="kpis"><div>6.7%<small>word error, 2,620 clips</small></div><div>0 / 672<small>false wakes</small></div><div>~120 ms<small>talk-over stop, tuned room</small></div></div>
+<p style="margin-top:22px"><a class="btn" href="#live">Try the live demo</a> <a class="btn alt" href="#test">How to test it</a></p>
+</div>
+<div><div class="v3d" id="v-enc" role="img" aria-label="Interactive 3D model of the speaker enclosure"></div>
+<div class="cap">Enclosure, drag to rotate &middot; <label>Explode <input type="range" id="ex" min="0" max="60" value="0" aria-label="Explode the enclosure"></label> <button id="ax" type="button" style="background:none;border:1px solid #3a4250;color:inherit;border-radius:999px;padding:2px 10px;cursor:pointer;font:inherit">Auto explode</button></div></div></div></header>
+<nav><a href="#proto">Prototype</a><a href="#brief">Brief</a><a href="#state">Progress</a><a href="#arch">Architecture</a><a href="#live">Live demo</a><a href="#test">How to test</a><a href="#results">Results</a><a href="#models">Models tried</a><a href="#hw">Hardware 2D/3D</a><a href="#research">Research</a><a href="#open">Open ideas</a><a href="#where">Where things are</a></nav>
+
+<section id="proto"><div class="eb">00 &middot; Virtual prototype</div><h2>Wired up and running, in your browser</h2>
+<p class="sub">Every part is connected the way the plan wires it: mic into the Pi, Pi to the amp, amp to the speaker, USB-C power. Pick a scenario and watch the signal move through the 3D model, the 2D pipeline and the traces. It is a scripted simulation of the real behaviour (timings illustrative, laptop-simulated, not a measured Pi).</p>
+<div class="pr-grid"><div class="card pr-3d"><div class="v3d" id="v-proto" role="img" aria-label="3D model of the speaker with wires carrying signal between mic, Pi, amp and speaker"></div>
+<div class="cap"><button id="pr-lid" class="btn alt" type="button">Show lid</button> drag to rotate &middot; wires pulse when signal flows</div></div>
+<div class="card pr-ctl"><div class="pr-st"><span class="dot"></span><b id="pr-state" data-s="idle">Asleep</b></div><p id="pr-msg" class="pr-msg">powered on</p>
+<div id="pr-btns" class="pr-btns"><button data-sc="ask" type="button">Say the wake word, ask</button><button data-sc="over" type="button">Talk over it</button><button data-sc="noise" type="button">Noise only</button><button data-sc="act" type="button">Ask for an action</button></div>
+<canvas id="pr-scope" width="520" height="150" aria-label="Live mic and speaker waveforms"></canvas><div id="pr-log" class="pr-log" aria-live="polite"></div></div></div>
+<div class="card" style="margin-top:16px"><svg id="pr-svg" viewBox="0 0 960 190" role="img" aria-label="Signal pipeline from microphone to speaker" style="width:100%"><style>#pr-svg text{font:12px ui-monospace,monospace;fill:#9aa4b2}#pr-svg .bx rect{fill:#171c24;stroke:#2a313c;stroke-width:1.5;transition:all .25s}#pr-svg .bx.on rect{stroke:var(--ac);fill:#2a1519;filter:drop-shadow(0 0 8px #ff5a4d88)}#pr-svg .bx.on text{fill:#fff}#pr-svg .w{fill:none;stroke-width:3;transition:opacity .25s}#pr-svg .w.on{stroke-dasharray:8 6;animation:fl .6s linear infinite}#pr-svg .gate.rej rect{stroke:var(--bad)}@keyframes fl{to{stroke-dashoffset:-14}}</style>
+<g class="bx"><rect x="10" y="60" width="96" height="60" rx="10"/><text x="58" y="94" text-anchor="middle">I2S mic</text></g>
+<path class="w w-mic" d="M106 90H140" stroke="#f5b84b"/>
+<g class="bx stg" data-k="aec"><rect x="140" y="60" width="104" height="60" rx="10"/><text x="192" y="86" text-anchor="middle">echo</text><text x="192" y="102" text-anchor="middle">canceller</text></g>
+<path class="w w-mic" d="M244 90H274" stroke="#f5b84b"/>
+<g class="bx stg gate" data-k="wake"><rect x="274" y="60" width="104" height="60" rx="10"/><text x="326" y="86" text-anchor="middle">wake</text><text x="326" y="102" text-anchor="middle">gate</text></g>
+<path class="w w-mic" d="M378 90H408" stroke="#f5b84b"/>
+<g class="bx stg" data-k="stt"><rect x="408" y="60" width="96" height="60" rx="10"/><text x="456" y="94" text-anchor="middle">local STT</text></g>
+<path class="w w-pwr" d="M504 90H534" stroke="#5aa9ff"/>
+<g class="bx stg" data-k="brain"><rect x="534" y="60" width="104" height="60" rx="10"/><text x="586" y="86" text-anchor="middle">rules brain</text><text x="586" y="102" text-anchor="middle">+ confirm</text></g>
+<path class="w w-out" d="M638 90H668" stroke="#3ecf8e"/>
+<g class="bx stg" data-k="tts"><rect x="668" y="60" width="80" height="60" rx="10"/><text x="708" y="94" text-anchor="middle">TTS</text></g>
+<path class="w w-out" d="M748 90H778" stroke="#3ecf8e"/>
+<g class="bx"><rect x="778" y="60" width="70" height="60" rx="10"/><text x="813" y="94" text-anchor="middle">amp</text></g>
+<path class="w w-spk" d="M848 90H878" stroke="#c9d1dc"/>
+<g class="bx"><rect x="878" y="60" width="72" height="60" rx="10"/><text x="914" y="94" text-anchor="middle">speaker</text></g>
+<g class="bx stg" data-k="barge"><rect x="274" y="144" width="364" height="34" rx="10"/><text x="456" y="166" text-anchor="middle">barge-in detector: stops TTS when you talk</text></g>
+<path d="M586 144V122M326 144V122" stroke="#2a313c" stroke-width="2" fill="none"/></svg></div>
+</section>
+<section id="brief"><h2>The task</h2>
+<div class="grid g2">
+<div class="card"><h3 style="margin-top:0">Part 1 - environment (60%)</h3><p>Shared context, parallel agents with roles, a self-check that gates every task, an overnight unattended run plus a morning review, and a handoff.</p></div>
+<div class="card"><h3 style="margin-top:0">Part 2 - product (40%)</h3><p>Speaks only when called, handles interruptions, one mock action with approve/undo, a short summary, routes between personas. At least two metrics measured before and after a change.</p></div></div>
+<h3>Deliverables</h3>
+<p><span class="tag">repo + README + logs</span> <span class="tag">evidence.md</span> <span class="tag">one-page diagram</span> <span class="tag">Loom 1: demo up to 5 min, with a failure</span> <span class="tag">Loom 2: how AI was used, incl. one time it was wrong</span> <span class="tag">~10 min live pitch + Q&amp;A</span> <span class="tag">"what you used" table</span></p>
+<div class="note">Rules that decide pass or fail: made-up numbers fail; earlier work shown as new fails (the Instinct scaffold, 22 commits dated 11 Dec, is disclosed); no current-employer material; no secrets in the repo.</div>
+</section>
+
+<section id="state"><h2>Progress</h2>
+<div class="grid g4">
+<div class="card"><div class="stat">6.7%<small>word error, LibriSpeech test-clean, 2,620 clips</small></div></div>
+<div class="card"><div class="stat">0 / 672<small>false wakes (should-not-wake clips)</small></div></div>
+<div class="card"><div class="stat">9 / 9<small>talk-over stops once echo canceller is tuned (median ~120 ms)</small></div></div>
+<div class="card"><div class="stat">4<small>commits on <code>all-in-one</code> ahead of <code>main</code>, pushed</small></div></div></div>
+<h3>Commits on branch <code>all-in-one</code> (laptop, simulated)</h3>
+<div class="tw"><table><tr><th>Commit</th><th>What</th></tr>
+<tr><td><code>4724863</code></td><td>Per-stage timing logs, fixed CLI worker command, hardened barge-in</td></tr>
+<tr><td><code>fcb2e8d</code></td><td>Pi-oriented options: local TTS (Piper), streaming STT (sherpa), echo filter, SQLite metrics, optional Rust core</td></tr>
+<tr><td><code>f1afcb2</code></td><td>Wake gate: allow one edit across the whole phrase, not one per word</td></tr>
+<tr><td><code>19484e2</code></td><td>Simulated dataset and echo results added to <code>evidence.md</code></td></tr></table></div>
+<p class="cap">Base: <code>main</code> at <code>15965b1</code>. No PR yet: Instinct was messaged 4:47 pm IST to open it once you give it a token with Pull requests read/write; no reply seen yet.</p>
+<h3>Status board</h3>
+<div class="tw"><table><tr><th>Item</th><th>State</th></tr>
+<tr><td>Wake gate, barge-in, echo canceller, mock action, souls</td><td class="ok">built and measured (simulated)</td></tr>
+<tr><td>Local TTS / streaming STT / SQLite / Rust core</td><td class="ok">built, off by default, env-selected</td></tr>
+<tr><td>ARM64 emulation (Docker + qemu)</td><td class="warn">correctness only; STT ~35 s per turn, so no timings</td></tr>
+<tr><td>CPU-throttled laptop stand-in (1.5 cores)</td><td class="warn">~2.6x slower than laptop; an estimate of Pi 5 class, not a measurement</td></tr>
+<tr><td>Real Pi 5 numbers, real audio hardware</td><td class="bad">not measured - device rows in <code>evidence.md</code> are empty</td></tr>
+<tr><td>Overnight unattended run</td><td class="warn">command ready, needs your go</td></tr>
+<tr><td>Looms, pitch, diagram, "what you used"</td><td class="warn">drafts in <code>deliverables/</code></td></tr></table></div>
+</section>
+
+<section id="arch"><h2>Architecture</h2>
+<p>Five boundaries, each with one job. The session is transport-free (same object driven by the websocket and by the replay harness), and timings are measured in the browser, where the speaker and mic are.</p>
+<h3>One turn</h3>
+<div class="flow"><span class="node">mic</span><span class="arr">&rarr;</span><span class="node">browser frames (20 ms)</span><span class="arr">&rarr;</span><span class="node">websocket</span><span class="arr">&rarr;</span><span class="node">echo canceller (NLMS)</span><span class="arr">&rarr;</span><span class="node">barge-in detector</span><span class="arr">&rarr;</span><span class="node" style="border-color:var(--ac)">stop event</span><span class="arr">&rarr;</span><span class="node">speaker cleared</span></div>
+<div class="flow" style="margin-top:8px"><span class="node">speech ends</span><span class="arr">&rarr;</span><span class="node">STT (faster-whisper tiny.en)</span><span class="arr">&rarr;</span><span class="node">wake gate "red water"</span><span class="arr">&rarr;</span><span class="node">rules brain / souls</span><span class="arr">&rarr;</span><span class="node">mock tool: propose &rarr; approve / undo</span><span class="arr">&rarr;</span><span class="node">TTS (browser or Piper)</span><span class="arr">&rarr;</span><span class="node">first audio &rarr; response time</span></div>
+<h3>One-page diagram (from the repo)</h3>
+<p><img src="img/diagram.svg" alt="setup diagram" style="width:100%;max-width:1000px"></p>
+<h3>Option backends (all off by default)</h3>
+<div class="tw"><table><tr><th>Setting</th><th>Choices</th></tr>
+<tr><td><code>REDWATER_STT</code></td><td>default faster-whisper; <code>sherpa</code>, <code>vosk</code>, <code>whispercpp</code></td></tr>
+<tr><td><code>REDWATER_TTS</code></td><td>default browser speech; <code>piper</code></td></tr>
+<tr><td><code>REDWATER_DB</code></td><td>SQLite metrics (WAL, one writer thread); default JSONL</td></tr>
+<tr><td><code>REDWATER_CORE=rust</code></td><td>Rust frame core: 41.6 &micro;s vs 1.54 &micro;s per frame (agent report)</td></tr></table></div>
+<h3>Agent environment (Part 1)</h3>
+<div class="flow"><span class="node">context/ rules + plan</span><span class="arr">&rarr;</span><span class="node">backlog</span><span class="arr">&rarr;</span><span class="node">board with file-scope leases</span><span class="arr">&rarr;</span><span class="node">git worktree per task</span><span class="arr">&rarr;</span><span class="node">worker (planner/builder/tester/reviewer)</span><span class="arr">&rarr;</span><span class="node">make check gate</span><span class="arr">&rarr;</span><span class="node">MORNING-REVIEW.md</span></div>
+</section>
+
+<section id="live"><h2>The working project</h2>
+<p>Running now in Docker on this PC. <span id="s1"><span class="dot"></span>checking…</span> <span id="s2"><span class="dot"></span>checking…</span></p>
+<div class="note">Allow the microphone when asked. Use headphones for a clean test; laptop speaker to mic echo is a harsher barge-in test. Container 8766 is the CPU-throttled native one (use this). Container 8765 is ARM64 under qemu (correctness only, very slow).</div>
+<p><a class="btn" href="http://127.0.0.1:8766" target="_blank">Open throttled (8766) in a tab</a> <a class="btn alt" href="http://127.0.0.1:8765" target="_blank">Open ARM64 emulated (8765)</a></p>
+<iframe id="fr" title="Red Water live demo" loading="lazy" src="http://127.0.0.1:8766" allow="microphone; autoplay" style="width:100%;height:640px"></iframe>
+<p class="cap">If the frame is blank, the container is stopped: see "How to test" to start it. Screenshot of a mid-demo state:</p>
+<img src="img/screenshot.png" alt="page mid-demo" style="width:100%;max-width:900px">
+</section>
+
+<section id="test"><h2>How to test it</h2>
+<div class="steps">
+<div class="step"><b>Without a microphone:</b> open the page, type <code>Red Water, what did we decide?</code> in the box. Room talk without the name is ignored; the name wakes it. Every behaviour except the mic works the same.</div>
+<div class="step"><b>With a microphone:</b> press <i>Start listening</i> and say "Red Water, what did we decide?". It should answer.</div>
+<div class="step"><b>Interruption:</b> while it is speaking, talk over it. It should stop within about 100-200 ms and listen.</div>
+<div class="step"><b>Approve / undo:</b> ask it to do the mock action (for example "red water, schedule a follow-up"). It proposes first; say or click approve, then undo.</div>
+<div class="step"><b>Ignoring room talk:</b> say something without the wake phrase. The log should show it ignored.</div>
+<div class="step"><b>Dropped network:</b> use the reconnect control; it should resume without losing state.</div>
+</div>
+<h3>Commands</h3>
+<pre># from ~/NL/job-trials/red-water/wt-all (branch all-in-one)
+. ../venv/bin/activate
+make check                      # lint, the full test suite, 6 evals
+make redwater                   # http://127.0.0.1:8765
+teamctl demo                    # 3 tasks, 12 s: one lands, gate stops one, scope stops one
+teamctl board ; teamctl morning ; teamctl stats
+
+# the Docker stand-ins (already running)
+docker ps | grep redwater
+docker rm -f redwater-pi-throttled     # stop one when finished (only your own)
+
+# measurements (not committed): scripts/measure_stt.py, scripts/bargein_trials.py, scripts/echo_bench.py</pre>
+<div class="note">Read <code>START-HERE.md</code>, <code>docs/TESTING-PLAYBOOK.md</code> and <code>docs/VERIFY.md</code> in the repo for the full protocol. Record anything run on this PC as "laptop, CPU-throttled to about Pi 5 class", never as "Pi 5".</div>
+</section>
+
+<section id="results"><h2>Results (laptop, simulated - not a device)</h2>
+<h3>Speech-to-text word error (%), 100-clip samples; lower is better</h3>
+<div id="wer"></div>
+<p class="cap">Full LibriSpeech test-clean (2,620 clips): faster-whisper tiny.en 6.7%, median 0.067x real time. Sherpa 20M streaming was far worse (27%), so it is an option, not the default. (An earlier 81.8% claim for it was overturned by this measurement.)</p>
+<h3>Wake gate on spoken audio (Piper voices + real LibriSpeech room talk)</h3>
+<div id="wake"></div>
+<p class="cap">Misses were a run-together "watermark" and a misheard "great water". Known gap: one-edit near-misses ("fed water", "red later") still wake; sound-based matching is not built.</p>
+<h3>Echo and talk-over (9 runs per row, synthetic room and voices)</h3>
+<p>Echo level is relative to a 0.06 rms user. "Cold" = first reply in a new room; "warm" = canceller already tuned to the room.</p>
+<div class="tw"><table id="echo"><tr><th>Setup</th><th>Echo level</th><th>Echo alone falsely stops</th><th>Talk-over stops cleanly</th><th>Median stop</th></tr></table></div>
+<p class="cap">Weak spot: the first reply in a new room when echo is as loud as the user (4/9 false stops). After the first reply it learns the room and gets 0 false stops.</p>
+<h3>Words heard after echo cancelling (word error on the user's words)</h3>
+<div id="stt"></div>
+<div class="note">Limits: synthetic room and voices, no background noise in the echo test, clocks perfectly in sync, same phrases as the wake test. Not a Pi 5. The Pi 5 is estimated 3-5x slower than this i5-1135G7 and that is unmeasured.</div>
+</section>
+
+<section id="models"><h2>Models and options tried, end to end</h2>
+<div class="tw"><table><tr><th>Slot</th><th>Tried</th><th>Outcome</th></tr>
+<tr><td>Speech-to-text</td><td>faster-whisper tiny.en</td><td class="ok">default: 6.7% WER, 0.067x real time, ~700 ms single clip</td></tr>
+<tr><td></td><td>sherpa-onnx 20M streaming zipformer</td><td class="warn">fast (~10 ms/clip) but 27% WER; option only; server does not stream frames to it yet</td></tr>
+<tr><td></td><td>Vosk, whisper.cpp</td><td>wired as options</td></tr>
+<tr><td>Text-to-speech</td><td>browser speechSynthesis</td><td class="ok">default</td></tr>
+<tr><td></td><td>Piper (local)</td><td>option; also used to synthesise the test audio</td></tr>
+<tr><td>Wake</td><td>text-based adjacent-token Levenshtein gate</td><td class="warn">37-38/40 true wakes, 0/672 false; near-miss gap</td></tr>
+<tr><td>Echo</td><td>frequency-domain NLMS (block 256, 8 partitions) with double-talk guard</td><td class="warn">linear only; no residual suppressor; no clock-drift tracking</td></tr>
+<tr><td>Barge-in</td><td>"after" (rising edge, floor-based) vs "before" (naive level)</td><td class="ok">after: 0/9 echo false stops when tuned; naive: 5/9 at mid echo</td></tr>
+<tr><td>Core</td><td>Python vs Rust frame core</td><td>Rust faster per frame; still optional</td></tr>
+<tr><td>Metrics store</td><td>JSONL vs SQLite WAL</td><td>SQLite option, one writer thread</td></tr>
+<tr><td>Emulation</td><td>Docker + qemu arm64</td><td class="warn">correct, ~100x slower than native: no timings</td></tr></table></div>
+<p class="cap">Researched but not yet tried: Moonshine v2 streaming, Smart Turn, Silero/TEN VAD, openWakeWord custom model, WebRTC AEC3, RNNoise/DeepFilterNet, Kitten TTS, Qwen3-1.7B (see Research).</p>
+</section>
+
+<section id="hw"><h2>Hardware: 2D and 3D</h2>
+<p>Drag to rotate, scroll to zoom. The enclosure is modelled with Sculta from real part dimensions; amp, mic and speaker are manufacturer STL files (Adafruit, MIT).</p>
+<div class="grid g2">
+<div class="card"><b>Enclosure</b> 94.8 &times; 66.8 &times; 48 mm: body, Pi shelf, lid. Interactive model is at the top of the page.</div>
+<div><div class="v3d" id="v-amp"></div><div class="cap">MAX98357A I2S amplifier</div></div>
+<div><div class="v3d" id="v-mic"></div><div class="cap">Microphone board (PDM mic with JST SH; stand-in shape for the I2S mic)</div></div>
+<div><div class="v3d" id="v-spk"></div><div class="cap">Mini oval speaker</div></div></div>
+<div class="note">The enclosure is not print-ready: most parts are boxes from datasheet dimensions, the Pi 5 USB-C position is from memory, the LED hole has 0.1 mm clearance, the lid has no lip. Sculta cannot import STEP, so only STL parts loaded.</div>
+<h3>2D views</h3>
+<div class="grid g2"><div><img src="img/enclosure_quad.png" alt="quad view"><div class="cap">Four-view render</div></div><div><img src="img/enclosure_blueprint.svg" alt="blueprint"><div class="cap">Dimensioned blueprint</div></div></div>
+<h3>Components</h3>
+<div class="grid g4">
+<div class="card"><img src="img/amp.jpg" alt="amp"><div class="cap">I2S amp MAX98357A</div></div>
+<div class="card"><img src="img/mic.jpg" alt="mic"><div class="cap">I2S MEMS microphone</div></div>
+<div class="card"><img src="img/speaker.jpg" alt="speaker"><div class="cap">3 W speaker</div></div>
+<div class="card"><img src="img/ring.jpg" alt="ring"><div class="cap">NeoPixel ring (status LED)</div></div>
+<div class="card"><img src="img/pi3-stand-in.svg" alt="pi"><div class="cap">Pi 3 Fritzing view (stand-in; no Pi 5 part exists)</div></div>
+<div class="card"><img src="img/breadboard.svg" alt="breadboard"><div class="cap">Half breadboard</div></div>
+<div class="card"><img src="img/button.svg" alt="button"><div class="cap">Push button</div></div></div>
+<h3>Wiring (I2S, typical pin map - not yet checked on our own board)</h3>
+<div class="card"><svg viewBox="0 0 900 320" role="img" aria-label="Wiring from Raspberry Pi header to I2S microphone and amplifier" style="width:100%;max-width:900px;background:transparent;border:0"><style>text{font:12px ui-monospace,monospace;fill:#e6e9ee}.w{fill:none;stroke-width:2}.b{fill:#171c24;stroke:#2a313c}.h{font-weight:700;font-size:13px}</style>
+<rect class="b" x="310" y="20" width="280" height="280" rx="10"/>
+<text class="h" x="450" y="44" text-anchor="middle">Raspberry Pi 5 header</text>
+<rect class="b" x="20" y="60" width="170" height="220" rx="8"/>
+<text class="h" x="105" y="84" text-anchor="middle">I2S mic</text>
+<rect class="b" x="710" y="60" width="170" height="220" rx="8"/>
+<text class="h" x="795" y="84" text-anchor="middle">MAX98357A amp</text>
+<text x="32" y="114" text-anchor="start">VDD</text>
+<text x="322" y="114" text-anchor="start">3V3 (pin 1)</text>
+<path class="w" stroke="#f5b84b" d="M190 110H310"/>
+<text x="32" y="144" text-anchor="start">SCK</text>
+<text x="322" y="144" text-anchor="start">GPIO18 (pin 12)</text>
+<path class="w" stroke="#5aa9ff" d="M190 140H310"/>
+<text x="32" y="174" text-anchor="start">WS</text>
+<text x="322" y="174" text-anchor="start">GPIO19 (pin 35)</text>
+<path class="w" stroke="#3ecf8e" d="M190 170H310"/>
+<text x="32" y="204" text-anchor="start">SD</text>
+<text x="322" y="204" text-anchor="start">GPIO20 (pin 38)</text>
+<path class="w" stroke="#ff5a4d" d="M190 200H310"/>
+<text x="32" y="254" text-anchor="start">GND, L/R</text>
+<text x="322" y="254" text-anchor="start">GND (pin 39)</text>
+<path class="w" stroke="#888" d="M190 250H310"/>
+<text x="578" y="144" text-anchor="end">GPIO18</text>
+<text x="722" y="144" text-anchor="start">BCLK</text>
+<path class="w" stroke="#5aa9ff" d="M590 140H710"/>
+<text x="578" y="174" text-anchor="end">GPIO19</text>
+<text x="722" y="174" text-anchor="start">LRC</text>
+<path class="w" stroke="#3ecf8e" d="M590 170H710"/>
+<text x="578" y="204" text-anchor="end">GPIO21 (pin 40)</text>
+<text x="722" y="204" text-anchor="start">DIN</text>
+<path class="w" stroke="#ff5a4d" d="M590 200H710"/>
+<text x="578" y="234" text-anchor="end">5V (pin 2)</text>
+<text x="722" y="234" text-anchor="start">Vin</text>
+<path class="w" stroke="#f5b84b" d="M590 230H710"/>
+<text x="578" y="264" text-anchor="end">GND</text>
+<text x="722" y="264" text-anchor="start">GND</text>
+<path class="w" stroke="#888" d="M590 260H710"/>
+</svg><div class="cap">Mic and amp share the clock lines (BCLK, LRCLK); data in from the mic, data out to the amp. Needs the I2S overlay enabled on the Pi 5. Pin numbers are the usual Pi header ones and should be confirmed against the boards actually bought. The amp's speaker output is not drawn.</div></div>
+<h3>Bill of parts</h3>
+<div class="tw"><table><tr><th>Part</th><th>Role</th><th>Assets</th></tr>
+<tr><td>Raspberry Pi 5 (+ active cooler, 27 W USB-C PSU, microSD)</td><td>brain</td><td>official STEP (MIT), drawings; cooler/PSU/SD briefs only</td></tr>
+<tr><td>I2S MEMS mic (INMP441 / SPH0645) or ReSpeaker array</td><td>input</td><td>Adafruit STEP/STL; ReSpeaker USB array STEP</td></tr>
+<tr><td>MAX98357A I2S amp + 3-4 W speaker</td><td>output</td><td>STEP/STL (MIT)</td></tr>
+<tr><td>Button, NeoPixel ring / LED, jumpers, breadboard</td><td>controls, status</td><td>STEP/STL/SVG</td></tr></table></div>
+<p class="cap">Needs manual download (account or terms): active cooler, PSU, SD card and INMP441 STEP, ReSpeaker 2-Mics HAT 3D, USB speaker/DAC, jumper wires, printable enclosures. Full list: <code>assets/hardware/INDEX.md</code>.</p>
+<h3>Can we virtually assemble it and run the project on it?</h3>
+<div class="card"><b>No tool does this.</b> Wokwi has no Pi or Linux; Fritzing, KiCad, Tinkercad and Cirkit only draw; SimulIDE and CircuitJS simulate circuits, not Linux; Renode has no Pi board; upstream QEMU has no Pi 5; Velxio (Pi 3 in a wiring canvas) is beta and did not run Python. <b>Our approach, two layers:</b> a hardware-abstraction layer in the code (fake mic, speaker, GPIO and LED drivers on the laptop; ALSA and gpiozero/lgpio on the Pi) plus the emulated Pi container, with the wiring drawn in Fritzing/KiCad and one pin map shared with the code. Measure CPU on a pinned Arm VM and audio latency only on a real Pi.</div>
+</section>
+
+<section id="research"><h2>Research</h2>
+<h3>Closest public projects (none matches the whole spec)</h3>
+<div class="tw"><table><tr><th>Project</th><th>Licence</th><th>What to learn</th></tr>
+<tr><td>pipecat-ai/pipecat</td><td>BSD-2</td><td>interruption frames, queue flush, VAD and turn code</td></tr>
+<tr><td>Lex-au/Vocalis</td><td>Apache-2.0 (stale)</td><td>same stack as ours (FastAPI, websockets, faster-whisper); latency claims contradict</td></tr>
+<tr><td>OHF-Voice/linux-voice-assistant</td><td>Apache-2.0</td><td>Pi image, local wake word, stop word active only while speaking</td></tr>
+<tr><td>livekit/agents</td><td>Apache-2.0</td><td>speech_handle, endpointing, agent_activity</td></tr>
+<tr><td>Cjayy77/chuchote</td><td>MIT</td><td>wake-word barge-in modes (no real AEC, no Pi)</td></tr></table></div>
+<p class="cap">Echo: echoff, pywebrtc-audio. Harness: taskops (no licence: do not copy), mcp_agent_mail (custom licence), vibe-kanban. GPL/AGPL: Piper successor, claude-squad. Credit borrowed ideas as inspiration, never as our own work.</p>
+<h3>Recommended model stack (primary / fallback)</h3>
+<div class="tw"><table><tr><th>Slot</th><th>Primary</th><th>Fallback</th></tr>
+<tr><td>Wake word</td><td>openWakeWord, custom "red water" model (shipped models CC BY-NC-SA)</td><td>microWakeWord / Porcupine</td></tr>
+<tr><td>VAD + end of utterance</td><td>Silero VAD + Smart Turn v3.2</td><td>TEN VAD</td></tr>
+<tr><td>Speech-to-text</td><td>Moonshine v2 Small Streaming (card: 2.49% clean / 6.78% other)</td><td>Moonshine Tiny / faster-whisper tiny.en</td></tr>
+<tr><td>Text-to-speech</td><td>Piper (new repo GPL-3.0)</td><td>Kitten TTS nano; test Kokoro-82M</td></tr>
+<tr><td>Small LLM</td><td>Qwen3-1.7B Q4_K_M</td><td>Gemma 3 1B / Llama 3.2 3B (~4.6 tok/s on Pi 5)</td></tr>
+<tr><td>Echo + noise</td><td>WebRTC AEC3 + RNNoise / DeepFilterNet3</td><td>-</td></tr></table></div>
+<p class="cap">Pi 5 figures here are from the vendors' own docs or third-party benchmarks and are unverified; nothing was run on a Pi. Moonshine's card number is not comparable to our laptop test-clean figure.</p>
+</section>
+
+<section id="open"><h2>Open ideas and next steps</h2>
+<div class="grid g2">
+<div class="card"><h3 style="margin-top:0">Quality</h3><ul><li>Sound-based wake matching to reject near-misses</li><li>First-reply echo: residual suppressor, drift tracking, AEC3, play-back reference</li><li>Stream frames into sherpa/Moonshine for end-of-utterance, plus Smart Turn</li><li>Re-run the simulator cut-in test on ARM64 after the wait fix</li></ul></div>
+<div class="card"><h3 style="margin-top:0">Device-ready</h3><ul><li>Hardware-abstraction layer: fake and real mic, speaker, GPIO, LED</li><li>I2S mic and amp bring-up on the Pi 5 (lgpio, not RPi.GPIO)</li><li>Real Pi 5 timings: ask the company whether the test device is still available</li><li>Fill the empty device rows in <code>evidence.md</code></li></ul></div>
+<div class="card"><h3 style="margin-top:0">Trial deliverables</h3><ul><li>Overnight unattended run (needs go)</li><li>Looms: show a failure; "AI was wrong and caught" candidates: simulator wait, wake gate two-error bug, the 81.8% sherpa claim, a double-feed bug in my own echo test</li><li>One-page diagram, "what you used" (several rows TBD)</li><li>Agreement dates and signature; MustMate tracked hours</li></ul></div>
+<div class="card"><h3 style="margin-top:0">Hygiene</h3><ul><li>PR from <code>all-in-one</code> to <code>main</code> (Instinct pending token)</li><li>No scratch notes, test scripts or audio in the repo</li><li>Stop <code>redwater-pi*</code> containers when done; ARM64 binfmt lasts until reboot</li></ul></div></div>
+</section>
+
+<section id="where"><h2>Where everything is</h2>
+<div class="tw"><table><tr><th>What</th><th>Path (under <code>~/NL/job-trials/red-water/</code>)</th></tr>
+<tr><td>Code (branch <code>all-in-one</code>)</td><td><code>wt-all/</code> &middot; remote <code>github.com/ByteTrooper/red-water-trial</code></td></tr>
+<tr><td>Main checkout</td><td><code>red-water-trial/</code> (<code>main</code> at <code>15965b1</code>)</td></tr>
+<tr><td>Docs and evidence</td><td><code>wt-all/evidence.md</code>, <code>START-HERE.md</code>, <code>docs/</code></td></tr>
+<tr><td>Research (git-ignored)</td><td><code>wt-all/research/</code> and <code>research/</code></td></tr>
+<tr><td>Hardware assets + enclosure</td><td><code>assets/hardware/</code> (INDEX.md, 13 folders, <code>enclosure/</code>)</td></tr>
+<tr><td>Measurement results and datasets (not in repo)</td><td><code>results/</code>, <code>datasets/</code></td></tr>
+<tr><td>Loom and pitch drafts</td><td><code>deliverables/</code></td></tr>
+<tr><td>Pi session prep; overnight command</td><td><code>PI-SESSION-PREP.md</code>, <code>OVERNIGHT-SUMMARY.txt</code></td></tr>
+<tr><td>Other session's branch</td><td><code>wt-vad/</code> (<code>vad-endpointing</code>) - not ours to touch</td></tr></table></div>
+</section>
+
+<script src="js/three.min.js"></script><script src="js/data.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+// reachability
+function ping(id,port,label){fetch('http://127.0.0.1:'+port+'/health',{mode:'no-cors'}).then(()=>{$(id).innerHTML='<span class="dot up"></span>'+label+' up&nbsp;&nbsp;'}).catch(()=>{$(id).innerHTML='<span class="dot down"></span>'+label+' not reachable&nbsp;&nbsp;'})}
+ping('#s1',8766,'throttled :8766');ping('#s2',8765,'ARM64 :8765');
+// bars
+function bars(el,rows,max,unit){$(el).innerHTML=rows.map(r=>`<div class="row"><span>${r[0]}</span><div><div class="bar" style="width:${Math.max(1,r[1]/max*100)}%;background:${r[2]||'var(--ac)'}"></div></div><b>${r[1]}${unit}</b></div>`).join('')}
+bars('#wer',D.wer.map(r=>[(r.backend.startsWith('sherpa')?'sherpa 20M':'faster-whisper')+' / '+r.cond,r.wer,r.backend.startsWith('sherpa')?'var(--warn)':'var(--ok)']),35,'%');
+(function(){const r=D.wake.results,g=[];for(const k in r){const[c,t]=k.split('/');g.push(`<tr><td>${c}</td><td>${t}</td><td class="${t.startsWith('true')?'':'ok'}">${r[k]}</td></tr>`)}
+$('#wake').innerHTML='<div class="tw"><table><tr><th>Condition</th><th>Clip set</th><th>Woke</th></tr>'+g.join('')+'</table></div>'})();
+(function(){const t=$('#echo');for(const k in D.echo){const v=D.echo[k],p=k.split('/'),nl=p[0].endsWith('True');
+const label=(nl?'clipping speaker, ':'')+(p[1]==='aec_on'?'canceller, ':p[1]==='no_cancel'?'no cancelling, ':'naive level, ')+p[2];
+const fs=v.echo_only_false_stops,bad=parseInt(fs)>=3;
+t.insertAdjacentHTML('beforeend',`<tr><td>${label}</td><td>${p[3].replace('echo','')}</td><td class="${bad?'bad':'ok'}">${fs}</td><td>${v.talkover_stopped_clean}</td><td>${v.median_ms==null?'-':v.median_ms+' ms'}</td></tr>`)}})();
+bars('#stt',Object.entries(D.echostt).flatMap(([k,v])=>[['echo '+k.replace('echo','')+' raw mic',Math.round(v.wer_raw_mic*1000)/10,'var(--bad)'],['echo '+k.replace('echo','')+' after cancel',Math.round(v.wer_after_aec*1000)/10,'var(--ok)']]),40,'%');
+// STL viewer
+function parse(b64){const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+const dv=new DataView(u.buffer),n=dv.getUint32(80,true),pos=new Float32Array(n*9);
+if(84+n*50===u.length){for(let i=0;i<n;i++)for(let j=0;j<9;j++)pos[i*9+j]=dv.getFloat32(84+i*50+12+j*4,true)}
+else{const t=bin.match(/vertex\s+\S+\s+\S+\s+\S+/g).map(s=>s.trim().split(/\s+/).slice(1).map(Number)),p=new Float32Array(t.length*3);t.forEach((v,i)=>p.set(v,i*3));return p}
+return pos}
+function viewer(id,parts,extra,zoom,tick){const el=$(id),W=el.clientWidth,H=el.clientHeight,sc=new THREE.Scene();sc.background=new THREE.Color(0x0a0d12);
+const cam=new THREE.PerspectiveCamera(40,W/H,.1,5000),r=new THREE.WebGLRenderer({antialias:true});r.setSize(W,H);r.setPixelRatio(devicePixelRatio);el.appendChild(r.domElement);
+sc.add(new THREE.HemisphereLight(0xffffff,0x334455,.9));const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(1,2,3);sc.add(dl);
+const root=new THREE.Group();root.rotation.x=-Math.PI/2;sc.add(root);const meshes={};
+parts.forEach(p=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(parse(D.stl[p.k]),3));g.computeVertexNormals();
+const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:p.c,metalness:.2,roughness:.55,side:THREE.DoubleSide,transparent:!!p.o,opacity:p.o||1,depthWrite:!p.o}));if(p.at)m.position.set(...p.at);if(p.rz)m.rotation.z=p.rz;root.add(m);meshes[p.k]=m});
+if(extra)extra(root,meshes);
+const box=new THREE.Box3().setFromObject(root),c=box.getCenter(new THREE.Vector3()),s=box.getSize(new THREE.Vector3()).length();root.position.sub(c);
+const look={y:0};let th=.8,ph=1.1,d=s*(zoom||1.5),down=false,lx,ly;const upd=()=>{cam.position.set(d*Math.sin(ph)*Math.sin(th),d*Math.cos(ph),d*Math.sin(ph)*Math.cos(th));cam.lookAt(0,look.y,0)};
+const cv=r.domElement;cv.onpointerdown=e=>{down=true;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(e.pointerId)};cv.onpointerup=()=>down=false;
+cv.onpointermove=e=>{if(!down)return;th-=(e.clientX-lx)*.01;ph=Math.min(3,Math.max(.1,ph-(e.clientY-ly)*.01));lx=e.clientX;ly=e.clientY};
+cv.onwheel=e=>{e.preventDefault();d*=e.deltaY>0?1.08:.92};
+let vis=true;new IntersectionObserver(e=>{vis=e[0].isIntersecting}).observe(el);const rm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+(function a(){if(vis){if(!down&&!rm)th+=.003;upd();if(tick)tick(cam,look);r.render(sc,cam)}requestAnimationFrame(a)})();return{meshes,s,look}}
+// Pi 5 stand-in (85x56 board, USB/ETH blocks) sitting on the shelf; real Pi STL not bundled
+function piModel(root,meshes){const g=new THREE.Group(),mk=(w,l,h,x,y,z,c)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,l,h),new THREE.MeshStandardMaterial({color:c,metalness:.4,roughness:.5}));m.position.set(x,y,z+h/2);g.add(m)};
+mk(85,56,1.6,0,0,0,0x1f7a4a);mk(21,16,13.5,32,-19,1.6,0xb8bec8);mk(21,16,13.5,32,0,1.6,0xb8bec8);mk(16,21,13.5,33,19,1.6,0xa9b0bb);mk(14,14,2.5,-8,0,1.6,0x2b2f36);mk(20,20,8,-24,0,1.6,0x9aa3b0);
+g.position.z=27.4;root.add(g);meshes.pi=g}
+const encEl=$('#v-enc');encEl.style.position='relative';
+const LB=[['Lid','lid','#ff5a4d'],['Pi 5','pi','#3ecf8e',-12],['Shelf','shelf','#5aa9ff',12],['Mic','mic','#f5b84b'],['Amp','amp','#3ecf8e'],['Speaker','speaker','#b0b8c4']].map(([t,k,c,oy=0])=>{const d=document.createElement('div');d.textContent=t;d.style.cssText=`position:absolute;left:0;top:0;pointer-events:none;font:600 11px/1 var(--mono,monospace);color:#e8ecf2;background:#0a0d12cc;border:1px solid ${c};border-radius:999px;padding:3px 8px;white-space:nowrap;transition:opacity .2s`;encEl.appendChild(d);return{k,oy,d,p:new THREE.Vector3(),b:new THREE.Box3()}});
+let cur=0,tv=0,auto=false,tA=0;
+var enc=viewer('#v-enc',[{k:'body',c:0xc8ccd4,o:.3},{k:'shelf',c:0x5aa9ff},{k:'lid',c:0xff5a4d,o:.85},
+{k:'speaker',c:0xb0b8c4,at:[-28,-1.5,2.4]},{k:'amp',c:0x3ecf8e,at:[6,-24,2.4]},{k:'mic',c:0xf5b84b,at:[6,4,2.4]}],piModel,1.9,(cam,look)=>{
+ if(!enc)return;if(auto&&performance.now()-tA>2600){tv=tv>30?0:60;tA=performance.now();$('#ex').value=tv}
+ cur+=(tv-cur)*.08;const v=cur,m=enc.meshes;m.lid.position.z=v*1.1;m.pi.position.z=27.4+v*.5;m.shelf.position.z=v*.5;['speaker','amp','mic'].forEach(k=>m[k].position.z=2.4+v*.12);look.y=v*.35;
+ const W=encEl.clientWidth,H=encEl.clientHeight;LB.forEach(o=>{o.b.setFromObject(m[o.k]);o.b.getCenter(o.p);if(o.k==='lid')o.p.y=o.b.max.y;o.p.project(cam);o.d.style.opacity=o.p.z<1?1:0;o.d.style.transform=`translate(${(o.p.x*.5+.5)*W+10}px,${(-o.p.y*.5+.5)*H-8+o.oy}px)`})});
+$('#ex').oninput=e=>{tv=+e.target.value;auto=false;$('#ax').textContent='Auto explode'};
+$('#ax').onclick=()=>{auto=!auto;tA=0;$('#ax').textContent=auto?'Stop':'Auto explode'};
+viewer('#v-amp',[{k:'amp',c:0x3ecf8e}]);viewer('#v-mic',[{k:'mic',c:0xf5b84b}]);viewer('#v-spk',[{k:'speaker',c:0xb0b8c4}]);
+</script><script src="js/proto.js"></script><script src="js/fx.js"></script></body></html>
