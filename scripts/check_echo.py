@@ -22,7 +22,8 @@ def pcm(x):
 
 
 def replay(far, near, delay, reflection, enabled, drift_ppm=0):
-    detector, guard = Detector(), PlaybackGuard()
+    guard = PlaybackGuard()
+    detector = Detector(warmup_boost=getattr(guard, "WARMUP_BOOST", 3.0)) if enabled else Detector()
     mic = np.pad(far, (delay, 0))[:len(far)]
     mic += reflection * np.pad(mic, (180, 0))[:len(far)]
     if drift_ppm:

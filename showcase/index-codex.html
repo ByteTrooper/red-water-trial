@@ -14,7 +14,7 @@
 <nav>
 <a href="#top" class="brand"><svg width="36" height="34" viewBox="0 0 36 34" aria-hidden="true"><path d="M3 15v5m7-10v15m7-22v28m7-23v17m7-11v6" stroke="currentColor" stroke-width="4.5" fill="none" stroke-linecap="round"/></svg>Red Water</a>
 <div class="quick"><a href="#proto">Prototype</a><a href="#arch">Software</a><a href="#harness">Dev harness</a><a href="#results">Results</a><a href="#hw">Hardware</a></div>
-<details id="index"><summary>Index <i></i></summary><div><a href="#top">Enclosure</a><a href="#proto">Prototype</a><a href="#arch">Software architecture</a><a href="#harness">Development harness</a><a href="#results">Results</a><a href="#meeting">Meeting mode</a><a href="#sound">Mic check</a><a href="#live">Live demo</a><a href="#test">How to test</a><a href="#brief">Brief</a><a href="#state">Progress</a><a href="#models">Models tried</a><a href="#research">Research</a><a href="#open">Open ideas</a><a href="#where">Where things are</a><a href="#hw">Hardware concept</a></div></details><a href="#meeting" id="mini-clock" hidden aria-label="Go to meeting timer"></a>
+<details id="index"><summary>Index <i></i></summary><div><a href="#top">Enclosure</a><a href="#proto">Prototype</a><a href="#arch">Software architecture</a><a href="#harness">Development harness</a><a href="#results">Results</a><a href="#research">Research</a><a href="#meeting">Meeting mode</a><a href="#sound">Mic check</a><a href="#live">Live demo</a><a href="#test">How to test</a><a href="#brief">Brief</a><a href="#state">Progress</a><a href="#models">Models tried</a><a href="#open">Open ideas</a><a href="#where">Where things are</a><a href="#hw">Hardware concept</a></div></details><a href="#meeting" id="mini-clock" hidden aria-label="Go to meeting timer"></a>
 </nav>
 <header>
 <div class="hero"><div class="copy">
@@ -48,8 +48,9 @@
 <div class="monitor"><div class="session-line"><p id="voice-phase" class="voice-phase" data-s="off">Mic off</p><div id="input-meter" aria-hidden="true"></div></div>
 <p id="local-message" role="status">Start the microphone or try the steps below.</p>
 <button id="retry-conn" hidden>Retry connection</button></div>
-<div class="controls voice-controls"><button id="listen" class="primary">Start microphone</button><button id="wake-manual">Wake manually</button><button id="end-turn" disabled>Done speaking</button><button id="silence" disabled>Stop reply</button></div>
-<p id="privacy-line">While the mic is on, room speech can enter notes before the wake phrase.</p>
+<div class="controls voice-controls"><button id="listen" class="primary">Start microphone</button><button id="wake-manual">Wake manually</button><button id="reply-mode" aria-pressed="false" aria-label="Text-only replies"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="sound" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="quiet" d="m16 10 5 5m0-5-5 5"/></svg><span>Voice on</span></button><button id="end-turn" disabled>Done speaking</button><button id="silence" disabled>Stop reply</button></div>
+<div class="capture-line"><button id="capture-toggle" type="button" aria-pressed="true" aria-label="Include new speech in meeting notes" aria-describedby="privacy-line"><svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="3" y="2" width="12" height="14" rx="2"/><path d="M6 6h6M6 9h6M6 12h3"/></svg><span>Notes on</span></button>
+<p id="privacy-line">While the mic is on, room speech can enter notes before the wake phrase.</p></div>
 <div id="chat-log" role="log" tabindex="0" aria-label="Conversation transcript" aria-live="polite"></div>
 <div id="voice-actions" hidden>
 <small id="action-state">Check before approving</small><strong id="action-summary"></strong>
@@ -69,6 +70,7 @@
 <p id="turn-note">The next reply will show its timing here.</p>
 </div>
 <dl id="stages" hidden><div><dt>Quiet pause</dt><dd id="ms-pause">—</dd></div><div><dt>Transcribe</dt><dd id="ms-decode">—</dd></div><div><dt>Respond</dt><dd id="ms-brain">—</dd></div><div><dt>Voice</dt><dd id="ms-tts">—</dd></div></dl>
+<a id="trace-jump" href="#turn-trace" hidden>Inspect session timings ↓</a>
 </div>
 <div class="voice-lab">
 <div class="upload">
@@ -86,6 +88,7 @@
 <p id="upload-msg" class="upload-msg" role="status"></p>
 </div>
 <details id="voice-settings"><summary>Voice settings <span id="engine-name">Rules</span></summary>
+<label class="decode-option"><input id="careful" type="checkbox"><span>Detailed transcription<small>Try more candidate words on recordings. May take longer. Live mic speed stays the same.</small></span></label>
 <div class="voice-options"><label for="mic-sensitivity">Mic threshold <output id="sensitivity-value" for="mic-sensitivity">1.2%</output></label><input id="mic-sensitivity" type="range" min="5" max="30" value="12" aria-describedby="sensitivity-help"><small id="sensitivity-help">Lower for quiet speech. Raise if noise triggers the meter.</small></div>
 <div class="engine" id="engine"><fieldset><legend>Response engine</legend><div class="seg"><label><input type="radio" name="engine" value="rules" checked><span>Rules</span></label><label><input type="radio" name="engine" value="ollama"><span>Ollama</span></label><label><input type="radio" name="engine" value="hosted"><span>Hosted API</span></label></div></fieldset>
 <p id="engine-status" class="engine-line">Rules run on the voice server.</p>
@@ -109,10 +112,22 @@
 <button class="primary" id="approve">Start 5 min</button><button id="decline">Decline</button></div>
 <div id="confirmed" class="controls" hidden><button id="undo-timer">Undo timer</button><a href="#meeting">View timer ↘</a></div></div>
 <canvas id="pr-scope" width="520" height="150" aria-label="Live mic and speaker waveforms"></canvas><div id="event-log-title" class="log-title">Event log · traces illustrative</div><div id="pr-log" class="pr-log" tabindex="0" aria-label="Event log"></div></div></div>
+<div id="turn-trace" hidden>
+<div class="trace-head"><div><div class="micro">Live software path</div><h3>Inside this turn</h3></div>
+<div class="trace-tools"><select id="turn-picker" aria-label="Inspect a recent turn"></select><button id="save-timing">Save CSV</button></div></div>
+<div id="turn-parts" role="group" aria-label="Explore a processing stage"></div>
+<div id="turn-detail" role="status"></div>
+<div class="trace-foot"><p id="trace-result"></p><small>Up to 12 turns in this tab. CSV includes timing and stage labels only.</small></div>
+</div>
 <div id="conversation">
-<div class="split"><h3>Meeting insights</h3><div class="note-tools"><button id="copy-notes" hidden>Copy notes</button><button id="make-recap">Build recap</button></div></div>
-<p class="cap">The live recap groups meeting excerpts by decision, follow-up, question and risk. Check names and deadlines against what you heard.</p>
+<div class="split"><h3>Meeting insights</h3><div class="note-tools"><button id="save-notes" hidden>Save .md</button><button id="copy-notes" hidden>Copy notes</button><button id="make-recap">Build recap</button></div></div>
+<p class="cap" id="notes-help">The live recap groups meeting excerpts by decision, follow-up, question and risk. Check names and deadlines against what you heard.</p>
+<div id="note-browser" hidden><div id="note-filters" role="group" aria-label="Filter notes"></div><input type="search" id="note-search" placeholder="Find a name or phrase" aria-label="Search meeting notes" autocomplete="off"></div>
 <p id="copy-status" role="status"></p><div id="insights" aria-live="polite"></div>
+<div id="ask-notes" hidden><strong>Ask about this meeting</strong>
+<button data-question="Who owns it?">Who owns it?</button><button data-question="What are the deadlines?">Deadlines</button><button data-question="What is blocking us?">Blockers</button><button data-question="What are the open questions?">Open questions</button></div>
+<div id="notes-answer" hidden><div role="status"><strong></strong><p></p></div>
+<button id="answer-stop" type="button" hidden>Stop reply</button><button id="answer-dismiss" aria-label="Dismiss answer" type="button">×</button></div>
 </div>
 <div class="card signal-map"><h3>Proposed signal path</h3><p class="cap">This animation shows the intended hardware flow. The current software transcribes speech before checking the wake phrase. <a href="#arch">Trace the software below ↓</a></p><svg id="pr-svg" viewBox="0 0 960 190" role="img" aria-label="Signal pipeline from microphone to speaker" style="width:100%"><style>#pr-svg text{font:12px ui-monospace,monospace;fill:#9aa4b2}#pr-svg .bx rect{fill:#171c24;stroke:#2a313c;stroke-width:1.5;transition:fill .25s,stroke .25s}#pr-svg .bx.on rect{stroke:#ff775b;fill:#51291e}#pr-svg .bx.on text{fill:#fff}#pr-svg .w{fill:none;stroke-width:3;transition:opacity .25s}#pr-svg .w.on{stroke-dasharray:8 6;animation:fl .6s linear infinite}#pr-svg .gate.rej rect{stroke:var(--bad)}@keyframes fl{to{stroke-dashoffset:-14}}</style>
 <g class="bx stg" data-k="mic"><rect x="10" y="60" width="96" height="60" rx="10"/><text x="58" y="94" text-anchor="middle">I2S mic</text></g>
@@ -155,7 +170,7 @@
 <tr><td><code>THINKING</code></td><td>The selected engine is preparing a reply.</td><td>Reply ready</td></tr>
 <tr><td><code>SPEAKING</code></td><td>Reply is playing. The mic stays open.</td><td>Playback ends, or the user cuts in</td></tr>
 <tr><td><code>INTERRUPTED</code></td><td>Talk-over detected. Speech stops before the new words are decoded.</td><td>Stop acknowledged, back to <code>LISTENING</code></td></tr>
-<tr><td>Approval and undo</td><td>A pending action waits for yes or no. Undo restores the last mock change.</td><td>Approve, reject or undo</td></tr>
+<tr><td>Approval and undo</td><td>A proposed task waits for explicit approval. A casual “yes” does nothing. Undo reverses the last mock change.</td><td>Approve, reject or undo</td></tr>
 <tr><td>Timeout</td><td>With no speech while listening, the session returns to <code>IDLE</code>.</td><td>Next wake</td></tr></table></div>
 <h3 class="big">What stays local, what needs a network</h3>
 <div class="grid g2">
@@ -217,10 +232,74 @@
 <button aria-pressed="true" data-room="all">All setups</button><button aria-pressed="false" data-room="cold">First reply</button><button aria-pressed="false" data-room="warm">Tuned room</button>
 </div>
 <div class="tw"><table id="echo"><tr><th>Setup</th><th>Echo level</th><th>Echo alone falsely stops</th><th>Talk-over stops cleanly</th><th>Median stop</th></tr></table></div>
-<p class="cap">Earlier simulation · 4/9 false stops on the first reply with equal-loudness echo. With the new playback reference, two laptop tuning sets had 0/33 false stops. A separate simulation with clocks drifting by 100 parts per million had 1/12 false stops and detected 12/12 interruption clips. The earlier test used a different setup. Room testing is still pending.</p>
+<p class="cap">The first simulation had 4/9 false stops with equal-loudness echo. The current browser filter had 0/33 on two tuning sets and 0/12 on a clock mismatch replay that previously had 1/12. <a href="#research" id="see-echo">See the separate 48-pair stress test ↓</a></p>
 <h3>Words heard after echo cancelling (word error on the user's words)</h3>
 <div id="stt"></div>
-<div class="note">Limits: synthetic room and voices, no background noise in the echo test, clocks perfectly in sync, same phrases as the wake test. Not a Pi 5. Physical Pi 5 timings are still unmeasured.</div>
+<div class="note">The earlier room simulation used synthetic voices, synchronized clocks and no background noise. Physical Pi 5 timings and room acoustics are still unmeasured.</div>
+</section>
+<section id="research"><h2>Inside the tests<span>.</span></h2>
+<p class="sub">Which changes helped? Compare the same recordings and questions under two settings. All measurements below are laptop simulations.</p>
+<div class="bench">
+<div class="bench-select" role="group" aria-label="Choose an experiment">
+<button aria-pressed="true" aria-controls="words-test">Word accuracy</button>
+<button aria-pressed="false" aria-controls="speed-test">Decode time</button>
+<button aria-pressed="false" aria-controls="cpu-test">CPU settings</button>
+<button aria-pressed="false" aria-controls="questions-test">Repeat questions</button>
+<button aria-pressed="false" aria-controls="drift-test">Echo &amp; drift</button></div>
+<div aria-live="polite">
+<article id="words-test"><h3>14 fewer word errors</h3>
+<p>Detailed mode considers more candidate word sequences. On 32 short recordings it made 35 errors across 478 reference words. We expanded digits into words before scoring.</p>
+<div class="comparison"><span>Standard</span><i style="--size:100%"></i><b>10.25%</b><span>Detailed</span><i style="--size:71.43%"></i><b>7.32%</b></div>
+<small>Word error rate · lower is better. Both modes detected 38 of 40 clean wake calls and rejected all 24 near-misses in a separate replay.</small>
+<a href="#voice-settings" id="try-detailed">Try detailed transcription ↗</a></article>
+<article id="speed-test" hidden><h3>The slowest turns took longer</h3>
+<p>Median decode time was nearly identical at 455.5 ms for standard and 455.4 ms for detailed. At the 95th percentile, detailed mode took another 14.1 ms.</p>
+<div class="comparison"><span>Standard</span><i style="--size:97.42%"></i><b>531.5 ms</b><span>Detailed</span><i style="--size:100%"></i><b>545.6 ms</b></div>
+<small>95th percentile · 32 warmed CPU decodes per setting. Playback and network time are excluded. Live microphone input still uses standard mode.</small></article>
+<article id="cpu-test" hidden><h3>135 ms off the median decode</h3>
+<p>The speech decoder and its math library both wanted CPU time. Limiting the math library to one thread left more room for recognition. The transcript matched on all 64 paired runs.</p>
+<div class="comparison"><span>Default</span><i style="--size:100%"></i><b>414 ms</b><span>One thread</span><i style="--size:67.39%"></i><b>279 ms</b></div>
+<small>Median laptop decode · 32 clips, two passes with alternating order. On 96 additional recordings the median fell from 432.9 to 280.8 ms. One transcript changed. Device performance remains unverified.</small></article>
+<article id="questions-test" hidden><h3>Less work for a follow-up</h3>
+<p>Asking who owns the budget used to rebuild the meeting summary every time. Now we reuse it within the same session until the meeting changes.</p>
+<div class="comparison"><span>Rebuild</span><i style="--size:100%"></i><b>2.534 ms</b><span>Reuse</span><i style="--size:1.97%"></i><b>0.050 ms</b></div>
+<small>Median rules processing · 100 typed questions per setting in a synthetic 200-turn meeting. Speech recognition and playback are excluded.</small></article>
+<article id="drift-test" hidden><h3>Hearing through the echo</h3>
+<p>The mic picks up our own reply. We match it to playback, track tiny shifts in timing and correct for distortion. Switch rooms to see where the filter still struggles.</p>
+<div class="echo-options" role="group" aria-label="Simulated acoustic conditions">
+<button data-path="isolated" aria-pressed="false">No echo</button>
+<button data-path="drift" aria-pressed="false">Clock drift</button>
+<button data-path="change" aria-pressed="true">Drift + clipping</button></div>
+<div class="echo-line"><strong>False stops</strong><span>Lower is better</span></div>
+<div class="comparison" id="echo-comparison"><span>Earlier</span><i style="--size:97.92%"></i><b>47 / 48</b><span>Current</span><i style="--size:6.25%"></i><b>3 / 48</b></div>
+<div class="echo-line"><strong>Interruptions caught</strong><label><input id="echo-soft" type="checkbox"> Half volume</label></div>
+<div id="echo-hits" class="echo-readout"><div><b>47 / 48</b><span>During speech</span></div><div><b>46 / 48</b><span>Within 200 ms</span></div></div>
+<small id="echo-context">Delay changes mid-reply and the playback clips. One stop came too early. The updated filter took 0.635 ms per 32 ms frame at p95.</small>
+<small class="echo-method">Laptop replay · 48 pairs of public recordings per room. Each mix runs with and without a person interrupting. Timing ends at detection. Speaker silence still needs a physical test.</small></article>
+</div></div>
+<h3>What to test next</h3>
+<div class="tw"><table><tr><th>Question</th><th>Candidate</th><th>How to decide</th></tr>
+<tr><td>Can we wake before transcription?</td><td>Custom openWakeWord detector. Apache 2.0 code. Included models are non-commercial, CC BY-NC-SA 4.0.</td><td>Measure missed calls, false wakes per hour and CPU time with new speakers and TV noise.</td></tr>
+<tr><td>Can we avoid cutting people off?</td><td>Smart Turn (BSD-2-Clause) after Silero VAD (MIT) detects silence.</td><td>Compare early cuts and end-of-speech delay on requests with hesitations, names and dates.</td></tr>
+<tr><td>Will the board keep up?</td><td>Replay both decoder settings on the physical Pi 5 using the same clips.</td><td>Compare accuracy, heat, memory and time to audible playback under sustained load.</td></tr></table></div>
+<details class="earlier"><summary>Earlier project and model comparisons</summary><h3>Closest public projects (none matches the whole spec)</h3>
+<div class="tw"><table><tr><th>Project</th><th>Licence</th><th>What to learn</th></tr>
+<tr><td>Frame pipeline</td><td>BSD-2</td><td>interruption frames, queue flush, VAD and turn code</td></tr>
+<tr><td>Lex-au/Vocalis</td><td>Apache-2.0 (stale)</td><td>same stack as ours (FastAPI, websockets, faster-whisper); latency claims contradict</td></tr>
+<tr><td>Linux voice satellite</td><td>Apache-2.0</td><td>Pi image, local wake word, stop word active only while speaking</td></tr>
+<tr><td>livekit/agents</td><td>Apache-2.0</td><td>speech_handle, endpointing, agent_activity</td></tr>
+<tr><td>Cjayy77/chuchote</td><td>MIT</td><td>wake-word barge-in modes (no real AEC, no Pi)</td></tr></table></div>
+<p class="cap">Echo: echoff, pywebrtc-audio. Harness: taskops (no licence: do not copy), mcp_agent_mail (custom licence), vibe-kanban. GPL/AGPL: Piper successor, parallel worker terminal. Credit borrowed ideas as inspiration, never as our own work.</p>
+<h3>Earlier candidates for comparison</h3>
+<div class="tw"><table><tr><th>Slot</th><th>Primary</th><th>Fallback</th></tr>
+<tr><td>Wake word</td><td>openWakeWord, custom "red water" model (shipped models CC BY-NC-SA)</td><td>microWakeWord / Porcupine</td></tr>
+<tr><td>VAD + end of utterance</td><td>Silero VAD + Smart Turn v3.2</td><td>TEN VAD</td></tr>
+<tr><td>Speech-to-text</td><td>Moonshine v2 Small Streaming (card: 2.49% clean / 6.78% other)</td><td>Moonshine Tiny / faster-whisper tiny.en</td></tr>
+<tr><td>Text-to-speech</td><td>Piper (new repo GPL-3.0)</td><td>Kitten TTS nano; test Kokoro-82M</td></tr>
+<tr><td>Small LLM</td><td>Qwen3-1.7B Q4_K_M</td><td>Gemma 3 1B / Llama 3.2 3B (~4.6 tok/s on Pi 5)</td></tr>
+<tr><td>Echo + noise</td><td>WebRTC AEC3 + RNNoise / DeepFilterNet3</td><td>-</td></tr></table></div>
+<p class="cap">Pi 5 figures here are from the vendors' own docs or third-party benchmarks and are unverified; nothing was run on a Pi. Moonshine's card number is not comparable to our laptop test-clean figure.</p>
+</details>
 </section>
 <section id="meeting">
 <div class="eb">06 &nbsp;/&nbsp; Browser feature</div>
@@ -338,27 +417,9 @@ http://127.0.0.1:8795/</pre>
 <tr><td>Core</td><td>Python vs Rust frame core</td><td>Rust faster per frame; still optional</td></tr>
 <tr><td>Metrics store</td><td>JSONL vs SQLite WAL</td><td>SQLite option, one writer thread</td></tr>
 <tr><td>Emulation</td><td>Docker + qemu arm64</td><td class="warn">correct, ~100x slower than native: no timings</td></tr></table></div>
-<p class="cap">Researched but not yet tried: Moonshine v2 streaming, Smart Turn, Silero/TEN VAD, openWakeWord custom model, WebRTC AEC3, RNNoise/DeepFilterNet, Kitten TTS, Qwen3-1.7B (see Research).</p>
+<p class="cap">Further experiments include Moonshine v2 streaming, Smart Turn, TEN VAD, openWakeWord custom model, WebRTC AEC3, RNNoise/DeepFilterNet, Kitten TTS, Qwen3-1.7B (see Research).</p>
 </section>
-<section id="research"><h2>Research</h2>
-<h3>Closest public projects (none matches the whole spec)</h3>
-<div class="tw"><table><tr><th>Project</th><th>Licence</th><th>What to learn</th></tr>
-<tr><td>Frame pipeline</td><td>BSD-2</td><td>interruption frames, queue flush, VAD and turn code</td></tr>
-<tr><td>Lex-au/Vocalis</td><td>Apache-2.0 (stale)</td><td>same stack as ours (FastAPI, websockets, faster-whisper); latency claims contradict</td></tr>
-<tr><td>Linux voice satellite</td><td>Apache-2.0</td><td>Pi image, local wake word, stop word active only while speaking</td></tr>
-<tr><td>livekit/agents</td><td>Apache-2.0</td><td>speech_handle, endpointing, agent_activity</td></tr>
-<tr><td>Cjayy77/chuchote</td><td>MIT</td><td>wake-word barge-in modes (no real AEC, no Pi)</td></tr></table></div>
-<p class="cap">Echo: echoff, pywebrtc-audio. Harness: taskops (no licence: do not copy), mcp_agent_mail (custom licence), vibe-kanban. GPL/AGPL: Piper successor, parallel worker terminal. Credit borrowed ideas as inspiration, never as our own work.</p>
-<h3>Recommended model stack (primary / fallback)</h3>
-<div class="tw"><table><tr><th>Slot</th><th>Primary</th><th>Fallback</th></tr>
-<tr><td>Wake word</td><td>openWakeWord, custom "red water" model (shipped models CC BY-NC-SA)</td><td>microWakeWord / Porcupine</td></tr>
-<tr><td>VAD + end of utterance</td><td>Silero VAD + Smart Turn v3.2</td><td>TEN VAD</td></tr>
-<tr><td>Speech-to-text</td><td>Moonshine v2 Small Streaming (card: 2.49% clean / 6.78% other)</td><td>Moonshine Tiny / faster-whisper tiny.en</td></tr>
-<tr><td>Text-to-speech</td><td>Piper (new repo GPL-3.0)</td><td>Kitten TTS nano; test Kokoro-82M</td></tr>
-<tr><td>Small LLM</td><td>Qwen3-1.7B Q4_K_M</td><td>Gemma 3 1B / Llama 3.2 3B (~4.6 tok/s on Pi 5)</td></tr>
-<tr><td>Echo + noise</td><td>WebRTC AEC3 + RNNoise / DeepFilterNet3</td><td>-</td></tr></table></div>
-<p class="cap">Pi 5 figures here are from the vendors' own docs or third-party benchmarks and are unverified; nothing was run on a Pi. Moonshine's card number is not comparable to our laptop test-clean figure.</p>
-</section>
+
 <section id="open"><h2>Open ideas and next steps</h2>
 <div class="grid g2">
 <div class="card"><h3 style="margin-top:0">Quality</h3><ul><li>Sound-based wake matching to reject near-misses</li><li>First-reply echo: residual suppressor, drift tracking, AEC3, play-back reference</li><li>Stream frames into sherpa/Moonshine for end-of-utterance, plus Smart Turn</li><li>Check real talk-over timing with the Pi speaker and microphone</li></ul></div>
@@ -369,7 +430,7 @@ http://127.0.0.1:8795/</pre>
 <section id="where"><h2>Where everything is</h2>
 <div class="tw"><table><tr><th>What</th><th>Where in the repo</th></tr>
 <tr><td>Code</td><td><code>redwater/</code>: server, session, wake gate, echo canceller, brains, tools</td></tr>
-<tr><td>Evidence and numbers</td><td><code>evidence.md</code>, <code>docs/METRICS.md</code>, <code>logs/</code></td></tr>
+<tr><td>Evidence and numbers</td><td><code>evidence.md</code>, <code>docs/METRICS.md</code>, <code>docs/VOICE-EXPERIMENTS.md</code>, <code>logs/</code></td></tr>
 <tr><td>Reproduce the measurements</td><td><code>make eval-set</code>, <code>make evals</code>, <code>make bargein</code>, <code>python -m redwater.replay</code></td></tr>
 <tr><td>This page</td><td><code>showcase/</code>, served by <code>python -m redwater.demo --site showcase</code></td></tr>
 <tr><td>Deployment</td><td><code>render.yaml</code>, <code>deploy/</code>, <code>docs/DEPLOY-RUNBOOK.md</code>, <code>docs/DEPLOY-VM.md</code></td></tr>
@@ -474,6 +535,7 @@ return pos}
 <script src="js/software.js"></script>
 <script src="js/meeting.js"></script>
 <script src="js/proto-codex.js"></script>
+<script src="js/turn-review.js"></script>
 <script src="js/voice.js"></script>
 <script src="js/system-map.js"></script>
 </body></html>

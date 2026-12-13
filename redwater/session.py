@@ -32,7 +32,9 @@ IDLE, LISTENING, THINKING, SPEAKING, INTERRUPTED, RECONNECTING = (
 APPROVE_WORDS = ("approve", "approved")
 REJECT_WORDS = ("reject", "cancel")
 
-CONTINUE_CUES = ("go on", "continue", "carry on", "keep going", "go ahead", "as you were")
+CONTINUE_CUE = re.compile(
+    r"(?:please )?(?:go on|continue|carry on|keep going|go ahead|as you were)(?: then| please)?")
+QUIET_CUE = re.compile(r"(?:please )?(?:stop|stop talking|be quiet|go to sleep)(?: please)?")
 
 
 @dataclass
@@ -66,6 +68,9 @@ class Session:
         self.state = IDLE
         self.pending = Pending()
         self.turns: list[Turn] = []
+        self.capture_notes = True
+        self._summary_key = None
+        self._summary = Summary()
         self.persona = personas.SECRETARY
 
         # measurement bookkeeping
@@ -91,6 +96,12 @@ class Session:
             return []
         call = self.wake.partition(text)
         said = normalize(call[1] if call and not call[0] else text)
+        if final and (call or self.state != IDLE) and QUIET_CUE.fullmatch(said):
+            # Leave any proposal for explicit approval or rejection.
+            self.pending = Pending()
+            self._t_speech_end = None
+            self.state = IDLE
+            return [self._ev("sleep", reason="voice", t_ms=t_ms)]
         if said in ("undo", "undo that") and (call or self.state != IDLE):
             last = next((a for a in reversed(self.tools.actions.values()) if a.state == EXECUTED), None)
             if last:
@@ -108,28 +119,33 @@ class Session:
         context, instruction = call if call else ("", text)
         if self.state == IDLE and not call:
             context = text
-        if final and context:
+        if final and self.capture_notes and context:
             self.brain.observe(speaker, context, t_ms)
         if self.state == IDLE:
             if not call:
+                self._t_speech_end = None
                 self._idle_utterances += 1
                 return [self._ev("ignored", reason="not called", text=text, t_ms=t_ms)]
             self.state = LISTENING
-            out = [self._ev("wake", reason="name", t_ms=t_ms)]
+            out = [self._ev("wake", reason="name", awaiting_request=not instruction, t_ms=t_ms)]
             if instruction:
                 out += self._think(instruction, t_ms)
+            else:
+                self._t_speech_end = None
             return out
 
         if not instruction:
             self.state = LISTENING
-            return [self._ev("wake", reason="name", t_ms=t_ms)]
+            self._t_speech_end = None
+            return [self._ev("wake", reason="name", awaiting_request=True, t_ms=t_ms)]
 
         if self.state == INTERRUPTED:
             self.state = LISTENING
-            if any(c in instruction.lower() for c in CONTINUE_CUES) and self.pending.remaining:
+            if CONTINUE_CUE.fullmatch(normalize(instruction)) and self.pending.remaining:
                 return self._resume_reply(t_ms)
             self.pending.remaining = []
-        if final and not call and re.match(r"(?i)^(we decided|we agreed|[a-z]+ (?:will|owns) )", text):
+        if final and self.capture_notes and not call and re.match(
+                r"(?i)^(we decided|we agreed|[a-z]+ (?:will|owns) )", text):
             if not re.match(r"(?i)^(who|what|how|when|why|where|which)\b", text):
                 self.brain.observe(speaker, text, t_ms)
         return self._think(instruction, t_ms)
@@ -158,6 +174,7 @@ class Session:
     def on_no_speech(self, t_ms: float) -> list[dict]:
         """Cut in on, but nobody said anything (a false stop): pick the reply back up."""
         if self.state != INTERRUPTED or not self.pending.remaining:
+            self._t_speech_end = None
             return []
         self.state = LISTENING
         return self._resume_reply(t_ms)
@@ -189,6 +206,7 @@ class Session:
         """The speaker went quiet on its own. The device stays awake, listening."""
         # A quiet browser may send no mic frames between two consecutive replies.
         self.detector.observe(0.0, False, t_ms)
+        self._t_speech_end = None
         if self.state == SPEAKING:
             self.state = LISTENING
             self.pending.remaining = []
@@ -270,8 +288,12 @@ class Session:
         self.state = THINKING
         self.pending.instruction = instruction
         out = [self._ev("thinking", text=instruction, t_ms=t_ms)]
-        summary: Summary = summarise(self.brain.turns)
-        reply = self.brain.respond(instruction, summary)
+        # Reuse only within this meeting, including when the rolling window is full.
+        key = tuple((turn.speaker, turn.text) for turn in self.brain.turns)
+        if key != self._summary_key:
+            self._summary = summarise(self.brain.turns)
+            self._summary_key = key
+        reply = self.brain.respond(instruction, self._summary)
         switched = reply.soul != self.persona
         self.persona = reply.soul
         if switched:

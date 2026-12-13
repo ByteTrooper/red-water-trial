@@ -18,7 +18,7 @@ import urllib.request
 from dataclasses import dataclass
 
 from redwater import personas
-from redwater.summary import Summary, Turn, summarise
+from redwater.summary import Summary, Turn, has_deadline, summarise
 
 
 @dataclass
@@ -53,50 +53,53 @@ class RulesBrain:
         # A follow-up is secretary work whatever the last turn did to the soul: routing a
         # "task for Ramesh" to the pm because the previous question was about pricing means
         # the task never gets proposed at all.
-        call = self._proposed_action(low)
+        call = self._proposed_action(instruction.strip())
         if call:
             owner = call["args"]["owner"]
             who = f" for {owner}" if owner else ""
             return Reply(f"Create a follow-up{who} to {call['args']['title']}? Say approve or reject.",
                          personas.SECRETARY, tool_call=call)
 
+        if re.search(r"\b(?:open questions?|unanswered|unresolved questions?)\b", low):
+            return Reply("Open questions: " + ". ".join(s.open_questions[-3:]) if s.open_questions
+                         else "I haven't heard any open questions.", route.soul)
+        if re.search(r"\b(?:blocked|blockers?|blocking us|holding us up)\b", low):
+            return Reply("Blockers: " + ". ".join(s.risks[-3:]) if s.risks
+                         else "I haven't heard a blocker yet.", route.soul)
+        if re.search(r"\b(?:deadlines?|what(?:'s| is) due|due dates?)\b", low):
+            due = [line for line in s.actions if has_deadline(line.partition(": ")[2])]
+            return Reply("Due: " + ". ".join(due[-3:]) if due
+                         else "I haven't heard a deadline for a task.", route.soul)
+
         if route.soul == personas.PM:
             return Reply(self._pm(low, s), personas.PM)
         return Reply(self._secretary(low, s), personas.SECRETARY)
 
     @staticmethod
-    def _proposed_action(low: str) -> dict | None:
+    def _proposed_action(instruction: str) -> dict | None:
         # a wake-gated turn can still carry the wake words into the instruction
         m = re.match(r"^(?:(?:ok|okay|hey|hi)?\s*(?:red\s*water|redwater)[,: ]+)?"
                      r"(?:(?:please|can you|could you|would you)\s+)*"
                      r"(?:(?:create|add|schedule|set|make)\s+(?:a\s+)?)?"
                      r"(?:follow[- ]?up|task|remind me|reminder)\b[,: ]+"
-                     r"(?:(?:for|to|about)\s+)?(.+)", low)
+                     r"(.+)", instruction, re.I)
         if not m:
             return None
         title = m.group(1).strip(" .?!")
         if not title:
             return None
         # "remind me what the budget was" asks for a fact; it is not a task
-        if title.split()[0] in ("what", "why", "how", "who", "when", "where", "which",
-                                "whether", "if", "that"):
-            return None
         owner = None
-        named = re.search(r"\b(?:for|with)\s+([a-z][a-z'\-]+)\b", low)
-        if named and named.group(1) not in ("the", "a", "me", "this", "that"):
-            owner = named.group(1).capitalize()
-        if owner:
-            # "follow up for Ana to send the deck": the name is the owner, not the task,
-            # and the same holds when the phrase is "with Sam on the numbers"
-            title = re.sub(rf"^(?:with|for)\s+{re.escape(owner)}\b", "", title, flags=re.I)
-            if title.lower().startswith(owner.lower()):
-                title = title[len(owner):]
-            title = title.strip()
-        # "follow up for me to send the deck": "me" is the speaker, not the task
-        title = re.sub(r"^me\s+to\s+", "", title, flags=re.I).strip()
-        if title.lower().startswith("to "):
-            title = title[3:].strip()
-        if not title:
+        # A person in "call the vendor with Ana" is not necessarily its owner.
+        named = re.match(r"^(?:for|with)\s+([^\W\d_][\w'’\-]*(?:\s+[^\W\d_][\w'’\-]*){0,2}?)"
+                         r"(?:\s+to\s+|\s*:\s*|\s+(?=on\b))(.+)$", title, re.I)
+        if named and named.group(1).split()[0].lower() not in ("the", "a", "me", "this", "that", "you"):
+            owner = " ".join(w[:1].upper() + w[1:] for w in named.group(1).split())
+            title = named.group(2).strip()
+        else:
+            title = re.sub(r"^(?:for me to|for|to|about|me to)\s+", "", title, flags=re.I).strip()
+        if not title or title.split()[0].lower() in (
+                "what", "why", "how", "who", "when", "where", "which", "whether", "if", "that"):
             return None
         return {"tool": "create_followup", "args": {"title": title, "owner": owner}}
 
@@ -109,21 +112,32 @@ class RulesBrain:
         if "next" in low or "agenda" in low:
             return ("Next: " + s.actions[0]) if s.actions else "No actions logged yet."
         if "who owns" in low:
-            owners = [a for a in s.actions if re.search(r"\b(?:owns|assigned to|will)\b", a, re.I)]
             wanted = set(re.findall(r"[a-z]+", low)) - {
                 "who", "owns", "the", "a", "an", "it", "and", "when", "is", "what", "by", "please",
             }
-            if wanted:
-                owners = [a for a in owners if wanted & set(re.findall(r"[a-z]+", a.lower()))]
-            return ("Owner so far: " + owners[-1]) if owners else "I didn't hear an owner for that."
+            best, strength = None, 0
+            for action in reversed(s.actions):
+                content = action.partition(": ")[2].lower()
+                if not re.search(r"\b(?:owns|assigned to|will)\b", content):
+                    continue
+                if not wanted:
+                    return "Owner so far: " + action
+                score = len(wanted & set(re.findall(r"[a-z]+", content)))
+                if score > strength:
+                    best, strength = action, score
+                    if score == len(wanted):
+                        break
+            if best:
+                return "Owner so far: " + best
+            return "I didn't hear an owner for that."
         if "time" in low:
             return "I can hold a timer, but this build does not read a clock."
         return "I heard you. Ask for the summary, a decision, or a follow-up."
 
     # ---- pm ------------------------------------------------------------
     def _pm(self, low: str, s: Summary) -> str:
-        risk = s.open_questions[0] if s.open_questions else "no blocking risk was said out loud"
-        decided = s.decisions[0] if s.decisions else "nothing firm was decided"
+        risk = (s.risks or s.open_questions or ["no blocking risk was said out loud"])[-1]
+        decided = s.decisions[-1] if s.decisions else "nothing firm was decided"
         action = s.actions[0] if s.actions else "no owner was assigned"
         next_step = ("Resolve the open question before proceeding." if s.open_questions else
                      "Confirm the owner and due date." if not s.actions else

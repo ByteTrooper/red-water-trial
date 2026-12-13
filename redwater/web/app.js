@@ -72,6 +72,10 @@ function handle(ev) {
       setBadge("badge-state", "listening", true);
       log("sys", `woken by ${ev.reason}`);
       break;
+    case "sleep":
+      if (ev.reason === "voice" && state.playing) stopSpeaking(ev);
+      setBadge("badge-state", "idle", false);
+      break;
     case "ignored":
       state.counts.idle += 1;
       if (ev.reason === "not called") state.counts.falseWakes += 0;

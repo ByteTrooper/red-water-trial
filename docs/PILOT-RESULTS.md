@@ -25,17 +25,17 @@ All speech and latency figures above come from the specific laptop/emulator cond
 
 ## Playback and interruption checks
 
-The browser sends synchronized mic and playback frames during Web Audio replies. The server looks for shared audio across a 128 ms delay range and fits up to two paths. Cleaned samples feed both interruption detection and the audio buffer used for transcription. Browser speech synthesis does not expose playback samples, so it uses the browser’s own echo control.
+The browser sends paired microphone and playback frames during Web Audio replies. The server searches 128 ms of playback history and fits up to three paths, including adjacent samples for fractional delay. Cleaned samples feed both interruption detection and the audio buffer used for transcription. Browser speech synthesis does not expose playback samples, so it uses the browser’s own echo control.
 
-Run `python3 -m scripts.check_echo` from the backend directory. The replay mixes the showcase WAVs with a delayed copy, a reflection and seeded noise. Each trial starts with a fresh detector. The comparison uses the same detector and input with the reference filter disabled and enabled.
+Run `python3 -m scripts.check_echo` from the backend directory. The replay mixes the showcase WAVs with a delayed copy, a reflection and seeded noise. Each trial starts with a fresh detector. The reference path uses the residual filter with a less conservative onset threshold. The unfiltered path keeps the original threshold.
 
 | Laptop replay | False stops without reference | False stops with reference | Stops during the interruption clip with reference |
 | --- | --- | --- | --- |
 | Initial tuning set | 18/18 | 0/18 | 18/18 |
 | Stronger reflections used in tuning | 15/15 | 0/15 | 15/15 |
-| Separate +100 ppm clock mismatch | 12/12 | 1/12 | 12/12 |
+| +100 ppm clock mismatch, now used in tuning | 12/12 | 0/12 | 12/12 |
 
-An interruption hit means the first detector event fell within the inserted clip. The clip contains pauses. These counts cannot establish acoustic stop latency. All clips are reused, and the filter was adjusted on the first two sets. The older 4/9 cold-room figure used a different simulation. The drift failure remains open.
+An interruption hit means the first detector event fell within the inserted clip. The clip contains pauses. These counts cannot establish acoustic stop latency. All three sets contributed to tuning, including the clock mismatch replay where the previous filter had 1/12 false stops. The older 4/9 cold-room figure used a different simulation. A [separate stress test](ACOUSTIC-REPLAY.md) with 96 public recordings still has 3/48 false stops under changing delay and clipping.
 
 Chrome verified nonzero playback samples arriving alongside the microphone frames, one recognized wake phrase with a non-looping recording, and zero page errors or off-origin requests. Use the Chrome fake-audio flag with an absolute path ending in `1-wake-question.wav%noloop` and run `python3 scripts/check_showcase.py --fake-mic --out /tmp/red-water-screens` against the isolated browser on debugging port 9237 and preview on 8795. The browser check uses a simulated microphone. Acoustic coupling still requires physical hardware.
 

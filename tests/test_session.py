@@ -58,6 +58,67 @@ def test_no_reply_while_talking(session):
     assert types(out) == ["ignored"]
 
 
+@pytest.mark.parametrize("words", ["Stop.", "Please stop talking", "Red Water, go to sleep."])
+def test_quiet_command_after_cut_in_does_not_answer_or_approve(session, words):
+    action = _propose(session)
+    session.state = INTERRUPTED
+    session.pending.remaining = ["This must not be spoken."]
+    session.on_speech_end(200)
+    out = session.on_transcript(words)
+    assert types(out) == ["sleep"] and out[0]["reason"] == "voice"
+    assert not session.pending.remaining
+    assert session.visible_actions()["proposed"]["id"] == action["id"]
+    assert not session.tools.tasks
+    assert types(session.on_transcript("approve")) == ["ignored"]
+    assert session.on_first_audio(800) == []
+
+
+def test_stop_in_a_request_is_not_a_quiet_command(session):
+    assert "speak" in types(session.on_transcript("Red Water, stop the meeting on Friday."))
+
+
+def test_negative_continue_does_not_resume_an_interrupted_reply(session):
+    session.state = INTERRUPTED
+    session.pending.remaining = ["This must not be spoken."]
+    assert "resumed" not in types(session.on_transcript("Do not continue."))
+
+
+def test_text_only_reply_cannot_supply_the_next_playback_clock(session):
+    session.on_speech_end(1200)
+    session.on_transcript("Red Water, what did we decide?")
+    session.on_speech_done(1350)
+    assert not session.on_first_audio(1700)
+
+
+@pytest.mark.parametrize("words", ["Room talk.", "Red Water.", ""])
+def test_silent_audio_never_supplies_latency_for_a_later_typed_reply(session, words):
+    session.on_speech_end(100)
+    if words:
+        out = session.on_transcript(words)
+        if words == "Red Water.":
+            assert out[0]["awaiting_request"]
+    else:
+        session.on_no_speech(120)
+    session.on_transcript("Red Water, give me a recap.")
+    assert session.on_first_audio(1400) == []
+
+
+def test_paused_notes_keep_prior_context_and_skip_both_idle_and_awake_speech(session):
+    session.on_transcript("We decided on March.")
+    session.capture_notes = False
+    session.on_transcript("We decided on August.")
+    out = session.on_transcript("Ana owns the plan. Red Water, recap.")
+    reply = next(e["text"] for e in out if e["type"] == "speak")
+    assert "March" in reply and "August" not in reply and "Ana" not in reply
+    session.on_speech_done()
+    session.on_transcript("Bob will call on Friday.")
+    assert [t.text for t in session.brain.turns] == ["We decided on March."]
+    session.capture_notes = True
+    session.on_speech_done()
+    session.on_transcript("Ben owns the budget.")
+    assert session.brain.turns[-1].text == "Ben owns the budget."
+
+
 def test_drop_and_resume_keeps_the_utterance(session):
     session.on_transcript("Red Water, summarise the meeting")
     session.on_drop()
@@ -177,3 +238,24 @@ def test_consecutive_replies_restart_echo_guard_without_idle_audio(session):
     session.on_speech_done(640)
     for i in range(4):
         assert not session.on_frame(echo, True, 700 + i * 32)
+
+
+def test_meeting_questions_use_evidence_and_roll_the_cache(session):
+    for i in range(200):
+        session.brain.observe("user", f"Ana owns the budget by Friday for group {i}.")
+    def ask(question):
+        events = session.on_transcript("Red Water, " + question)
+        session.on_speech_done()
+        return next(e["text"] for e in events if e["type"] == "speak")
+
+    assert "Ana" in ask("Who owns the budget?")
+    cached = session._summary
+    assert "Friday" in ask("What are the deadlines?")
+    assert session._summary is cached
+    session.brain.observe("user", "Ben owns the budget by Thursday. We are blocked by QA. Who can help?")
+    assert "Ben" in ask("Who owns the budget?")
+    assert session._summary is not cached
+    assert "QA" in ask("What is blocking us?")
+    assert "Who can help?" in ask("What are the open questions?")
+    assert "QA" in ask("Recap.")
+    assert not session.tools.tasks

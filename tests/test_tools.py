@@ -60,6 +60,14 @@ def test_the_owner_is_not_part_of_the_title():
     assert reply.tool_call["args"]["owner"] == "Ana"
 
 
+def test_names_in_a_task_title_do_not_assign_ownership():
+    from redwater.brain import RulesBrain
+
+    for title in ("review QA with Ana", "book a room for Friday", "check the draft for Sam"):
+        reply = RulesBrain().respond("Red Water, remind me to " + title)
+        assert reply.tool_call["args"] == {"title": title, "owner": None}
+
+
 def test_undo_neither_erases_later_tasks_nor_restores_removed_ones():
     tools = MockTools()
     first, second, third = [tools.propose("create_followup", title=name) for name in ("a", "b", "c")]

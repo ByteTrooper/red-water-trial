@@ -12,6 +12,7 @@ client -> server
   {"type":"approve"|"reject"|"undo","id":"a1"}
   {"type":"drop"} {"type":"resume"}       harness only: force a reconnect
   {"type":"text","text":"..."}            typed input (keyless mode)
+  {"type":"capture","enabled":bool}         include new room speech in meeting notes
 
 server -> client
   wake, ignored, thinking, speak, stop, stopped, resumed, persona,
@@ -40,14 +41,14 @@ from redwater.config import Config
 from redwater.metrics import Metrics, Row
 from redwater.session import Session
 from redwater.stt import Stt, local_available
-from redwater.summary import meeting_notes
+from redwater.summary import draft_request, meeting_notes
 from redwater.tts import Tts
 from redwater.turns import AudioTurn
 
 WEB = Path(__file__).parent / "web"
 REVIEW_EVENTS = frozenset({
     "hello", "brain", "audio", "speech_end", "button", "text", "first_audio", "speech_done",
-    "stop_ack", "approve", "reject", "undo", "idle", "clear", "discard_audio", "recap",
+    "stop_ack", "approve", "reject", "undo", "idle", "clear", "discard_audio", "recap", "output", "capture",
 })
 
 
@@ -55,6 +56,9 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
     cfg = cfg or Config.load()
     if review and (cfg.stt != "local" or cfg.llm != "rules" or cfg.tts not in ("browser", "piper", "espeak")):
         raise ValueError("Review mode requires local speech, rules and a local voice.")
+    if cfg.stt == "local":
+        # Avoid a second CPU pool competing with the decoder. NumPy reads this on import.
+        os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     app = FastAPI(title="Red Water")
     app.state.cfg = cfg
     app.state.metrics = Metrics(cfg.log_path, cfg.db_path)
@@ -81,14 +85,13 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
     # An abandoned worker can finish after cancellation. Protect stateful decoders there.
     stt_lock, tts_lock = threading.Lock(), threading.Lock()
 
-    def decode(pcm):
+    def decode(pcm, careful, interrupted):
         with stt_lock:
+            if careful and cfg.stt == "local":
+                return app.state.stt.transcribe(pcm, beam_size=3)
+            if interrupted and cfg.stt == "local":
+                return app.state.stt.transcribe(pcm, interrupted=True)
             return app.state.stt.transcribe(pcm)
-
-    async def transcribe(pcm):
-        if not pcm and cfg.stt != "injected":
-            return ""
-        return await asyncio.to_thread(decode, pcm)
 
     def synthesise(text):
         with tts_lock:
@@ -175,6 +178,14 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                                               punctuated=cfg.stt in ("local", "deepgram"))
             except (ImportError, OSError, RuntimeError):
                 ep = None
+        careful = muted = False
+
+        async def transcribe(pcm):
+            if not pcm and cfg.stt != "injected":
+                return ""
+            cut_in = turn.interrupted and not turn.clip and ep is not None and ep.started
+            return await asyncio.to_thread(decode, pcm, turn.clip and careful, cut_in)
+
         turn = AudioTurn(transcribe, ep)
         has_audio = False
         guard = None
@@ -231,6 +242,10 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
             """Send events; return how long the first reply took to synthesise."""
             tts_ms = None
             for ev in events:
+                if ev.get("type") == "speak" and muted:
+                    await sock.send_json({**ev, "text_only": True})
+                    tts_ms = 0.0
+                    continue
                 if ev.get("type") == "speak" and getattr(tts, "streaming", False):
                     await speak_streaming(ev)
                     continue
@@ -256,7 +271,7 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                 return
             sp = next((e for e in events if e.get("type") == "speak"), {})
             await sock.send_text(json.dumps({
-                "type": "turn_timing", "endpoint_ms": endpoint_ms,
+                "type": "turn_timing", "endpoint_ms": endpoint_ms, "text_only": muted,
                 "stt_ms": None if stt_ms is None else round(stt_ms, 1),
                 "brain_ms": round(brain_ms, 1), "tts_ms": round(tts_ms, 1),
                 "total_ms": round((time.perf_counter() - t_start) * 1000, 1),
@@ -272,14 +287,15 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                 await emit([{"type": "error",
                              "message": f"Transcription failed ({type(exc).__name__}). Try again."}])
                 return
+            capture = {"stt_ms": round(stt_ms, 1), "endpoint_ms": endpoint_ms}
             if text:
-                await sock.send_text(json.dumps({"type": "transcript", "text": text}))
+                await sock.send_text(json.dumps({"type": "transcript", "text": text, **capture}))
                 t0 = time.perf_counter()
                 events = await asyncio.to_thread(session.on_transcript, text, now_ms(t_client))
                 reply_ms = (time.perf_counter() - t0) * 1000
                 tts_ms = await emit(events)
                 await send_timing(events, reply_ms, tts_ms, t_start, stt_ms, endpoint_ms)
-                if tts_ms is not None:  # only turns that produced a spoken reply
+                if tts_ms is not None and not muted:
                     app.state.metrics.write(Row(
                         scenario="stage_timing", mode=session.mode, source=session.source,
                         stt_ms=round(stt_ms, 1), reply_ms=round(reply_ms, 1),
@@ -287,7 +303,7 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                         total_ms=round((time.perf_counter() - t_start) * 1000, 1),
                         note="server, start of final decode -> reply ready"))
             else:
-                await emit([{"type": "no_speech"}])
+                await emit([{"type": "no_speech", **capture}])
                 await emit(session.on_no_speech(now_ms(t_client)))
 
         try:
@@ -313,11 +329,14 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                     if session is not None:
                         await sock.close(code=1008)
                         return
+                    muted = msg.get("text_only") is True
                     requested = msg.get("client_id") or ""
                     if not isinstance(requested, str) or len(requested) > 96:
                         raise ValueError("Invalid client")
                     client_id = (identity, requested) if identity and requested else requested
                     session, resumed = _session_for(client_id)
+                    if isinstance(msg.get("capture_notes"), bool):
+                        session.capture_notes = msg["capture_notes"]
                     if client_id:
                         app.state.live[client_id] = (session, sock)
                     if review:
@@ -336,13 +355,20 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                         "wake_phrase": cfg.wake_phrase, "tts_note": tts_note,
                         "stt_note": stt_note, "resumed_session": resumed,
                         "endpoint": "server" if ep else "browser", "clip_upload": True, "meeting_notes": True,
-                        "actions": session.visible_actions(),
+                        "actions": session.visible_actions(), "capture_notes": session.capture_notes,
                         "review": review}))
                     if resumed:
                         await emit(session.on_resume())
+                elif kind == "output":
+                    muted = msg.get("text_only") is True
+                elif kind == "capture":
+                    if isinstance(msg.get("enabled"), bool):
+                        session.capture_notes = msg["enabled"]
+                    await sock.send_json({"type": "capture", "enabled": session.capture_notes})
                 elif kind == "recap":
                     groups = await asyncio.to_thread(meeting_notes, list(session.brain.turns))
-                    await sock.send_json({"type": "recap", "groups": groups})
+                    drafts = [draft_request(line) for line in groups.get("Follow-ups", [])]
+                    await sock.send_json({"type": "recap", "groups": groups, "drafts": drafts})
                 elif kind == "clear":
                     cleared = True
                     await sock.close(code=1000)
@@ -370,7 +396,13 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                         ref = b""
                     else:
                         guard = None
-                    events = session.on_frame(pcm, playing, now_ms(msg.get("t")), ref)
+                    boost = session.detector.warmup_boost
+                    try:
+                        if guard and len(pcm) >= 512:
+                            session.detector.warmup_boost = guard.WARMUP_BOOST
+                        events = session.on_frame(pcm, playing, now_ms(msg.get("t")), ref)
+                    finally:
+                        session.detector.warmup_boost = boost
                     await emit(events)
                     try:
                         end = turn.feed(pcm, playing=playing, interrupted=bool(events),
@@ -382,6 +414,7 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                     if end:
                         await finish_turn(msg.get("t"), now_ms(msg.get("t")) - ep.quiet_ms)
                 elif kind == "speech_end":
+                    careful = turn.clip and msg.get("careful") is True
                     if turn.pcm or cfg.stt == "injected":
                         await finish_turn(msg.get("t"), msg.get("speech_t", msg.get("t")))
                     elif not has_audio and not review:

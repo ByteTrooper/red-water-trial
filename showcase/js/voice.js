@@ -1,5 +1,6 @@
 (()=>{
   const ui=window.signalView;
+  const inspection=window.turnReview;
   const mode=$('meta[name=redwater-runtime]')?.content,review=mode==='review';
   const loopback=['127.0.0.1','localhost','[::1]'].includes(location.hostname);
   const params=new URLSearchParams(location.search);
@@ -42,7 +43,48 @@
       else button.removeAttribute('aria-current');
     });
   }
+  let muted=false,noteGroups=new Map(),noteFilter='',noteText='';
+  let noteDrafts=new Map(),notePlain='';
+  const captureButton=$('#capture-toggle'),answerBox=$('#notes-answer');
+  const questions=[...document.querySelectorAll('#ask-notes button')];
+  let capturing=true,noteRequest='',answering=false;
+  function dismissAnswer(){
+    noteRequest='';answering=false;
+    if(answerBox){
+      answerBox.hidden=true;
+      answerBox.querySelector('strong').textContent=answerBox.querySelector('p').textContent='';
+    }
+    for(const button of questions)button.removeAttribute('aria-pressed');
+  }
+  function answer(text,voice=false){
+    if(!answerBox||answerBox.hidden)return;
+    answerBox.querySelector('p').textContent=text;$('#answer-stop').hidden=!voice;
+    noteRequest='';answering=false;
+  }
+  function showCapture(enabled){
+    capturing=enabled;
+    if(!captureButton)return;
+    captureButton.disabled=false;
+    captureButton.setAttribute('aria-pressed',enabled);
+    captureButton.querySelector('span').textContent=enabled?'Notes on':'Notes paused';
+    $('#notes-help').textContent=enabled?
+      'The recap groups meeting excerpts by decision, follow-up, question and risk. Check names and dates against what you heard.':
+      'Notes paused. Earlier notes are still available. New speech stays in the conversation and is excluded from recaps.';
+    renderEngine();
+  }
+  if(captureButton)captureButton.onclick=()=>{
+    if(ready){
+      captureButton.disabled=send('capture',{enabled:!capturing});
+    }else if(!connecting){
+      showCapture(!capturing);
+    }
+  };
   function resetNotes(){
+    noteDrafts.clear();notePlain='';
+    dismissAnswer();$('#make-recap').textContent='Build recap';
+    noteGroups=new Map();noteFilter=noteText='';
+    $('#note-browser').hidden=$('#ask-notes').hidden=$('#save-notes').hidden=true;
+    $('#note-search').value='';$('#note-filters').replaceChildren();
     $('#insights').replaceChildren();$('#copy-status').textContent='';$('#copy-notes').hidden=true;
   }
   const status=text=>$('#local-message').textContent=text;
@@ -72,9 +114,15 @@
     while(log.children.length>24)log.firstElementChild.remove();
     log.scrollTop=log.scrollHeight;
   }
-  function remember(text){
-    turns.push(text);if(turns.length>200)turns.shift();
-    chat('user',text);ui.log('You · '+text);resetNotes();
+  function remember(text,question=false){
+    if(capturing&&!question){
+      turns.push(text);if(turns.length>200)turns.shift();
+      if(noteGroups.size){
+        $('#make-recap').textContent='Refresh recap';
+        $('#copy-status').textContent='New speech since this recap. Refresh to include it.';
+      }
+    }
+    chat('user',text);ui.log('You · '+text);
   }
   function actions(){
     $('#voice-actions').hidden=!pending&&!executed;
@@ -86,21 +134,28 @@
   }
   const ms=value=>Number.isFinite(value)?(value<1?'<1 ms':Math.round(value)+' ms'):'—';
   function newTurn(kind='',at=0){
+    inspection?.begin(kind);
     source=kind;lastEnd=at;$('#timing').hidden=!kind;
     $('#stages').hidden=$('#engine-fallback').hidden=true;
     $('#play-label').textContent=({text:'Send to playback',clip:'Upload end to playback',mic:'Speech end to playback'})[kind]||'Playback start';
     $('#reply-latency').textContent=$('#turn-ms').textContent=kind?'…':'—';
     $('#turn-note').textContent=kind?'Waiting for the voice service.':'The next reply will show its timing here.';
   }
-  function silent(note){
+  function silent(note,reason='No match'){
+    inspection?.finish({},reason);
     lastEnd=0;$('#reply-latency').textContent='No reply';$('#turn-ms').textContent='—';
     $('#stages').hidden=true;$('#turn-note').textContent=note;
   }
   function timing(e){
+    inspection?.heard(e);inspection?.finish(e);
     $('#turn-ms').textContent=ms(e.total_ms);
     $('#turn-note').textContent='Server time starts at final decode or text receipt. Playback uses the browser callback. Stages can overlap.';
     $('#ms-pause').textContent=ms(e.endpoint_ms);$('#ms-decode').textContent=ms(e.stt_ms);
     $('#ms-brain').textContent=ms(e.brain_ms);$('#ms-tts').textContent=ms(e.tts_ms);
+    if(e.text_only){
+      $('#turn-note').textContent='Text only. The server skipped voice synthesis.';
+      $('#ms-tts').textContent='Off';
+    }
     $('#stages').hidden=false;
   }
   function stopAudio(){
@@ -109,6 +164,7 @@
     if(player){player.onended=null;player.stop();player=null}
     if(synth){synth.onstart=synth.onend=synth.onerror=null;speechSynthesis.cancel();synth=null}
     playing=false;$('#silence').disabled=true;
+    if(answerBox)$('#answer-stop').hidden=true;
   }
   function idleSoon(){
     clearTimeout(idleTimer);
@@ -131,14 +187,21 @@
     if(!context||context.state==='closed')context=new AudioContext({sampleRate:16000});
     return context.resume();
   }
-  async function say(text,encoded,tag){
+  async function say(text,encoded,tag,textOnly){
     text=text.replace(/\buser:\s*/gi,'');
     stopAudio();
     const current=epoch;
-    chat('assistant',text,tag);ui.state('speaking',text);phase('speaking');
+    chat('assistant',text,tag);
+    if(answering)answer(text,!muted&&!textOnly);
+    if(muted||textOnly){
+      lastEnd=0;$('#reply-latency').textContent='Text only';
+      done();return;
+    }
+    ui.state('speaking',text);phase('speaking');
     $('#silence').disabled=false;
     const failed=()=>{
       if(current!==epoch)return;
+      inspection?.playback(null);
       $('#reply-latency').textContent='Text only';lastEnd=0;
       done();status('Audio unavailable. The reply is shown above.'+(pending?' Review the task below.':''));
     };
@@ -147,8 +210,13 @@
       clearTimeout(startTimer);
       if(context?.state!=='running'){failed();return}
       playing=true;
-      status(pending?'Check the name and task before approving.':'Talk over the reply or press Stop reply.');
-      if(lastEnd){$('#reply-latency').textContent=ms(performance.now()-lastEnd);lastEnd=0}
+      status(pending?'Check the name and task before approving.':stream?
+        'Talk over me with a new request, or say “Stop” for quiet.':'Press Stop reply to interrupt.');
+      if(lastEnd){
+        const elapsed=performance.now()-lastEnd;
+        inspection?.playback(elapsed);
+        $('#reply-latency').textContent=ms(elapsed);lastEnd=0;
+      }
       send('first_audio');
     };
     try{
@@ -194,8 +262,10 @@
         'Requests and meeting context go to the configured Ollama host, which may be on the network.';
     }
     $('#engine-status').textContent=note;
-    $('#privacy-line').textContent=(review?'The mic sends room speech to the review server before the wake phrase.':
-      'Room speech can enter meeting notes before the wake phrase.')+(selected==='rules'?'':' '+note);
+    const captureInfo=capturing?(review?'The mic sends room speech to the review server before the wake phrase.':
+      'Room speech can enter meeting notes before the wake phrase.'):
+      'New speech stays out of recaps. The server still transcribes it and this tab shows it.';
+    $('#privacy-line').textContent=captureInfo+(selected==='rules'?'':' '+note);
   }
   function engineSend(){
     if(!ready)return;
@@ -243,6 +313,9 @@
 
   function receive(e){
     switch(e.type){
+      case 'capture':
+        showCapture(e.enabled);
+        status(capturing?'New meeting speech will appear in recaps.':'Notes paused. The conversation still works.');break;
       case 'listening_done':
         if(source!=='clip'){
           speaking=false;quiet=count=0;lead=[];$('#end-turn').disabled=true;
@@ -250,22 +323,37 @@
         }
         phase('transcribing');status('Checking the recording…');break;
       case 'transcript':
+        inspection?.heard(e);
         if(e.text){remember(e.text);previousRequest=e.text;phase('thinking');status('Checking what was said…')}
         break;
       case 'ignored':
-        if(previousRequest===examples[0].dataset.words)guide(1);
-        silent('No wake phrase. The words remain in the meeting context.');
-        status(previousRequest===examples[0].dataset.words?'Decision heard. Choose “Ask for a recap” to hear it back.':'Stayed quiet. Say “Red Water” before your request or choose Wake manually.');
+        if(e.reason==='device is speaking'){
+          silent('The previous reply is still playing.','Busy');break;
+        }
+        if(capturing&&previousRequest===examples[0].dataset.words)guide(1);
+        silent(capturing?'No wake phrase. The words remain in the meeting context.':'Notes paused. This was left out of the recap.');
+        status(!capturing?'Notes paused. Call “Red Water” to ask a question.':
+          previousRequest===examples[0].dataset.words?'Decision heard. Choose “Ask for a recap” to hear it back.':'Stayed quiet. Say “Red Water” before your request or choose Wake manually.');
         ui.state('idle','Room speech. Waiting for “Red Water”.');phase(stream?'idle':'off');break;
       case 'no_speech':
-        silent('No speech detected.');phase(stream?'idle':'off');
+        inspection?.heard(e);
+        silent('No speech detected.','No speech');phase(stream?'idle':'off');
         status('No clear speech. Try a quieter place, lower the mic threshold or type below.');
         ui.state('idle','Waiting for “Red Water”.');break;
       case 'wake':
         if(e.reason==='button')newTurn();
+        else inspection?.wake();
+        if(e.awaiting_request)silent('Wake matched. Waiting for a request.','Matched');
         status(stream?'Awake. Say your request now.':'Awake. Type a request or turn on the mic.');
         ui.state('listening','Ready for a request.');phase('listening');idleSoon();break;
+      case 'sleep':
+        if(e.reason!=='voice')break;
+        stopAudio();silent('Voice command · no reply requested.','Quiet');
+        phase(stream?'idle':'off');ui.state('idle','Waiting for “Red Water”.');
+        status('Quiet until called again.'+(pending?' Your proposed task is still waiting.':''));
+        break;
       case 'thinking':
+        answering=!!noteRequest&&noteRequest===e.text;
         clearTimeout(idleTimer);status('Preparing the reply…');
         ui.state('thinking',e.text);phase('thinking');break;
       case 'brain':
@@ -274,7 +362,7 @@
       case 'turn_timing':timing(e);break;
       case 'speak':
         if(previousRequest===examples[1].dataset.words&&turns.includes(examples[0].dataset.words))guide(2);
-        say(e.text,e.audio,tag(e.brain));break;
+        say(e.text,e.audio,tag(e.brain),e.text_only);break;
       case 'stop':
         stopAudio();send('stop_ack');
         if(stream){speaking=true;quiet=count=0;lastVoice=performance.now();$('#end-turn').disabled=false}
@@ -295,9 +383,10 @@
         actions();ui.state('idle','Mock action · '+e.action.state);
         status(e.action.state==='executed'?'Mock task added. Undo is available.':
           e.action.state==='undone'?'Task undone.':'Original proposal cancelled.');break;
-      case 'recap':renderNotes(new Map(Object.entries(e.groups)));break;
+      case 'recap':renderNotes(new Map(Object.entries(e.groups)),e.drafts);break;
       case 'clip_done':endUpload();break;
       case 'error':
+        if(noteRequest)answer('Unable to answer. Try again.');
         if(busy)endUpload();
         actions();newTurn();phase(stream?'idle':'off');status('The service could not finish that request. Try again or type below.');break;
     }
@@ -313,18 +402,27 @@
     connecting=new Promise((resolve,reject)=>{
       let reason='';
       const timer=setTimeout(()=>ws.close(),12000);
+      if(captureButton)captureButton.disabled=true;
       ws.onopen=()=>{
-        if(socket===ws)send('hello',{mode:'after',persona:'secretary',client_id:cid,engine:'rules'});
+        if(socket===ws)send('hello',{mode:'after',persona:'secretary',client_id:cid,engine:'rules',text_only:muted,capture_notes:capturing});
       };
       ws.onmessage=msg=>{
         if(socket!==ws)return;
         const e=JSON.parse(msg.data);
         if(e.type==='ready'){
           clearTimeout(timer);
+          if(captureButton){
+            const supported=typeof e.capture_notes==='boolean';
+            if(!capturing&&e.capture_notes!==false){
+              reason='This service cannot pause notes. Use the current local preview.';ws.close();return;
+            }
+            captureButton.hidden=!supported;
+            if(supported)showCapture(e.capture_notes);
+          }
           if(e.stt!=='local'||!['browser','piper','espeak'].includes(e.tts)||(review&&!e.review)){
             reason='This preview needs server-local transcription and speech output.';ws.close();return;
           }
-          const expired=!e.resumed_session&&!!(turns.length||pending||executed);
+          const expired=!e.resumed_session&&!!($('#chat-log').childElementCount||pending||executed);
           if(expired)forgetMeeting();
           serverNotes=!!e.meeting_notes;ready=true;adaptive=e.endpoint==='server';clips=e.clip_upload===true;speechOK=!e.stt_note;
           if(e.stt_note)status('Speech recognition is unavailable. You can still type.');
@@ -336,6 +434,8 @@
       ws.onclose=event=>{
         clearTimeout(timer);reject(Error('Voice service disconnected'));
         if(socket!==ws)return;
+        if(captureButton)captureButton.disabled=false;
+        if(noteRequest)answer('The connection closed. Reconnect and try again.');
         connecting=socket=null;ready=false;confirmed=null;
         stopMic();stopAudio();cancelUpload();actions();renderEngine();connection('offline');phase('disconnected');
         status(reason||(review?'Session ended. Retry or reload to sign in again.':
@@ -428,7 +528,7 @@
   $('#mic-indicator').onclick=()=>$('#listen').click();
   function setBusy(value){
     busy=value;
-    document.querySelectorAll('#audio-file,#samples button,#listen,#wake-manual,#say-form button,.examples button,#engine input').forEach(e=>e.disabled=value);
+    document.querySelectorAll('#careful,#audio-file,#samples button,#listen,#wake-manual,#say-form button,.examples button,#engine input').forEach(e=>e.disabled=value);
     $('#file-progress').hidden=!value;$('#cancel-file').disabled=false;actions();
   }
   function endUpload(){
@@ -504,7 +604,7 @@
       if(matchMedia('(max-width:900px)').matches&&$('.voice-session').getBoundingClientRect().top<0){
         $('.voice-session').scrollIntoView({block:'start'});
       }
-      send('speech_end',{clip:clips});
+      send('speech_end',{clip:clips,careful:$('#careful').checked});
       if(!clips){endUpload();return}
       clipTimer=setTimeout(()=>{
         if(run===upload&&waitingClip){socket?.close();uploadError('The recording timed out. Retry with a shorter file.')}
@@ -527,7 +627,7 @@
       if(session===cid)send('button');
     }catch{if(ready)status('Try typing a request below.')}
   };
-  async function submit(text){
+  async function submit(text,question=''){
     if(!text||busy)return;
     const session=cid;
     try{
@@ -535,13 +635,24 @@
       if(!ready||session!==cid||!$('#simulation').hidden)return;
       if(!$('#silence').disabled)done();
       clearTimeout(idleTimer);editPending=false;
-      remember(text);previousRequest=text;
-      newTurn('text',performance.now());send('text',{text});$('#words').value='';
+      remember(text,!!question);previousRequest=text;
+      newTurn('text',performance.now());send('text',{text});if(!question)$('#words').value='';
       status('Checking your request…');phase('thinking');
-    }catch{if(ready)status('Could not send your words. Retry the connection.')}
+    }catch{
+      if(question)answer('Could not reach the service. Reconnect and try again.');
+      if(ready)status('Could not send your words. Retry the connection.');
+    }
   }
   $('#say-form').onsubmit=e=>{e.preventDefault();submit($('#words').value.trim())};
   document.querySelectorAll('.examples button').forEach(b=>b.onclick=()=>submit(b.dataset.words));
+  $('#reply-mode').onclick=()=>{
+    muted=!muted;
+    $('#reply-mode').setAttribute('aria-pressed',muted);
+    $('#reply-mode span').textContent=muted?'Text only':'Voice on';
+    if(muted&&!$('#silence').disabled)done();
+    if(ready)send('output',{text_only:muted});
+    status(muted?'Replies appear as text. You can still use the microphone.':'Spoken replies are on.');
+  };
   $('#silence').onclick=()=>{
     done();ui.state('interrupted','Reply stopped.');phase('interrupted');status('Reply stopped. Ask another question when ready.');
   };
@@ -569,6 +680,7 @@
         if(owner){const pos=$('#words').value.indexOf(owner);$('#words').setSelectionRange(pos,pos+owner.length)}
       }
       $('#voice-actions').querySelectorAll('button').forEach(b=>b.disabled=true);
+      newTurn();
       send(action,{id:item.id});
     };
   }
@@ -590,39 +702,125 @@
         groups.get(kind).add(phrase);
       }
     }
-    renderNotes(groups);
+    renderNotes(new Map([...groups].map(([title,items])=>[title,[...items]])));
   };
-  function renderNotes(groups){
-    resetNotes();const area=$('#insights');$('#copy-notes').hidden=!groups.size;
-    if(!groups.size)area.textContent='Choose Share a decision first, then build a recap.';
-    for(const [title,lines] of groups){
+  function renderNotes(groups,drafts=[]){
+    resetNotes();
+    if(!groups.size){
+      $('#insights').textContent=capturing?'Choose Share a decision first, then build a recap.':
+        'Notes are paused. Turn them on before sharing a decision.';
+      return;
+    }
+    noteGroups=groups;
+    (groups.get('Follow-ups')||[]).forEach((line,i)=>{
+      if(drafts[i])noteDrafts.set(line,drafts[i]);
+    });
+    $('#note-browser').hidden=$('#ask-notes').hidden=false;
+    for(const title of ['',...groups.keys()]){
+      const button=document.createElement('button');
+      const count=title?groups.get(title).length:[...groups.values()].flat().length;
+      button.textContent=(title||'All')+' · '+count;
+      button.dataset.group=title;
+      button.onclick=()=>{noteFilter=title;filterNotes()};
+      $('#note-filters').append(button);
+    }
+    filterNotes();
+  }
+  function draftTask(request){
+    const input=$('#words');
+    if(busy||pending||input.value.trim()){
+      $('#copy-status').textContent=busy?'Wait for the recording to finish.':
+        pending?'Review the pending task before starting another.':'Finish your current draft first.';
+      return;
+    }
+    input.value=request;
+    input.focus({preventScroll:true});
+    $('#say-form').scrollIntoView({block:'center'});
+    status('Edit the draft, then send it for review. Approval is a separate step.');
+  }
+  function filterNotes(){
+    const area=$('#insights'),query=$('#note-search').value.trim().toLowerCase();
+    area.replaceChildren();$('#copy-status').textContent='';
+    for(const button of $('#note-filters').children)button.setAttribute('aria-pressed',button.dataset.group===noteFilter);
+    const blocks=[],plain=[];
+    for(const [title,lines] of noteGroups){
+      if(noteFilter&&title!==noteFilter)continue;
+      const matches=lines.filter(line=>line.toLowerCase().includes(query));
+      if(!matches.length)continue;
       const item=document.createElement('article'),heading=document.createElement('strong');
       heading.textContent=title;item.append(heading);
-      for(const line of lines){const p=document.createElement('p');p.textContent=line;item.append(p)}
+      for(const line of matches){
+        const p=document.createElement('p');p.textContent=line;item.append(p);
+        if(title==='Follow-ups'&&noteDrafts.has(line)){
+          const draft=document.createElement('button');
+          draft.className='draft-note';draft.textContent='Draft task ↗';
+          draft.setAttribute('aria-label','Draft task from '+line);
+          draft.onclick=()=>draftTask(noteDrafts.get(line));p.append(draft);
+        }
+      }
       area.append(item);
+      plain.push([title,...matches].join('\n'));
+      blocks.push('## '+title+'\n\n'+matches.map(line=>'- '+line.replace(/[\\`*_{}\[\]<>]/g,'\\$&')).join('\n'));
     }
+    noteText=blocks.join('\n\n');
+    notePlain=plain.join('\n\n');
+    $('#copy-notes').hidden=$('#save-notes').hidden=!noteText;
+    if(!noteText)area.textContent='No matches. Try another phrase or select All.';
+  }
+  $('#note-search').oninput=filterNotes;
+  $('#save-notes').onclick=()=>{
+    if(!noteText)return;
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob(['# Meeting notes\n\n'+noteText+'\n'],{type:'text/markdown'}));
+    link.download='red-water-notes.md';link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),3000);
   };
+  for(const button of questions){
+    button.onclick=()=>{
+      if(busy||noteRequest)return;
+      if(answerBox){
+        noteRequest=button.dataset.question;
+        answerBox.hidden=false;
+        for(const other of questions)other.setAttribute('aria-pressed',other===button);
+        answerBox.querySelector('strong').textContent=noteRequest;
+        answerBox.querySelector('p').textContent='Checking the meeting…';
+        $('#answer-stop').hidden=true;
+        answerBox.scrollIntoView({block:'nearest'});
+      }
+      submit('Red Water, '+button.dataset.question,button.dataset.question);
+    };
+  }
+  if(answerBox){
+    $('#answer-stop').onclick=()=>$('#silence').click();
+    $('#answer-dismiss').onclick=()=>{
+      const previous=$('#ask-notes [aria-pressed=true]');
+      dismissAnswer();previous?.focus({preventScroll:true});
+    };
+  }
   $('#copy-notes').onclick=async()=>{
-    const area=$('#insights'),notes=area.innerText;
+    const notes=notePlain;
     if(!notes)return;
     try{
       await navigator.clipboard.writeText(notes);
-      if(area.innerText===notes)$('#copy-status').textContent='Notes copied.';
+      if(notePlain===notes)$('#copy-status').textContent='Notes copied.';
     }catch{
-      if(area.innerText!==notes)return;
-      const range=document.createRange();range.selectNodeContents(area);
-      const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
+      if(notePlain!==notes)return;
       $('#copy-status').textContent='Notes selected. Use Copy on your device.';
+      const text=document.createElement('textarea');
+      text.value=notes;text.readOnly=true;text.setAttribute('aria-label','Notes to copy');
+      $('#copy-status').append(text);text.focus();text.select();
     }
   };
   $('#jump-notes').onclick=()=>$('#make-recap').click();
   function forgetMeeting(){
+    inspection?.clear();
     pending=executed=null;actions();turns=[];previousRequest='';editPending=false;
     resetNotes();guide(0);$('#chat-log').replaceChildren();ui.reset();
   }
   function clear(){
     stopMic();stopAudio();cancelUpload();send('clear');socket?.close();
     socket=connecting=null;ready=false;infoRun++;info=confirmed=null;
+    if(captureButton)captureButton.disabled=false;
     selected='rules';$('input[name=engine][value=rules]').checked=true;
     forgetMeeting();$('#words').value='';$('#upload-msg').textContent='';
     newTurn();renderEngine();cid=crypto.randomUUID();phase('off');connection('idle');
@@ -636,11 +834,12 @@
     $('#guided').setAttribute('aria-pressed',!live);
     $('#voice-input').hidden=$('#conversation').hidden=!live;
     $('#simulation').hidden=live;
+    if(inspection)$('#pr-svg').parentElement.hidden=live;
     $('#event-log-title').textContent=live?'Live session · event log':'Illustrative event log';
   }
   $('#guided').onclick=()=>{
     if(!$('#simulation').hidden)return;
-    if(turns.length&&!confirm('Switch to simulation and clear this live conversation?'))return;
+    if($('#chat-log').childElementCount&&!confirm('Switch to simulation and clear this live conversation?'))return;
     clear();toggle(false);ui.run('ask');
   };
   $('#actual').onclick=()=>{if(!$('#simulation').hidden){toggle(true);clear()}};
@@ -654,5 +853,41 @@
     if($('#simulation').hidden)event.preventDefault();
   };
   $('.actions .btn').onclick=()=>$('#actual').click();
+  const experiments=document.querySelectorAll('.bench-select button');
+  for(const button of experiments)button.onclick=()=>{
+    for(const option of experiments){
+      option.setAttribute('aria-pressed',button===option);
+      document.getElementById(option.getAttribute('aria-controls')).hidden=button!==option;
+    }
+  };
+  $('#try-detailed').onclick=()=>{
+    $('#actual').click();$('#voice-settings').open=true;
+    $('#careful').focus({preventScroll:true});
+  };
+  const rooms={
+    isolated:{falseStops:[0,0],hits:[48,48],quick:[45,43],cost:[.154,.166],
+      note:'The mic receives background noise and any interruption, with no speaker echo.'},
+    drift:{falseStops:[26,0],hits:[48,48],quick:[45,43],cost:[.456,.475],
+      note:'The mic clock runs faster or slower than playback by 50–220 parts per million.'},
+    change:{falseStops:[47,3],hits:[47,47],quick:[46,44],cost:[.635,.630],
+      note:'Delay changes mid-reply and the playback clips. One stop came too early.'}
+  };
+  const paths=document.querySelectorAll('.echo-options button');
+  function compareEcho(path){
+    for(const button of paths)button.setAttribute('aria-pressed',button.dataset.path===path);
+    const room=rooms[path],soft=Number($('#echo-soft').checked);
+    document.querySelectorAll('#echo-comparison i').forEach((bar,i)=>{
+      bar.style.setProperty('--size',room.falseStops[i]/48*100+'%');
+      bar.nextElementSibling.textContent=room.falseStops[i]+' / 48';
+    });
+    const [total,quick]=document.querySelectorAll('#echo-hits b');
+    total.textContent=room.hits[soft]+' / 48';quick.textContent=room.quick[soft]+' / 48';
+    $('#echo-context').textContent=room.note+' The updated filter took '+room.cost[soft].toFixed(3)+' ms per 32 ms frame at p95.';
+  }
+  for(const button of paths)button.onclick=()=>compareEcho(button.dataset.path);
+  if(paths.length){
+    $('#echo-soft').onchange=()=>compareEcho($('.echo-options [aria-pressed=true]').dataset.path);
+    $('#see-echo').onclick=()=>$('.bench-select [aria-controls=drift-test]').click();
+  }
   toggle(true);clear();
 })();

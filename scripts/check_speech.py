@@ -21,7 +21,7 @@ def load(path):
     import av
 
     resampler = av.AudioResampler(format="s16", layout="mono", rate=16000)
-    with av.open(str(path), mode="r") as audio:
+    with av.open(str(path) if isinstance(path, Path) else path, mode="r") as audio:
         blocks = [r.to_ndarray().reshape(-1) for frame in audio.decode(audio=0)
                   for r in resampler.resample(frame)]
         blocks.extend(r.to_ndarray().reshape(-1) for r in resampler.resample(None))

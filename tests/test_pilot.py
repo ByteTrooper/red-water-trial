@@ -216,3 +216,50 @@ def test_server_forgets_meeting_after_reconnect_window(app, login):
             assert not hello(ws)["resumed_session"]
             ws.send_json({"type": "recap"})
             assert ws.receive_json()["groups"] == {}
+
+
+def test_quiet_replies_and_clip_search_are_isolated(app, login, monkeypatch):
+    calls = []
+
+    def transcribe(pcm, *, beam_size=1):
+        calls.append(beam_size)
+        return "Red Water, recap."
+
+    monkeypatch.setattr(app.voice.state.stt, "transcribe", transcribe)
+    with TestClient(app, base_url=ORIGIN) as client:
+        for reviewer, muted in (("one", True), ("two", False)):
+            with connect(client, login(reviewer)) as ws:
+                hello(ws)
+                if muted:
+                    ws.send_json({"type": "output", "text_only": True})
+                ws.send_json({"type": "audio", "pcm": "AAA=", "clip": muted})
+                ws.send_json({"type": "speech_end", "careful": True})
+                events = [ws.receive_json() for _ in range(6)]
+                assert events[-1]["type"] == "turn_timing"
+                assert events[-1]["text_only"] is muted
+                assert events[-2].get("text_only", False) is muted
+                if muted:
+                    assert events[-1]["tts_ms"] == 0 and "audio" not in events[-2]
+    assert calls == [3, 1]
+
+
+def test_capture_preference_is_per_meeting_and_survives_resume(app, login):
+    with TestClient(app, base_url=ORIGIN) as client:
+        with connect(client, login()) as ws:
+            assert hello(ws)["capture_notes"]
+            ws.send_json({"type": "capture", "enabled": False})
+            assert ws.receive_json() == {"type": "capture", "enabled": False}
+            ws.send_json({"type": "text", "text": "We decided on Tuesday."})
+            assert ws.receive_json()["type"] == "ignored"
+        with connect(client, login("two")) as ws:
+            assert hello(ws)["capture_notes"]
+        with connect(client, login()) as ws:
+            assert not hello(ws)["capture_notes"]
+            ws.send_json({"type": "capture", "enabled": "yes"})
+            assert not ws.receive_json()["enabled"]
+            ws.send_json({"type": "capture", "enabled": True})
+            assert ws.receive_json()["enabled"]
+            ws.send_json({"type": "text", "text": "We decided on Thursday."})
+            assert ws.receive_json()["type"] == "ignored"
+            ws.send_json({"type": "recap"})
+            assert ws.receive_json()["groups"] == {"Decisions": ["We decided on Thursday"]}

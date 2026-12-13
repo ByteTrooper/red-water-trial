@@ -44,3 +44,41 @@ def test_browser_residual_filter_tracks_delay_without_muting_interruption():
             assert np.corrcoef(estimate, near)[0, 1] > 0.98
         else:
             assert np.max(np.abs(estimate)) < 2
+
+
+def test_fractional_playback_delay_in_both_drift_directions():
+    from redwater.aec import PlaybackGuard
+
+    rng = np.random.default_rng(61)
+    for size, ppm in ((320, 130), (512, -117), (4096, 38)):
+        guard = PlaybackGuard()
+        far = rng.integers(-7000, 7000, size * 30, dtype="<i2")
+        clock = np.arange(len(far))
+        echo = np.interp(clock * (1 + ppm / 1e6) - 205.5, clock, far, left=0)
+        mic = np.rint(echo).astype("<i2")
+        clean = b"".join(guard.process(mic[i:i+size].tobytes(), far[i:i+size].tobytes())
+                         for i in range(0, len(far), size))
+        assert len(clean) == len(mic) * 2
+        assert np.sqrt(np.mean(np.frombuffer(clean, "<i2").astype(float) ** 2)) < 260
+
+
+def test_clipped_echo_and_a_quiet_near_voice():
+    from redwater.aec import PlaybackGuard
+    from redwater.bargein import Detector, frame_rms
+
+    rng = np.random.default_rng(173)
+    far = rng.normal(0, 4800, 512 * 50).astype("<i2")
+    echo = np.clip(np.pad(far, (131, 0))[:len(far)], -5500, 5500)
+    near = rng.integers(-2500, 2500, size=512 * 8, dtype="<i2")
+    for cut_in in (False, True):
+        guard = PlaybackGuard()
+        detector = Detector(warmup_boost=guard.WARMUP_BOOST)
+        mic = echo.copy()
+        if cut_in:
+            mic[512 * 30:512 * 38] += near
+        for i in range(0, len(far), 512):
+            data = guard.process(mic[i:i + 512].tobytes(), far[i:i + 512].tobytes())
+            event = detector.observe(frame_rms(data), True, i / 16)
+            if event:
+                assert cut_in and 30 * 32 <= event["detected_ms"] < 38 * 32
+        assert len(detector.events) == int(cut_in)

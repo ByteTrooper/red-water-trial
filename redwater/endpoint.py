@@ -19,8 +19,11 @@ CHUNK_MS = CHUNK * 1000 / RATE
 # a sentence cannot end on these; the speaker is mid-thought
 DANGLING = {"a", "an", "and", "the", "to", "for", "of", "on", "in", "at", "with", "about", "that",
             "but", "or", "so", "then", "my", "our", "your", "is", "are", "was", "by", "from",
-            "um", "uh", "like", "because", "if", "when", "tomorrow",
+            "um", "uh", "hmm", "like", "because", "if", "when",
             "too", "two", "end", "four"}  # Whisper hears a trailing "to"/"and"/"for" as these
+HESITATION = re.compile(
+    r"(?:^| )(?:let me (?:think|see|check)|give me (?:a |one )?(?:second|moment|minute)|"
+    r"just a (?:second|moment)|hang on|i mean|i was going to say|what i meant was)$")
 
 
 def _norm(text: str) -> list[str]:
@@ -35,9 +38,13 @@ def looks_complete(text: str, wake_phrase: str = "", punctuated: bool = False) -
     words = _norm(text)
     if not words or (punctuated and text.rstrip()[-1:] not in ".?!"):
         return False
-    wake = _norm(wake_phrase)
-    if wake and words[-len(wake):] == wake:
+    if text.rstrip().endswith(("...", "…")) or HESITATION.search(" ".join(words)):
         return False
+    wake = _norm(wake_phrase)
+    if wake and (words[-len(wake):] == wake or words[-1] == "".join(wake)):
+        return False
+    if words[-1] in {"two", "four"} and len(words) > 1 and words[-2] in {"at", "by", "until", "before"}:
+        return True
     return words[-1] not in DANGLING
 
 
@@ -94,15 +101,15 @@ class Endpointer:
         self.paused = False                # pause event sent, waiting for judge()
         self.started = False
 
-    def feed(self, pcm: bytes) -> list[str]:
+    def feed(self, pcm: bytes, *, interrupted: bool = False) -> list[str]:
         events: list[str] = []
         self._buf = np.concatenate([self._buf, np.frombuffer(pcm, np.int16).astype(np.float32) / 32768])
         while len(self._buf) >= CHUNK:
             chunk, self._buf = self._buf[:CHUNK], self._buf[CHUNK:]
-            events += self._step(self.vad.prob(chunk))
+            events += self._step(self.vad.prob(chunk), interrupted)
         return events
 
-    def _step(self, p: float) -> list[str]:
+    def _step(self, p: float, interrupted: bool = False) -> list[str]:
         ev: list[str] = []
         voiced = p >= (self.off if self.speaking else self.on)
         if voiced:
@@ -111,7 +118,9 @@ class Endpointer:
                 self.deadline_ms = None
             self.quiet_ms = 0.0
             self.speech_ms += CHUNK_MS
-            if not self.speaking and self.speech_ms >= self.min_speech_ms:
+            # A confirmed cut-in already passed the independent level gate.
+            minimum = min(self.min_speech_ms, 3 * CHUNK_MS) if interrupted else self.min_speech_ms
+            if not self.speaking and self.speech_ms >= minimum:
                 self.speaking = True
                 if not self.started:
                     self.started = True

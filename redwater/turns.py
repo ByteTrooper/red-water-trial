@@ -54,6 +54,7 @@ class AudioTurn:
         self.clip = clip
         if playing and not self.playing:
             self.reset()
+        resume = self.playing and not playing and self.interrupted
         if self.playing and not playing and not self.interrupted:
             self.reset()
         self.playing = playing
@@ -69,14 +70,16 @@ class AudioTurn:
             raise ValueError("Turn too long. Please send a shorter recording.")
         if clip or ep is None:
             return False
-        events = ep.feed(pcm)
+        # A short command can finish before the stop acknowledgement reaches us.
+        events = ep.feed(bytes(self.pcm) if resume else pcm, interrupted=self.interrupted)
         if not ep.paused or "pause" in events:
             self._forget()
         if not ep.speaking:
             del self.pcm[:-PRE_ROLL]
-        if "pause" in events:
+        # A buffered packet can contain both the pause and the start of the next word.
+        if ep.paused and "pause" in events:
             self.candidate = asyncio.create_task(self._decode(bytes(self.pcm)))
-        if "end" in events:
+        if ep.paused and "end" in events:
             return True
         if self.candidate and self.candidate.done() and ep.deadline_ms is None:
             # If inference failed, report it once through the normal finalisation path.

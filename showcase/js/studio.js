@@ -277,8 +277,18 @@ if(enc){
   $('#reset').onclick=()=>{ex.value=0;stopAuto();enc.reset()};
   if(!motion.matches)ax.onclick(); // auto explode on by default
 }else { $('.tools').hidden=true;$('#reset').hidden=true }
+// Defer the hardware gallery's WebGL contexts until the visitor approaches it.
+const gallery=new IntersectionObserver(entries=>{
+  for(const entry of entries){
+    if(!entry.isIntersecting)continue;
+    gallery.unobserve(entry.target);
+    const key=entry.target.dataset.part;
+    viewer('#'+entry.target.id,components.filter(p=>p.k===key),null,{solo:true});
+  }
+},{rootMargin:'500px 0px'});
 for(const [id,key] of [['amp','amp'],['mic','mic'],['spk','speaker']]){
-  viewer('#v-'+id,components.filter(p=>p.k===key),null,{solo:true});
+  const el=$('#v-'+id);
+  if(el){el.dataset.part=key;gallery.observe(el)}
 }
 const menu=$('#index');
 document.addEventListener('click',e=>{if(!menu.contains(e.target)||e.target.closest('a'))menu.open=false});

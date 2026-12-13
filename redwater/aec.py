@@ -56,43 +56,81 @@ class Aec:
 class PlaybackGuard:
     """Remove strongly correlated playback left after browser echo cancellation."""
 
+    HISTORY = 2048
+    WARMUP_BOOST = 1.5
+
     def __init__(self):
-        self.history = np.zeros(2048)
+        self.history = np.zeros(self.HISTORY)
         self.offsets = []
+
+    def _basis(self, window, length, offsets):
+        # Adjacent samples allow fractional delay as capture and render clocks drift.
+        taps = dict.fromkeys(j for i in offsets for j in (i-1, i, i+1) if 0 <= j <= self.HISTORY)
+        return np.column_stack([window[j:j + length] for j in taps])
+
+    @staticmethod
+    def _fit(mic, basis):
+        gains = np.linalg.lstsq(basis, mic, rcond=1e-3)[0]
+        return mic - basis @ gains
+
+    @staticmethod
+    def _clipped(mic, basis, clean):
+        # Fit a saturated playback path only when the microphone has a plateau.
+        magnitude = np.abs(mic)
+        peak = magnitude.max()
+        linear = magnitude < .9 * peak
+        if not .25 <= linear.mean() <= .96:
+            return clean
+        gains = np.linalg.lstsq(basis[linear], mic[linear], rcond=1e-3)[0]
+        residual = mic - np.clip(basis @ gains, -peak, peak)
+        if residual @ residual < clean @ clean:
+            clean = residual
+        # Limit saturation artefacts to 6 dB attenuation, tapering off in double-talk.
+        ratio = (clean @ clean) / (mic @ mic)
+        return clean * min(1., max(.5, (ratio / .16) ** .5))
 
     def process(self, pcm: bytes, ref: bytes) -> bytes:
         mic = np.frombuffer(pcm, "<i2").astype(float)
         window = np.concatenate((self.history, np.frombuffer(ref, "<i2")))
-        self.history = window[-2048:].copy()
+        self.history = window[-self.HISTORY:].copy()
         if len(mic) < 256 or not mic.any():
             return pcm
-        # Search each frame independently so alignment can change during a reply.
+        level = mic @ mic
+        clean, best = mic, None
+        # Reuse recent delays when a periodic vowel makes alignment ambiguous.
+        if self.offsets:
+            basis = self._basis(window, len(mic), self.offsets)
+            residual = self._fit(mic, basis)
+            if residual @ residual < 0.6 * level:
+                clean, best = residual, basis
+        if clean @ clean < min(.02 * level, len(mic) * 256**2):
+            return np.rint(clean).astype("<i2").tobytes()
         energy = np.cumsum(np.r_[0., window * window])
         power = energy[len(mic):] - energy[:-len(mic)]
-        clean = mic
-        # Reuse well-supported delays when a periodic vowel makes alignment ambiguous.
-        if self.offsets:
-            previous = np.column_stack([window[i:i + len(mic)] for i in self.offsets])
-            residual = mic - previous @ np.linalg.lstsq(previous, mic, rcond=1e-3)[0]
-            if residual @ residual < 0.6 * (mic @ mic):
-                clean = residual
-        paths, offsets = [], []
+        offsets = []
         candidate = mic
-        # A strong reflection can remain after removing the direct path.
-        for _ in range(2):
-            dots = np.correlate(window, candidate, mode="valid")
+        size = 1 << (len(window) - 1).bit_length()
+        spectrum = np.fft.rfft(window, size) if len(mic) >= 512 else None
+        for threshold in (.4, .25, .25):
+            if spectrum is None:
+                dots = np.correlate(window, candidate, mode="valid")
+            else:
+                # Only complete overlaps are valid. Reuse the playback spectrum.
+                cross = spectrum * np.conj(np.fft.rfft(candidate, size))
+                dots = np.fft.irfft(cross)[:len(power)]
             score = dots * dots / np.maximum(power, 1.)
             i = int(score.argmax())
-            if score[i] < 0.40 * (candidate @ candidate) or power[i] < len(mic) * 64**2:
+            if score[i] < threshold * (candidate @ candidate) or power[i] < len(mic) * 64**2:
                 break
             offsets.append(i)
-            paths.append(window[i:i + len(mic)])
-            # Jointly fit both gains because delayed speech is often correlated.
-            basis = np.column_stack(paths)
-            gains = np.linalg.lstsq(basis, mic, rcond=1e-3)[0]
-            candidate = mic - basis @ gains
+            basis = self._basis(window, len(mic), offsets)
+            candidate = self._fit(mic, basis)
+            if candidate @ candidate < len(mic) * 96**2:
+                break
         if candidate @ candidate < clean @ clean:
-            clean = candidate
-            if len(offsets) == 2 and clean @ clean < 0.02 * (mic @ mic):
+            clean, best = candidate, basis
+            if clean @ clean < 0.04 * level:
                 self.offsets = offsets
+        if best is not None and len(mic) * 384**2 < clean @ clean < .25 * level:
+            clean = self._clipped(mic, best, clean)
         return np.clip(np.rint(clean), -32768, 32767).astype("<i2").tobytes()

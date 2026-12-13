@@ -113,13 +113,14 @@ class LocalWhisper(Stt):
     def preload(self) -> None:
         self._load()
 
-    def transcribe(self, pcm: bytes, sample_rate: int = 16000) -> str:
+    def transcribe(self, pcm: bytes, sample_rate: int = 16000, *, beam_size: int = 1,
+                   interrupted: bool = False) -> str:
         import numpy as np
 
-        self._load()
         audio = np.frombuffer(pcm, dtype=np.int16).astype("float32") / 32768.0
+        short_cut_in = interrupted and len(audio) <= 2 * sample_rate
         segments, _ = self._load().transcribe(audio, language="en", vad_filter=True,
-                                              beam_size=1)
+                                              beam_size=beam_size, without_timestamps=short_cut_in)
         return " ".join(s.text.strip() for s in segments).strip()
 
 
