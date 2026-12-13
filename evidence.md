@@ -67,6 +67,28 @@ intact, counted by the page and written to the log by the server. The honest cav
 drop is a transport close initiated by the page, which is what a network drop looks like
 to the client, not a pulled cable.
 
+### Harness baseline for the three device rows
+
+Taken on this machine, on 13 Dec, from the replay and simulated-device path. **This is not
+the device number**: there is no microphone and no speaker here. It is the part of each
+number the server owns, so that tomorrow's device run has something to improve on rather
+than a blank cell.
+
+| Row | Harness baseline | What it covers | What it leaves out |
+| --- | --- | --- | --- |
+| Response time | **0.97 s** = 0.75 ms to decide the reply + 0.97 s to first reply audio (streaming voice) | speech end -> reply chosen -> first audio bytes ready | the microphone, the client's playback start, and the network hop |
+| Stop time | **40 ms** median, 5 of 5 cut-ins | cut-in -> the detector fires | the speaker actually going quiet, which only the page can time |
+| Words heard | **100%** of words on a clean 11.0 s clip (`tiny.en`) | the recogniser on clean audio | a real room, a real microphone, and the device speaking over itself |
+
+Commands, all runnable on the laptop:
+
+```bash
+python -m redwater.replay --user evals/audio/utterance.wav \
+    --text "red water what did we decide" --mode after --tries 5 --json
+python scripts/measure_tts.py          # needs SARVAM_API_KEY
+python scripts/measure_stt.py          # local recogniser, no key
+```
+
 The three "not measured yet" rows are the ones the brief asks for that need a speaker
 and a microphone. They are wired, logged and displayed; they have not been run on a
 device yet. Section *How to fill the device rows* below is the exact procedure.
