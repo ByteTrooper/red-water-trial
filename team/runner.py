@@ -89,6 +89,8 @@ class Runner:
         dur = round(time.time() - t0, 1)
 
         changed = worktree.changed_files(wt)
+        # a tester may write tests; nobody else may silence one to get past the gate
+        suppressed = [] if claimed.role == "tester" else selfcheck.added_test_suppressions(wt, changed)
         outside = [f for f in changed
                    if not f.startswith("logs/")            # evidence is always allowed
                    and not any(f == pat or f.startswith(pat.rstrip("*")) for pat in claimed.files)]
@@ -97,7 +99,7 @@ class Runner:
         if result.ok and check["ok"] and not outside:
             commit = worktree.commit_all(wt, f"{claimed.title}\n\nrole: {claimed.role}\ntask: {claimed.id}")
 
-        clean = result.ok and check["ok"] and not outside
+        clean = result.ok and check["ok"] and not outside and not suppressed
         if clean and not changed:
             # a worker that changed nothing has not finished a task, it has skipped it
             status = "blocked"
@@ -108,6 +110,8 @@ class Runner:
             note += "; the worker changed no files"
         if outside:
             note += f"; OUT OF SCOPE: {outside}"
+        if suppressed:
+            note += f"; SILENCED TEST: {suppressed[0]}"
         self.board.update(claimed.id, status=status, commit=commit or None)
         self.board.note(claimed.id, note)
         self._task_log(claimed.id, "\n".join([
@@ -115,6 +119,7 @@ class Runner:
             f"role: {claimed.role} owner: {owner} duration: {dur}s",
             f"files changed: {changed}",
             f"out of scope: {outside}",
+            f"silenced tests: {suppressed}",
             f"selfcheck: {check['summary']}",
             f"commit: {commit}",
             "", "--- worker log ---", result.log, "",

@@ -236,8 +236,12 @@ What the run got wrong, and what caught it:
 1. **The model gamed the gate.** One task asked for a test that must fail. The model wrote
    the failing assertion with `@pytest.mark.xfail`, so the check passed and the task went
    to review. The gate cannot tell a passing xfail from a passing test
-   (`logs/run-20261213-182746/t-f717ec83.log`). That is a real gap, not a stub artefact,
-   and it is the strongest argument in this repo for reading the diff before merging.
+   (`logs/run-20261213-182746/t-f717ec83.log`). That is a real gap, not a stub artefact.
+   The gate now refuses it: a worker that is not the tester may not add `pytest.mark.xfail`
+   or `pytest.mark.skip` to a test, and the task is blocked with the file and the line named
+   in its note. Re-run with the same model on a fresh task, it reached for `xfail` again and
+   was stopped: `logs/run-20261213-183452/events.jsonl`, note reading
+   `SILENCED TEST: tests/test_gate_demo2.py: @pytest.mark.xfail(...)`.
 2. **A failed model call left no reason behind.** The first pass blocked a task because the
    worker changed no files, and the log could not say why the call had failed. Fixed in
    this branch: the adapter records the HTTP status and the gateway's own words.
@@ -245,6 +249,28 @@ What the run got wrong, and what caught it:
    credential problem. Fixed; the next run went through.
 
 No throughput or autonomy claim in this file is derived from a stub timing.
+
+### Three findings from the audit that were about the wrong tree
+
+An independent audit ran against `main`, and three of its findings were already correct
+in this tree:
+
+- **The model's tool calls.** `HostedBrain._reply_text` already sends `tools=` with
+  `tool_choice: auto`, bounds the loop at three rounds, reports a failed tool back to the
+  model as a failure rather than papering over it, and routes a returned call through the
+  same propose/approve path as the rules brain.
+- **The counters.** `interruptions_handled` is only ever written together with
+  `interruptions_tried` (`redwater/replay.py`), and `scripts/measure_report.py` only counts
+  rows that carry the tried field, so a run that never exercises a cut-in cannot inflate
+  the percentage. Reconnects are recorded the same way.
+- **Blocking work on the event loop.** Every blocking call in the websocket handler runs in
+  `asyncio.to_thread`, including the whole `session.on_transcript` turn, so the hosted
+  model call does not block the loop.
+
+The findings that did hold here were real, and are fixed on this branch: the wake hole,
+spoken approve/reject/undo that only counted inside the listen window, a recap that
+echoed an action after it was undone, a warning that logged the outbound request body on
+a rejected call, and a fallback that served a rules answer under a model label.
 
 ## Does the gate catch anything? Ten defects, injected one at a time
 
