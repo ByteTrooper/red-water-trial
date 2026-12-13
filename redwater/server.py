@@ -103,7 +103,9 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
         ready, why = True, "ready"
         if cfg.stt == "local":
             ready, why = local_available()
-        return {"ok": True, "stt": cfg.stt, "stt_ready": ready, "stt_note": why,
+        # ok follows readiness: a health check that says ok while speech-to-text is
+        # missing tells whoever is watching the wrong story
+        return {"ok": ready, "ready": ready, "stt": cfg.stt, "stt_ready": ready, "stt_note": why,
                 "llm": cfg.llm, "tts": "browser" if tts_note else cfg.tts, "tts_note": tts_note,
                 "sessions_held": len(app.state.sessions),
                 "audio_frames": app.state.frames}
