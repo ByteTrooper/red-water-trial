@@ -185,7 +185,7 @@
 <tr><td><code>REDWATER_STT</code></td><td>default faster-whisper; <code>sherpa</code>, <code>vosk</code>, <code>whispercpp</code></td></tr>
 <tr><td><code>REDWATER_TTS</code></td><td>Device server default is browser speech. The combined preview accepts <code>--voice espeak</code>, <code>piper</code> or <code>browser</code>.</td></tr>
 <tr><td><code>REDWATER_DB</code></td><td>SQLite metrics (WAL, one writer thread); default JSONL</td></tr>
-<tr><td><code>REDWATER_CORE=rust</code></td><td>Rust frame core: 41.6 &micro;s vs 1.54 &micro;s per frame (agent report)</td></tr></table></div>
+<tr><td><code>REDWATER_CORE=rust</code></td><td>Rust frame core: optional, built from <code>rust/</code>; not measured here</td></tr></table></div>
 </details>
 </section>
 <section id="harness">
@@ -217,7 +217,7 @@
 <button aria-pressed="true" data-room="all">All setups</button><button aria-pressed="false" data-room="cold">First reply</button><button aria-pressed="false" data-room="warm">Tuned room</button>
 </div>
 <div class="tw"><table id="echo"><tr><th>Setup</th><th>Echo level</th><th>Echo alone falsely stops</th><th>Talk-over stops cleanly</th><th>Median stop</th></tr></table></div>
-<p class="cap">Earlier simulation · 4/9 false stops on the first reply with equal-loudness echo. With the new playback reference, two laptop tuning sets had 0/33 false stops. A separate simulation with clocks drifting by 100 parts per million had 1/12 false stops and detected 12/12 interruption clips. The earlier test used a different setup. Room testing is still pending.</p>
+<p class="cap">Earlier simulation · 4/9 false stops on the first reply with equal-loudness echo. With the new playback reference, two laptop tuning sets had 0/33 false stops. A separate simulation with clocks drifting by 100 parts per million had 1/12 false stops and detected 12/12 interruption clips. Both are recorded in <code>docs/PILOT-RESULTS.md</code>. The earlier test used a different setup. Room testing is still pending.</p>
 <h3>Words heard after echo cancelling (word error on the user's words)</h3>
 <div id="stt"></div>
 <div class="note">Limits: synthetic room and voices, no background noise in the echo test, clocks perfectly in sync, same phrases as the wake test. Not a Pi 5. Physical Pi 5 timings are still unmeasured.</div>
@@ -327,8 +327,8 @@ http://127.0.0.1:8795/</pre>
 </section>
 <section id="models"><h2>What we tried</h2><p>Performance figures below are laptop simulations, not Pi measurements.</p>
 <div class="tw"><table><tr><th>Slot</th><th>Tried</th><th>Outcome</th></tr>
-<tr><td>Speech-to-text</td><td>faster-whisper tiny.en</td><td class="ok">default: 6.7% WER, 0.067x real time, ~700 ms single clip</td></tr>
-<tr><td></td><td>sherpa-onnx 20M streaming zipformer</td><td class="warn">fast (~10 ms/clip) but 27% WER; option only; server does not stream frames to it yet</td></tr>
+<tr><td>Speech-to-text</td><td>faster-whisper tiny.en</td><td class="ok">default: 6.7% WER, 0.067x real time (evidence.md)</td></tr>
+<tr><td></td><td>sherpa-onnx 20M streaming zipformer</td><td class="warn">27% WER; option only; the server does not stream frames to it yet</td></tr>
 <tr><td></td><td>Vosk, whisper.cpp</td><td>wired as options</td></tr>
 <tr><td>Text-to-speech</td><td>browser speechSynthesis</td><td class="ok">default</td></tr>
 <tr><td></td><td>Piper (local)</td><td>option; also used to synthesise the test audio</td></tr>
@@ -362,9 +362,8 @@ http://127.0.0.1:8795/</pre>
 <section id="open"><h2>Open ideas and next steps</h2>
 <div class="grid g2">
 <div class="card"><h3 style="margin-top:0">Quality</h3><ul><li>Sound-based wake matching to reject near-misses</li><li>First-reply echo: residual suppressor, drift tracking, AEC3, play-back reference</li><li>Stream frames into sherpa/Moonshine for end-of-utterance, plus Smart Turn</li><li>Check real talk-over timing with the Pi speaker and microphone</li></ul></div>
-<div class="card"><h3 style="margin-top:0">Device-ready</h3><ul><li>Hardware-abstraction layer: fake and real mic, speaker, GPIO, LED</li><li>I2S mic and amp bring-up on the Pi 5 (lgpio, not RPi.GPIO)</li><li>Real Pi 5 timings: ask the company whether the test device is still available</li><li>Fill the empty device rows in <code>evidence.md</code></li></ul></div>
-<div class="card"><h3 style="margin-top:0">Trial deliverables</h3><ul><li>Overnight unattended run (needs go)</li><li>Looms: show a failure; "caught an error" candidates: simulator wait, wake gate two-error bug, the 81.8% sherpa claim, a double-feed bug in my own echo test</li><li>One-page diagram, "what you used" (several rows TBD)</li><li>Agreement dates and signature; MustMate tracked hours</li></ul></div>
-<div class="card"><h3 style="margin-top:0">Hygiene</h3><ul><li>PR from <code>all-in-one</code> to <code>main</code></li><li>No scratch notes, test scripts or audio in the repo</li><li>Stop <code>redwater-pi*</code> containers when done; ARM64 binfmt lasts until reboot</li></ul></div></div>
+<div class="card"><h3 style="margin-top:0">Device-ready</h3><ul><li>Hardware-abstraction layer: fake and real mic, speaker, GPIO, LED</li><li>I2S mic and amp bring-up on the Pi 5 (lgpio, not RPi.GPIO)</li><li>Real Pi 5 timings, once a Pi 5 is on the bench</li><li>Fill the empty device rows in <code>evidence.md</code></li></ul></div>
+</div>
 </section>
 <section id="providers"><h2>What is behind the page</h2>
 <p class="sub">Every implementation in this build, not only the one that is switched on. Nothing is hidden because it does not work: each one says whether it is available on this server, the server's own reason when it is not, and what it would cost. Selecting one switches it for this session; if the server refuses, its exact error is shown below and nothing changes.</p>
