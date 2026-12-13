@@ -45,7 +45,7 @@ def test_a_model_failure_is_named_in_the_reply(tmp_path):
         def _call(self, system, user, max_tokens):
             raise RuntimeError("connection reset")
 
-    cfg = Config(log_path=str(tmp_path / "metrics.jsonl"))
+    Config(log_path=str(tmp_path / "metrics.jsonl"))
     brain = Broken()
     reply = brain.respond("what did we decide?", None)
     assert reply.used == "rules"
