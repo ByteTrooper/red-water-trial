@@ -20,11 +20,21 @@ identity per reviewer); it is the smaller thing you can hand out in a message.
 
 ### Verified on the live service
 
-Filled in as each check is run; nothing here is claimed before it was observed.
+Run against <https://redwater-demo.onrender.com> on 13 Dec 2026, 10:16-10:17 IST.
 
 | Check | Result |
 | --- | --- |
-| `GET /health` with no credential | `200 {"status": "ok"}` |
+| `GET /health`, no credential | `200 {"status": "ok"}` |
+| `GET /`, no credential | `401`, `WWW-Authenticate: Basic realm="Red Water demo", charset="UTF-8"` |
+| `GET /`, wrong password | `401` |
+| `GET /css/demo.css`, no credential | `401` (the assets are behind the login too, not just the page) |
+| `GET /logout` | `401`, asks for the login again |
+| `GET /`, stored credential | `200`, 55,166 bytes, `<title>Red Water - Raspberry Pi 5 smart speaker</title>`, review form, no Cloudflare link |
+| `GET /js/voice.js` and `/img/diagram.svg`, stored credential | `200`, 33,501 and 25,384 bytes |
+| `wss /ws`, stored credential | `ready` in 0.37 s, `stt=local`, `llm=rules`, `tts=browser`, `review=true`; a typed turn came back in 0.17 s |
+| `wss /ws`, no credential | refused with close code 1008 (covered by `tests/test_demo_auth.py`, not probed live) |
+| The page in a browser, with the login | renders: hero with the 3D enclosure, the live prototype section with the microphone control, the recorded clips, the live state panel |
+| The recogniser | `speech recognition ready` 14 s after the process started, model downloaded on the free instance, no out-of-memory restart |
 
 ### Two things that look like problems and are not
 
@@ -104,9 +114,11 @@ failed deploy, not a slow one.
 
 ## Cold starts and keeping it awake
 
-A free Render service stops after 15 minutes without traffic. The next request waits
-for the instance to boot, load the recogniser and (if the instance is new) download
-the model: expect up to about a minute for the first click.
+A free Render service stops after 15 minutes without traffic, and Render itself warns that
+inactivity "can delay requests by 50 seconds or more". The next request waits for the
+instance to boot, load the recogniser and (if the instance is new) download the model:
+observed here, the process is listening 2 s after boot and the recogniser is ready 14 s
+after that.
 
 To keep it warm, an external uptime pinger has to call `/health` every 10 minutes.
 `/health` is the only path that answers without the login, precisely so a pinger does
