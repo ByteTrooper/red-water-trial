@@ -176,9 +176,16 @@ class Readiness:
                   "tts": "the package, binary or key this voice needs is present",
                   "brain": "the key this model needs is present; it does not prove the "
                            "provider answers, which `make providers` does"}
+        from redwater.tts import Tts
+
         components = {}
         for name, (family, identifier) in wanted.items():
             reason = providers.reason_for(family, identifier, self.review)
+            if family == "tts" and identifier not in Tts.KINDS:
+                # a name this build does not have is a configuration error: the server is
+                # speaking with the browser voice, and calling that ready hides the typo
+                reason = (f"REDWATER_TTS={identifier!r} is not a voice this build has "
+                          f"({', '.join(Tts.KINDS)}); the browser voice is speaking instead")
             components[name] = {"id": identifier, "ok": reason is None, "reason": reason or "",
                                 "proves": proves[family], "verified_by_call": False}
         ready = all(c["ok"] for c in components.values())

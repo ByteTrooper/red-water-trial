@@ -327,3 +327,22 @@ def test_shared_demo_idle_expires_without_application_messages(client, monkeypat
     with client.websocket_connect(path, headers=headers) as again:
         again.send_json({"type": "hello", "client_id": "next"})
         assert again.receive_json()["type"] == "ready"
+
+
+def test_readiness_calls_an_unknown_voice_a_problem():
+    """A one-character typo in REDWATER_TTS must not read as healthy."""
+    from redwater.basicauth import Readiness
+    from redwater.config import Config
+
+    class App:
+        async def __call__(self, scope, receive, send):  # pragma: no cover
+            raise AssertionError("readiness must answer before the app")
+
+    cfg = Config.load()
+    cfg.stt, cfg.llm = "local", "rules"
+    cfg.tts = "sarvam_stram"
+    ready, body = Readiness(App(), cfg, review=False).report()
+    assert not ready and body["status"] == "degraded"
+    voice = body["components"]["voice"]
+    assert voice["ok"] is False
+    assert "sarvam_stram" in voice["reason"] and "sarvam_stream" in voice["reason"]
