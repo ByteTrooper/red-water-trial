@@ -21,7 +21,7 @@ def _load_dotenv(path: str | Path = ".env") -> None:
 @dataclass
 class Config:
     stt: str = "local"          # local | deepgram | sarvam | injected
-    llm: str = "rules"          # rules | groq | sarvam
+    llm: str = "auto"           # auto | rules | groq | sarvam
     tts: str = "browser"        # browser | sarvam | sarvam_stream | elevenlabs
     stt_model: str = "tiny.en"
     wake_phrase: str = "red water"
@@ -37,7 +37,7 @@ class Config:
         _load_dotenv()
         return cls(
             stt=os.environ.get("REDWATER_STT", "local"),
-            llm=os.environ.get("REDWATER_LLM", "rules"),
+            llm=os.environ.get("REDWATER_LLM", "auto"),
             tts=os.environ.get("REDWATER_TTS", "browser"),
             stt_model=os.environ.get("REDWATER_STT_MODEL", "tiny.en"),
             port=int(os.environ.get("REDWATER_PORT", "8765")),

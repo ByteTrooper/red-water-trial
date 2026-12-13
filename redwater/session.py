@@ -234,14 +234,16 @@ class Session:
             action = self.tools.propose(reply.tool_call["tool"], **reply.tool_call["args"])
             self.pending.reply_text = reply.text
             self.state = SPEAKING
-            out += [self._ev("speak", text=reply.text, t_ms=t_ms),
+            out += [self._ev("speak", text=reply.text, t_ms=t_ms, engine=reply.engine,
+                             fallback=reply.fallback),
                     self._ev("tool_proposal", action=action.as_dict(), t_ms=t_ms)]
             return out
         sentences = [s for s in re.split(r"(?<=[.!?])\s+", reply.text) if s.strip()]
+        engine_ev = {"engine": reply.engine, "fallback": reply.fallback}
         self.pending.reply_text = reply.text
         self.pending.remaining = sentences[1:]
         self.state = SPEAKING
-        out.append(self._ev("speak", text=reply.text, t_ms=t_ms))
+        out.append(self._ev("speak", text=reply.text, t_ms=t_ms, **engine_ev))
         return out
 
     def _resume_reply(self, t_ms: float) -> list[dict]:

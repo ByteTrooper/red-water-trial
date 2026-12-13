@@ -1,0 +1,26 @@
+{
+  "ok": false,
+  "summary": "lint=FAIL",
+  "results": [
+    {
+      "check": "lint",
+      "passed": false,
+      "ms": 31,
+      "tail": [
+        "F821 Undefined name `os`",
+        "  --> redwater/server.py:65:58",
+        "   |",
+        "63 |         from redwater.brain import LlmBrain",
+        "64 |",
+        "65 |         engine = (next((p for p in (\"sarvam\", \"groq\") if os.environ.get(LlmBrain.ENDPOINTS[p][2])), None)",
+        "   |                                                          ^^",
+        "66 |                   if cfg.llm == \"auto\" else (cfg.llm if cfg.llm != \"rules\" else None))",
+        "67 |         return {\"ok\": True, \"stt\": cfg.stt, \"stt_ready\": ready, \"stt_note\": why,",
+        "   |",
+        "",
+        "Found 1 error."
+      ]
+    }
+  ],
+  "at": 1797165924.2396064
+}

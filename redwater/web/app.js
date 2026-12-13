@@ -60,7 +60,7 @@ function send(obj) {
 function handle(ev) {
   switch (ev.type) {
     case "ready":
-      setBadge("badge-stack", `${ev.stt} / ${ev.llm} / ${ev.tts}`, true);
+      setBadge("badge-stack", `${ev.stt} / ${ev.engine || ev.llm} / ${ev.tts}`, true);
       if (ev.resumed_session) log("sys", "conversation resumed on the server");
       setBadge("badge-mode", ev.mode, false);
       log("sys", `ready: stt=${ev.stt} llm=${ev.llm} tts=${ev.tts} wake="${ev.wake_phrase}"`);

@@ -23,6 +23,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import os
 import threading
 import time
 from pathlib import Path
@@ -60,8 +61,13 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             from redwater.stt import local_available
 
             ready, why = local_available()
+        from redwater.brain import LlmBrain
+
+        engine = (next((p for p in ("sarvam", "groq") if os.environ.get(LlmBrain.ENDPOINTS[p][2])), None)
+                  if cfg.llm == "auto" else (cfg.llm if cfg.llm != "rules" else None))
         return {"ok": True, "stt": cfg.stt, "stt_ready": ready, "stt_note": why,
-                "llm": cfg.llm, "tts": cfg.tts,
+                "llm": cfg.llm, "llm_engine": engine or "rules",
+                "llm_key_present": bool(engine), "tts": cfg.tts,
                 "sessions_held": len(app.state.sessions),
                 "audio_frames": app.state.frames}
 

@@ -22,6 +22,10 @@ class Reply:
     text: str
     soul: str
     tool_call: dict | None = None
+    # which brain actually produced this text, and why it is not the one that was asked
+    # for. A label that does not match what ran is worse than no label at all.
+    engine: str = "rules"
+    fallback: str | None = None
 
 
 class RulesBrain:
@@ -140,7 +144,9 @@ class LlmBrain(RulesBrain):
         style = personas.style_for(route.soul)
         key = os.environ.get(self.key_name, "")
         if not key:
-            return super().respond(instruction, summary)
+            reply = super().respond(instruction, summary)
+            reply.fallback = "no_key"
+            return reply
         body = {
             "model": self.model,
             "messages": [
@@ -163,13 +169,31 @@ class LlmBrain(RulesBrain):
             text = (message.get("content") or message.get("reasoning_content") or "").strip()
             if not text:
                 raise ValueError("empty completion")
-            return Reply(text, route.soul)
+            return Reply(text, route.soul, engine=self.provider)
         except Exception as exc:  # network, quota, shape: fall back, never crash the session
-            return Reply(f"{super().respond(instruction, summary).text} "
-                         f"(model unavailable: {type(exc).__name__})", route.soul)
+            reply = super().respond(instruction, summary)
+            reply.fallback = type(exc).__name__
+            reply.text = f"{reply.text} (model unavailable: {type(exc).__name__})"
+            return reply
+
+
+# groq first: sarvam-105b is a reasoning model and in this configuration it returns
+# its reasoning instead of the answer, which reads as the system prompt echoed back.
+AUTO_ORDER = ("groq", "sarvam")
 
 
 def build(kind: str, router: personas.Router | None = None):
+    """`auto` uses a hosted model when its key is present, and rules when none is.
+
+    Either way the reply says which one answered, so a page can never show a model's name
+    over text the rules wrote.
+    """
     if kind == "rules":
+        return RulesBrain(router)
+    if kind == "auto":
+        for provider in AUTO_ORDER:
+            key_name = LlmBrain.ENDPOINTS[provider][2]
+            if os.environ.get(key_name):
+                return LlmBrain(provider, router)
         return RulesBrain(router)
     return LlmBrain(kind, router)
