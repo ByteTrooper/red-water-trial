@@ -51,3 +51,21 @@ def test_make_check_is_the_gate_and_leaves_a_record():
     assert "team.cli check" in makefile, "make check must run the gate that writes a report"
     assert subprocess.run(["make", "-n", "check"], cwd=str(REPO), capture_output=True
                           ).returncode == 0
+
+
+def test_a_missing_package_names_the_extra_instead_of_a_traceback():
+    """A fresh clone without the dev extra should be told what to install."""
+    import sys
+
+    broken = [sys.executable, "-c", "import definitely_not_installed_module"]
+    result = selfcheck.run(Path("."), checks=(("test", broken),))
+    assert result["ok"] is False
+    first = result["results"][0]
+    assert "pip install -e" in first["hint"] or "install it" in first["hint"], first
+    assert first["tail"][0] == first["hint"]
+
+
+def test_the_dev_extra_is_named_for_ruff_and_pytest():
+    assert selfcheck._missing_extra("ModuleNotFoundError: No module named 'ruff'") \
+        .endswith('pip install -e ".[dev]"')
+    assert ".[stt]" in selfcheck._missing_extra("No module named 'faster_whisper'")

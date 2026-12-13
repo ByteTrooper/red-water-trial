@@ -46,6 +46,25 @@ def added_test_suppressions(workdir, files) -> list[str]:
                 found.append(f"{rel}: {line.strip()[:100]}")
     return found
 
+# what a missing import means for whoever is running the gate
+EXTRA_FOR = {"ruff": "dev", "pytest": "dev", "numpy": "dev", "httpx": "dev",
+             "fastapi": "server", "uvicorn": "server", "websockets": "server",
+             "faster_whisper": "stt", "piper": "tts", "jwt": "review"}
+
+
+def _missing_extra(output: str) -> str:
+    """Turn "No module named 'ruff'" into the line that fixes it."""
+    found = re.search(r"No module named '([A-Za-z0-9_.]+)'", output or "")
+    if not found:
+        return ""
+    module = found.group(1).split(".")[0]
+    extra = EXTRA_FOR.get(module)
+    if not extra:
+        return f"missing package '{module}': install it, or the extra that provides it"
+    return (f"missing package '{module}': this check needs the {extra} extra. "
+            f'Install it with: pip install -e ".[{extra}]"')
+
+
 def run(workdir: str | Path, checks=CHECKS, timeout: int = 900) -> dict:
     workdir = Path(workdir)
     results = []
@@ -65,11 +84,18 @@ def run(workdir: str | Path, checks=CHECKS, timeout: int = 900) -> dict:
         except subprocess.TimeoutExpired:
             passed, tail = False, [f"timed out after {timeout}s"]
         ok = ok and passed
+        hint = "" if passed else _missing_extra("\n".join(tail))
+        if hint:
+            # say which extra to install, so a fresh clone is not a traceback to read
+            tail = [hint] + tail
         results.append({"check": name, "passed": passed, "ms": round((time.time() - t0) * 1000),
-                        "tail": tail})
+                        "tail": tail, "hint": hint})
         if not passed:
             break
     summary = ", ".join(f"{r['check']}={'pass' if r['passed'] else 'FAIL'}" for r in results)
+    hints = [r["hint"] for r in results if r.get("hint")]
+    if hints:
+        summary = f"{summary} ({hints[0]})"
     return {"ok": ok, "summary": summary, "results": results, "at": time.time()}
 
 
