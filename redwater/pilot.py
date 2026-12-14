@@ -151,7 +151,9 @@ class Pilot:
                 h["Content-Security-Policy"] = self.policy
                 h["X-Content-Type-Options"] = "nosniff"
                 h["Referrer-Policy"] = "no-referrer"
-                h["Permissions-Policy"] = "camera=(), geolocation=(), microphone=(self)"
+                h["Permissions-Policy"] = (
+                    'camera=(self "https://*.loom.com"), geolocation=(), '
+                    'microphone=(self "https://*.loom.com")')
                 h["Cache-Control"] = "private, no-store"
             await send(message)
 
