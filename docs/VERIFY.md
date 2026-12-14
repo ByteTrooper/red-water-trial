@@ -9,6 +9,12 @@ Every claim in `evidence.md` names a log. This page names the command that produ
 | A noisy room does not stop it | `python -m redwater.replay --mode before` vs `--mode after` (`room_noise`) | `false_stops` above 0 in `after` |
 | A dropped socket keeps the utterance | *Reconnect test (10 drops)* in the page, then `curl -s localhost:8765/metrics/summary` | fewer than 10 of 10 restored |
 | It asks before acting, and can undo | `python -m evals.run` (`permission_flow`), `python scripts/smoke_ws.py` | a task written before approval, or undo that does not restore the list |
+| The approval question is written from the action, not by the model | `python -m pytest tests/test_approval_question.py -q` | a reply that claims an action the code did not propose is spoken, or the question names something else |
+| A proposal can be explained | `python -m pytest tests/test_approval_trail.py -q` | the action has no `source`, or the trail is lost by approve or undo |
+| Talking over it while it is still writing stops the answer and answers you | `python -m evals.run` (`talk_over_during_generation`), `python -m pytest tests/test_talk_over.py -q` | the stale answer is spoken, or the new sentence is ignored |
+| A turn only ends where it should | `python -m evals.run` (`endpoint_judgement`) | a turn ends on "remind me to", or never ends at all |
+| The two device rows, measured | `python scripts/measure_device.py --runs 10` | no numbers printed, or a missed wake |
+| What a hosted turn costs | `python scripts/cost_report.py --in-rate <in> --out-rate <out>` | it prints a number with no token rows behind it |
 | The microphone reaches the server at all | `./scripts/check_audio_path.sh`, then press *Start listening* and re-run it | `audio_frames` does not increase |
 | The whole protocol works over a socket | `python scripts/smoke_ws.py` | any assertion in the script |
 | A cut-in becomes a stop row and a reply becomes a response row | `python scripts/simulate_device.py` | no rows in the log it prints |
