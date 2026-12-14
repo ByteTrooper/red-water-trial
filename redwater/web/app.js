@@ -25,7 +25,9 @@ function notMeasured(id, key, why) {
   if (unit) unit.style.visibility = "hidden";     // a sentence is not a number in ms
   const last = state.lastVoice[key];
   cell.classList.add("na");
-  cell.textContent = last == null ? `n/a on ${why}` : `n/a on ${why} (last voice turn: ${last} ms)`;
+  // short enough for one line at the width the panel actually has; the reason is
+  // spelled out once under the table instead of three times inside it
+  cell.textContent = last == null ? `n/a (${why})` : `n/a (${why}) · last voice ${last} ms`;
 }
 
 function measured(id, key, value) {
@@ -112,7 +114,7 @@ function handle(ev) {
       if (ev.announced) log("sys", `switched to ${ev.soul}`);
       break;
     case "speak":
-      if (state.typedTurn) notMeasured("m-response", "response", "typed turns");
+      if (state.typedTurn) notMeasured("m-response", "response", "typed");
       if (ev.stream) speakStream(ev.text, ev);
       else speak(ev.text, ev);
       break;
@@ -123,7 +125,7 @@ function handle(ev) {
       audioEnd();
       break;
     case "stop":
-      if (state.typedTurn) notMeasured("m-stop", "stop", "typed cut-ins");
+      if (state.typedTurn) notMeasured("m-stop", "stop", "cut-in");
       stopSpeaking(ev);
       break;
     case "stopped":

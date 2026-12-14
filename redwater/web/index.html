@@ -57,10 +57,10 @@
       <tr><th>Reconnects</th><td id="m-rec">0 / 0</td><td class="unit">restored</td></tr>
       <tr><th>False wakes</th><td id="m-false">0 / 0</td><td class="unit">idle utterances</td></tr>
     </table>
-    <p class="hint">Numbers come from the browser clock: speech end to first sound out,
-    cut-in to speaker quiet. Response time needs you to speak, because it starts when your
-    speech ends; typed input has no speech end. The server records the same rows in
-    logs/metrics.jsonl.</p>
+    <p class="hint">n/a = nothing to measure: a typed turn has no speech end, and a typed
+    cut-in has no microphone clock. Otherwise the numbers come from the browser clock, speech
+    end to first sound out and cut-in to speaker quiet. The server records the same rows in
+    logs/metrics.jsonl, and the device rows in evidence.md carry the measured pair.</p>
   </section>
 
   <section class="panel wide">
