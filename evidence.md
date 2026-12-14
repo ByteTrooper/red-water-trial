@@ -187,7 +187,7 @@ asserted:
 git clone <repo> rwt && cd rwt
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev,server]"     # 12 s here, with pip's wheel cache warm
-make check                         # 22 s: lint, 356 tests, 12 evals
+make check                         # 22 s: lint, the whole suite, 12 evals
 teamctl demo                       # 30 s: one task lands, two are refused
 ```
 
