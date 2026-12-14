@@ -12,7 +12,30 @@ const state = {
   mode: "after", persona: "secretary", playing: false, speakStart: 0,
   lastSpeechEnd: 0, cutIn: 0, pendingAction: null,
   counts: { intHandled: 0, intTried: 0, recRestored: 0, recTried: 0, falseWakes: 0, idle: 0 },
+  typedTurn: false,
+  lastVoice: { response: null, stop: null },
 };
+
+// A typed turn has no speech end and a typed cut-in has no microphone clock, so those
+// two rows have nothing to measure. A dash there reads as unfinished, so the row says
+// why, and shows the last value a voice turn actually measured. Never a made-up number.
+function notMeasured(id, key, why) {
+  const cell = $(id);
+  const unit = $(id + "-unit");
+  if (unit) unit.style.visibility = "hidden";     // a sentence is not a number in ms
+  const last = state.lastVoice[key];
+  cell.classList.add("na");
+  cell.textContent = last == null ? `n/a on ${why}` : `n/a on ${why} (last voice turn: ${last} ms)`;
+}
+
+function measured(id, key, value) {
+  const cell = $(id);
+  const unit = $(id + "-unit");
+  if (unit) unit.style.visibility = "visible";
+  cell.classList.remove("na");
+  cell.textContent = value;
+  state.lastVoice[key] = value;
+}
 
 function log(kind, text) {
   const el = document.createElement("div");
@@ -89,6 +112,7 @@ function handle(ev) {
       if (ev.announced) log("sys", `switched to ${ev.soul}`);
       break;
     case "speak":
+      if (state.typedTurn) notMeasured("m-response", "response", "typed turns");
       if (ev.stream) speakStream(ev.text, ev);
       else speak(ev.text, ev);
       break;
@@ -99,17 +123,18 @@ function handle(ev) {
       audioEnd();
       break;
     case "stop":
+      if (state.typedTurn) notMeasured("m-stop", "stop", "typed cut-ins");
       stopSpeaking(ev);
       break;
     case "stopped":
-      $("m-stop").textContent = ev.stop_ms;
+      measured("m-stop", "stop", ev.stop_ms);
       state.counts.intTried += 1;
       state.counts.intHandled += 1;
       $("m-int").textContent = `${state.counts.intHandled} / ${state.counts.intTried}`;
       log("sys", `stopped in ${ev.stop_ms} ms`);
       break;
     case "response_measured":
-      $("m-response").textContent = ev.response_ms;
+      measured("m-response", "response", ev.response_ms);
       log("sys", `response ${ev.response_ms} ms`);
       break;
     case "tool_proposal":
@@ -357,6 +382,7 @@ async function startListening() {
       quiet += 1;
       if (quiet > 25 && !state.serverEndpoint) {  // ~800 ms of quiet closes the utterance
         speaking = false; quiet = 0;
+        state.typedTurn = false;
         send({ type: "speech_end", t: performance.now() });
       }
     }
@@ -434,8 +460,10 @@ $("btn-heard").onclick = runHeardTest;
 $("btn-clear").onclick = () => {
   state.counts = { intHandled: 0, intTried: 0, recRestored: 0, recTried: 0, falseWakes: 0, idle: 0 };
   ["m-int", "m-rec", "m-false"].forEach((id) => ($(id).textContent = "0 / 0"));
-  $("m-response").textContent = "-";
-  $("m-stop").textContent = "-";
+  ["m-response", "m-stop"].forEach((id) => {
+    $(id).classList.remove("na"); $(id).textContent = "-";
+    const unit = $(id + "-unit"); if (unit) unit.style.visibility = "visible";
+  });
 };
 $("btn-export").onclick = async () => {
   const rows = await (await fetch("/metrics/raw")).json();
@@ -499,6 +527,7 @@ document.querySelectorAll(".chip").forEach((chip) => {
 $("btn-send").onclick = () => {
   const v = $("text-in").value.trim();
   if (!v) return;
+  state.typedTurn = true;
   send({ type: "text", text: v });
   $("text-in").value = "";
 };
