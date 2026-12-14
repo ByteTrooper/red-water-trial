@@ -47,6 +47,53 @@ The trial itself spent no money: every run in `logs/` used the stub, an existing
 The adapter is tested against a local server that speaks the same JSON, so the wiring is
 verified even though no key was used.
 
+## What one meeting costs
+
+Two configurations, and the difference is the whole point.
+
+**Keyless, which is what the demo runs** (local recognition, rules brain, the browser's own
+voice): no tokens and no billed characters, so zero marginal cost per meeting. The server time
+is the only cost, and the free Render plan is where the demo runs.
+
+**Hosted** (a hosted brain and a hosted voice): no hosted meeting has been logged yet, so this
+is arithmetic with the volumes measured and the prices left as inputs. Inventing a rupee figure
+would be the one number in this repo that nobody could check.
+
+Prompt sizes, measured on the code rather than estimated (`redwater/brain.py`):
+
+| Part | Characters |
+| --- | --- |
+| Persona system prompt plus the `GROUND` rules | 1,709 |
+| A full-meeting user prompt: 12 turns capped at 2,000 characters of transcript, 8 recent lines, rolling memory, facts, rule-extracted notes, instruction | 4,000 |
+| Total per turn | 5,709, about 1,427 tokens at 4 characters per token |
+
+Four characters per token is an approximation, not a measurement; the provider's own usage block
+is the real count, and `redwater/brain.py` records it when a hosted call returns one. Replies are
+capped at 120 tokens (400 for the PM), and a hosted voice request is truncated to 480 characters
+per reply (`redwater/tts.py`).
+
+For a 30-minute meeting with 40 turns:
+
+- input tokens: 40 x 1,427 = 57,080, so 0.0571 million
+- output tokens: 40 x 120 = 4,800, so 0.0048 million
+- speech characters: 40 x 480 = 19,200, so 1.92 units of ten thousand
+
+Cost = 0.0571 x P_in + 0.0048 x P_out + 1.92 x P_10k
+
+where `P_in` and `P_out` are rupees per million tokens and `P_10k` is rupees per 10,000
+characters. The repo has no price for the hosted brain (Groq `gpt-oss-120b` or Sarvam
+`sarvam-105b`), for Deepgram, for Sarvam `bulbul:v3` or for ElevenLabs, so the formula is as far
+as this can honestly go. The only token price in the repo is Muse Ember's, in the table above,
+and that is the team-worker adapter rather than the voice brain.
+
+Recognition is billed by audio minute, not by token: a 30-minute meeting sends at most 30 audio
+minutes, and only the speech that was detected. Local `tiny.en` costs nothing.
+
+To turn the formula into a figure: log one hosted meeting, then
+`python scripts/cost_report.py --log logs/metrics.jsonl --in-rate <P_in> --out-rate <P_out>`,
+and put the result in `evidence.md` with the rate card beside it. Until that exists, the answer
+to "what does a meeting cost" is: nothing on the demo, and one formula away on the hosted one.
+
 ## Not used, and why
 
 - **A hosted agent framework** (LangGraph, CrewAI): the trial scores whether the

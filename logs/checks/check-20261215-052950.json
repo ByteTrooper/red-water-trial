@@ -1,0 +1,49 @@
+{
+  "ok": true,
+  "summary": "lint=pass, test=pass, evals=pass",
+  "results": [
+    {
+      "check": "lint",
+      "passed": true,
+      "ms": 41,
+      "tail": [
+        "All checks passed!"
+      ],
+      "hint": ""
+    },
+    {
+      "check": "test",
+      "passed": true,
+      "ms": 23194,
+      "tail": [
+        "........................................................................ [ 20%]",
+        "........................................................................ [ 40%]",
+        "........................................................................ [ 60%]",
+        "........................................................................ [ 80%]",
+        ".....................................................................    [100%]"
+      ],
+      "hint": ""
+    },
+    {
+      "check": "evals",
+      "passed": true,
+      "ms": 235,
+      "tail": [
+        "off_name_false_wakes            0.0%   == 0%      pass  0/32 off-name lines woke it",
+        "mention_false_wakes             0.0%   == 0%      pass  0/20 mentions woke it",
+        "persona_routing               100.0%   >= 80%     pass  all cases routed as labelled",
+        "interruptions_carry_on        100.0%   >= 90%     pass  20/20 carried on, median detect 40 ms",
+        "reconnects_restored           100.0%   == 100%    pass  10/10 kept the utterance",
+        "summary_extraction            100.0%   == 100%    pass  decision=ok, action=ok, question=ok",
+        "permission_flow               100.0%   == 100%    pass  proposed=True wrote_on_approve=True undo_restored=True",
+        "intent_and_arguments          100.0%   >= 80%     pass  intent 15/15, arguments 8/8",
+        "talk_over_during_generation    100.0%   == 100%    pass  5/5 cut-ins dropped the stale answer, stopped, and answered",
+        "endpoint_judgement            100.0%   == 100%    pass  every labelled tail judged as labelled",
+        "",
+        "all evals pass in 0.16s -> /tmp/eval-log-lc7be0fu/evals-20261215-052950.json"
+      ],
+      "hint": ""
+    }
+  ],
+  "at": 1797292790.3050888
+}
