@@ -11,7 +11,7 @@ import threading
 import time
 from pathlib import Path
 
-from team.board import BLOCKED, DONE, DOING, REVIEW, TODO, Board
+from team.board import BLOCKED, DONE, REVIEW, TODO, Board
 
 
 def _board(tmp_path: Path) -> Board:
