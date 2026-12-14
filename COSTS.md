@@ -8,7 +8,7 @@ at the time of the trial; nothing here was bought for the trial.
 | Tool / API | Plan | What I used it for | Rough cost |
 | --- | --- | --- | --- |
 | Claude (Claude Code) | Max plan, already paid for | the agent-team worker behind the `cli` adapter, and the pair-programmer for this repo | 0 extra (existing subscription) |
-| GitHub | Free | private repo, history, review | $0 |
+| GitHub | Free | public repo, history, review | $0 |
 
 ## Cost-efficient plans
 
