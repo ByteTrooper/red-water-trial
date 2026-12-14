@@ -151,9 +151,11 @@ class Pilot:
                 h["Content-Security-Policy"] = self.policy
                 h["X-Content-Type-Options"] = "nosniff"
                 h["Referrer-Policy"] = "no-referrer"
-                h["Permissions-Policy"] = (
-                    'camera=(self "https://*.loom.com"), geolocation=(), '
-                    'microphone=(self "https://*.loom.com")')
+                # Loom's extension injects its camera and microphone frame from
+                # chrome-extension://, an origin no narrower allowlist can name, so both
+                # devices are open to every origin while this demo is being recorded.
+                # Geolocation stays closed, and the CSP and other headers are untouched.
+                h["Permissions-Policy"] = "camera=*, geolocation=(), microphone=*"
                 h["Cache-Control"] = "private, no-store"
             await send(message)
 
