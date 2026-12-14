@@ -10,11 +10,12 @@ import argparse
 import json
 import os
 import sys
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from redwater.brain import RulesBrain
+from redwater.brain import Reply, RulesBrain
 from redwater.config import Config
 from redwater.metrics import Metrics
 from redwater.personas import PM, SECRETARY, Router
@@ -209,9 +210,88 @@ def eval_intent_replies() -> EvalResult:
     return EvalResult("intent_and_arguments", pct, "%", ">= 80%", pct >= 80, detail)
 
 
+class _SlowBrain:
+    """A brain that blocks until the test lets it go, so "thinking" is a real window."""
+
+    def __init__(self, base):
+        self.base = base
+        self.started = threading.Event()
+        self.release = threading.Event()
+        self.calls = 0
+
+    def __getattr__(self, name):
+        return getattr(self.base, name)
+
+    def respond(self, instruction, summary=None):
+        self.calls += 1
+        if self.calls == 1:
+            self.started.set()
+            self.release.wait(10)
+            return Reply("The stale answer that must never be spoken.", SECRETARY)
+        return self.base.respond(instruction, summary)
+
+
+def eval_talk_over_during_generation(tries: int = 5) -> EvalResult:
+    """Talking over the device while it composes must drop the stale answer, not speak it."""
+    ok = 0
+    for _ in range(tries):
+        cfg = eval_cfg()
+        brain = _SlowBrain(RulesBrain())
+        session = Session(cfg, brain=brain, metrics=Metrics(cfg.log_path), mode="after")
+        first: list[dict] = []
+        worker = threading.Thread(target=lambda: first.extend(
+            session.on_transcript("Red Water, summarise the meeting")))
+        worker.start()
+        if not brain.started.wait(5):
+            continue
+        try:
+            second = session.on_transcript("what about the budget instead?")
+        finally:
+            brain.release.set()
+            worker.join(10)
+        dropped = not any(e.get("type") == "speak" for e in first)
+        answered = any(e.get("type") == "speak" for e in second)
+        stopped = any(e.get("type") == "stop" for e in second)
+        ok += 1 if (dropped and answered and stopped) else 0
+    pct = round(100 * ok / tries, 1)
+    return EvalResult("talk_over_during_generation", pct, "%", "== 100%", ok == tries,
+                      f"{ok}/{tries} cut-ins dropped the stale answer, stopped, and answered")
+
+
+# (transcript, should the turn end here) - the judgement the endpoint window rests on
+ENDPOINT_CASES = [
+    ("what did we decide", True),
+    ("who owns the deck", True),
+    ("remind me to", False),
+    ("the follow up goes to Ana and", False),
+    ("can you pass me the", False),
+    ("note that the budget moved to", False),
+    ("the follow up goes to Ana two", False),
+    ("Red Water", False),
+    ("", False),
+    ("summarise the last ten minutes", True),
+]
+
+
+def eval_endpoint_judgement() -> EvalResult:
+    from redwater.endpoint import looks_complete
+
+    hits = 0
+    misses = []
+    for text, want in ENDPOINT_CASES:
+        got = looks_complete(text, wake_phrase="red water")
+        if got == want:
+            hits += 1
+        else:
+            misses.append(f"{text!r} -> {got}, wanted {want}")
+    pct = round(100 * hits / len(ENDPOINT_CASES), 1)
+    return EvalResult("endpoint_judgement", pct, "%", "== 100%", hits == len(ENDPOINT_CASES),
+                      "; ".join(misses) or "every labelled tail judged as labelled")
+
+
 EVALS = (eval_wake_precision, eval_persona_routing, eval_interruptions, eval_reconnects,
-         eval_summary, eval_permission_flow,
-         eval_intent_replies)
+         eval_summary, eval_permission_flow, eval_intent_replies,
+         eval_talk_over_during_generation, eval_endpoint_judgement)
 
 
 def main(argv=None) -> int:

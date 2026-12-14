@@ -1,6 +1,6 @@
 # The evals
 
-Seven checks with thresholds, in `evals/run.py`. They run offline in well under a second,
+Nine checks with thresholds, in `evals/run.py`. They run offline in well under a second,
 which is why `make check` can afford to run them on every change.
 
 | Eval | Threshold | What breaking it would look like |
@@ -12,6 +12,8 @@ which is why `make check` can afford to run them on every change.
 | `summary_extraction` | 100% of decision, action, open question | a summary that misses the decision is worse than none |
 | `permission_flow` | 100% of propose, approve, undo | something gets written before a person says yes |
 | `intent_and_arguments` | at least 80% of 15 instructions, with the right title and owner | a tool call that fires with the wrong argument |
+| `talk_over_during_generation` | 100% of 5 cut-ins while the reply is being written | the stale answer is spoken over the person who interrupted |
+| `endpoint_judgement` | 100% of 10 labelled sentence tails | a turn ends on "remind me to", or never ends at all |
 
 Each eval writes its own log under `logs/evals/`, separate from the device log, because
 test data must never be mistaken for a measurement.
