@@ -47,7 +47,7 @@ the one row still honestly empty.
 | Time to first playable reply audio (Sarvam `bulbul:v3`, one sentence) | s | 2.67 REST, whole clip in hand | 0.97 streaming, first chunk | API, 3 runs each | `logs/tts-streaming.json` |
 | Same, on `bulbul:v4-flash` with a voice it accepts | s | 2.43 REST | 0.82 streaming | API, 3 runs each | `logs/tts-streaming-v4flash.json` |
 | Local speech recognition accuracy on a clean recording | % of words | - | 100% | harness | same |
-| Wake precision (called vs not called) | % of 12 utterances | - | 100% (0 false wakes, 6/6 recognised) | harness | `logs/evals/evals-*.json` |
+| Wake precision (called vs not called) | % of 20 utterances | - | 100% (0 false wakes, 6/6 recognised) | harness | `logs/evals/evals-*.json` |
 | Persona routing accuracy | % of 10 cases | - | 100% | harness | same |
 | Summary extraction (decision, action, open question) | % of 3 | - | 100% | harness | same |
 | Permission flow (propose, approve, undo restores) | % of 3 steps | - | 100% | harness | same |
@@ -117,8 +117,10 @@ up", not "how it sounds on the device".
 | Same, no echo cancelling, echo 6 dB below the user | 6/9 false stops, 3/9 talk-over stops | |
 | User's words after cancelling, echo as loud as the user | 9.4% word error (34.4% on the raw mic) | 10 clips |
 
-Known gaps: a near-miss such as "fed water" still wakes it (one edit from the phrase),
-and the first reply in a new room is the weak spot for the echo canceller.
+Near-misses such as "fed water", "red waiter" and "red later" are rejected, and the wake set
+scores 30/30 calls, 0 of 32 off-name lines and 0 of 20 mentions. The gap that remains is a real
+room: the 0 of 672 above is synthetic room-talk, not a microphone in a noisy office. The first
+reply in a new room is the weak spot for the echo canceller.
 
 ## Where the latency actually goes
 
@@ -184,10 +186,16 @@ asserted:
 ```bash
 git clone <repo> rwt && cd rwt
 python3 -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev,server]"     # 6.5 s here, with pip's wheel cache warm
-make check                         # 8.0 s: lint, the test suite, 6 evals
-teamctl demo                       # 10.6 s: one task lands, two are refused
+pip install -e ".[dev,server]"     # 12 s here, with pip's wheel cache warm
+make check                         # 22 s: lint, 356 tests, 12 evals
+teamctl demo                       # 30 s: one task lands, two are refused
 ```
+
+Re-measured on 15 Dec on nl-lt-113 (Python 3.10.12), from a fresh clone: 12 s, 22 s and 30 s,
+70 s for the three commands together. The block used to say 6.5 s, 8.0 s and 10.6 s, taken when
+the suite was smaller and there were six evals; the old figures are replaced rather than kept
+beside the new ones, because both sets were measured the same way and quoting the better one
+would be a choice about which day to believe.
 
 The install line is the one that mattered: without the optional speech extra the page
 still opens and can be typed into, but the microphone will not be understood. That was a

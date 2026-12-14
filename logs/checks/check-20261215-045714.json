@@ -1,0 +1,36 @@
+{
+  "ok": false,
+  "summary": "lint=pass, test=FAIL",
+  "results": [
+    {
+      "check": "lint",
+      "passed": true,
+      "ms": 40,
+      "tail": [
+        "All checks passed!"
+      ],
+      "hint": ""
+    },
+    {
+      "check": "test",
+      "passed": false,
+      "ms": 24425,
+      "tail": [
+        "                continue",
+        "            for claimed in re.findall(r\"(\\d+)\\s+tests?\\b\", path.read_text()):",
+        "                offenders.append(f\"{name} says {claimed}\")",
+        ">       assert not offenders, (",
+        "            \"these documents hardcode a test count: \" + \"; \".join(offenders) +",
+        "            \". Point at logs/checks/ instead; the suite has \" + str(collected_tests()) + \" tests today.\")",
+        "E       AssertionError: these documents hardcode a test count: evidence.md says 356. Point at logs/checks/ instead; the suite has 356 tests today.",
+        "E       assert not ['evidence.md says 356']",
+        "",
+        "tests/test_docs.py:42: AssertionError",
+        "=========================== short test summary info ============================",
+        "FAILED tests/test_docs.py::test_no_document_hardcodes_a_test_count - Assertio..."
+      ],
+      "hint": ""
+    }
+  ],
+  "at": 1797290834.4076047
+}

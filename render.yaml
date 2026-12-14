@@ -1,7 +1,7 @@
 # The hosted demo: the showcase and the voice socket, behind one shared login.
 #
 # Deploy with Render's Blueprint flow (New > Blueprint, pick this repo and the
-# pilot-preview branch) or copy these settings into a Web Service by hand.
+# demo-live branch) or copy these settings into a Web Service by hand.
 # docs/DEPLOY-RUNBOOK.md is the full story, including what the login is not.
 #
 # The password is never in this file. Both credential variables are `sync: false`,

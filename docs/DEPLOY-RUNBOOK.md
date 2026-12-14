@@ -12,11 +12,16 @@ identity per reviewer); it is the smaller thing you can hand out in a message.
 | URL | <https://redwater-demo.onrender.com> |
 | Host | Render, free web service, region Singapore (Southeast Asia) |
 | Service | `redwater-demo`, `srv-dcf24a56e07s73ba0eig`, from Blueprint `exs-dcf23qc0916s739kh3c0` |
-| Repo / branch | `ByteTrooper/red-water-trial`, `pilot-preview` |
-| Running commit | `ef5746f` (deployed 13 Dec 2026, 10:13 IST) |
+| Repo / branch | `ByteTrooper/red-water-trial`, `demo-live` (both services in `render.yaml`) |
+| Running commit | `96cb680` on `redwater-hosted`, as the page reports it (deployed 13 Dec 2026, 22:52 IST); `autoDeploy` is `false` on both services, so a new deploy is a manual trigger |
 | Start command | `python -m redwater.demo --site showcase` |
 | Runtime | CPython 3.12 from `.python-version`; pip installs fastapi, uvicorn and faster-whisper with no compiler |
 | Login | one shared user and password, in the vault as "Red Water demo login" |
+
+On 15 Dec, `redwater-demo.onrender.com` did not answer at all (no response to `/health`) while
+`redwater-hosted.onrender.com` answered `200 {"status":"ok"}` and its page reported revision
+`96cb680`. The checks below were run on 13 Dec against the service that was live then, and are
+kept as that record rather than re-dated.
 
 ### Verified on the live service
 
@@ -86,7 +91,7 @@ recogniser's wheels are the part that would break there.
 Blueprint (what `render.yaml` is for):
 
 1. Render dashboard, New, Blueprint, pick `ByteTrooper/red-water-trial`, branch
-   `pilot-preview`.
+   `demo-live`.
 2. Render reads `render.yaml` and asks for `REDWATER_DEMO_USER` and
    `REDWATER_DEMO_PASSWORD`. The password comes from the vault entry, typed into the
    dashboard, and nowhere else.
@@ -134,7 +139,7 @@ free tier does it); it is not set up here.
   Nothing in git changes.
 * To take the demo down entirely: Render, Settings, Suspend service (or delete it).
   The URL stops answering; the repo is untouched.
-* If a bad commit is on `pilot-preview`: `git revert <sha>` and push. `autoDeploy` is
+* If a bad commit is on `demo-live`: `git revert <sha>` and push. `autoDeploy` is
   off, so nothing ships until someone deploys it.
 
 ## What this login is not

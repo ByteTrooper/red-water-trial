@@ -1,6 +1,6 @@
 # The evals
 
-Nine checks with thresholds, in `evals/run.py`. They run offline in well under a second,
+Twelve checks with thresholds, in `evals/run.py`. They run offline in well under a second,
 which is why `make check` can afford to run them on every change.
 
 | Eval | Threshold | What breaking it would look like |
