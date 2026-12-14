@@ -88,6 +88,10 @@ class Session:
         self._t_first_audio: float | None = None
         self._idle_utterances = 0
         self._false_wakes = 0
+        # A button press is an explicit call, so it licenses the next sentence on its own.
+        # One shot: spent by the turn it opens, and the ambient rule that a later sentence
+        # must say the name is untouched.
+        self._called = False
         self._last_stop_ms: float | None = None
         self._resume_point: str | None = None
 
@@ -96,6 +100,7 @@ class Session:
         if self.state in (SPEAKING, THINKING):
             return [self._ev("stop", reason="button", t_ms=t_ms)]
         self.state = LISTENING
+        self._called = True
         return [self._ev("wake", reason="button", t_ms=t_ms)]
 
     def on_transcript(self, text: str, t_ms: float = 0.0, final: bool = True,
@@ -124,6 +129,7 @@ class Session:
             # reviewer has no microphone.
             self._think_gen += 1
             self.state = INTERRUPTED
+            self._called = False
             out = [self._ev("stop", reason="cut_in_speaking", text=text, t_ms=t_ms)]
             if final and call and call[0]:
                 self.brain.observe(speaker, call[0], t_ms)
@@ -159,6 +165,11 @@ class Session:
             self.brain.observe(speaker, context, t_ms)
         if self.state == IDLE:
             if not call:
+                if self._called:
+                    self._called = False
+                    self.state = LISTENING
+                    return ([self._ev("wake", reason="button", t_ms=t_ms)]
+                            + self._think(instruction, t_ms))
                 self._idle_utterances += 1
                 return [self._ev("ignored", reason="not called", text=text, t_ms=t_ms)]
             self.state = LISTENING
@@ -175,7 +186,11 @@ class Session:
         if not call and not continuing:
             # one wake does not license every later sentence in the room: a new turn has to
             # say the name again. A cut-in is the exception, because that continuation is
-            # the same exchange.
+            # the same exchange, and so is a button press, which is a call the person made
+            # on purpose - spent here, on this one sentence.
+            if self._called:
+                self._called = False
+                return self._think(instruction, t_ms)
             self.state = IDLE
             self._idle_utterances += 1
             return [self._ev("ignored", reason="not called", text=text, t_ms=t_ms)]

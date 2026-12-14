@@ -38,6 +38,22 @@ def test_button_also_wakes_it(session):
     assert types(out) == ["wake"]
 
 
+def test_a_button_press_licenses_the_next_sentence(session):
+    """The button is the call, so the sentence after it does not have to say the name."""
+    assert types(session.on_button()) == ["wake"]
+    out = session.on_transcript("what did we decide?")
+    assert "thinking" in types(out) and "ignored" not in types(out)
+
+
+def test_the_button_licence_is_spent_after_one_sentence(session):
+    session.on_button()
+    session.on_transcript("what did we decide?")
+    session.on_speech_done()
+    out = session.on_transcript("and one more thing")
+    assert types(out) == ["ignored"], "one wake does not license the next turn too"
+    assert session._idle_utterances == 1
+
+
 def test_cut_in_stops_and_then_carries_on(session):
     session.on_transcript("Red Water, summarise the meeting")
     assert session.state == SPEAKING
