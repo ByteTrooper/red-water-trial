@@ -68,3 +68,18 @@ def test_the_documents_the_brief_asks_for_are_all_here():
     }
     for name, why in required.items():
         assert (REPO / name).exists(), f"{name} is missing ({why})"
+
+
+def test_a_document_that_names_a_file_is_naming_one_that_exists():
+    """`docs/NEXT-TWO-WEEKS.md` pointed at `docs/TEAM.md`, which has never existed.
+
+    A reviewer who follows a reference into nothing stops trusting the rest of the page,
+    and it costs one glob to check.
+    """
+    named = re.compile(r"`(docs/[A-Za-z0-9_.-]+\.md)`")
+    missing = []
+    for path in sorted(REPO.glob("docs/*.md")) + [REPO / "README.md", REPO / "evidence.md"]:
+        for name in named.findall(path.read_text()):
+            if not (REPO / name).exists():
+                missing.append(f"{path.relative_to(REPO)} -> {name}")
+    assert not missing, missing

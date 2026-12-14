@@ -16,7 +16,7 @@ input wherever no file in the repo prices it, and it says so rather than guessin
 | Echo cancelling and cut-in detection | `redwater/aec.py` (partitioned-block NLMS, linear only), `redwater/bargein.py` | Measured on synthetic rooms: 0 of 9 false stops with echo 6 dB below the user, 4 of 9 when the echo is as loud as the user |
 | Recognition | `redwater/stt.py`: `faster-whisper tiny.en`, plus a sherpa streaming adapter | `tiny.en` on clean audio: 6.461% word error. The streaming model scores 27.0% and is not the default |
 | Voices and brains | `redwater/tts.py`, `redwater/brain.py` | Local, browser, Sarvam and ElevenLabs voices; rules, local and hosted brains; switchable per connection |
-| The agent team | `team/`, `docs/TEAM.md` | Board with scoped leases, worktrees, a self-check gate that refuses a silenced test, an overnight runner, a morning review |
+| The agent team | `team/`, and the `teamctl` section of `README.md` | Board with scoped leases, worktrees, a self-check gate that refuses a silenced test, an overnight runner, a morning review |
 | The numbers | `evidence.md`, `docs/EVALS.md`, `docs/VERIFY.md` | Each with the log that produced it and the method beside it. Loopback, browser and device rows are kept apart and never averaged |
 
 ## What is a stub, or missing
