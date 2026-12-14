@@ -6,6 +6,9 @@ which is why `make check` can afford to run them on every change.
 | Eval | Threshold | What breaking it would look like |
 | --- | --- | --- |
 | `wake_precision` | 100% of 20 utterances: 14 idle lines and 6 wake lines | it answers to room chatter, or misses its own name |
+| `wake_set_recall` | at least 95% of 30 ways of being called | a greeting in front of the name is ignored, which is how "morning red water" and "Red Water?" were missed |
+| `off_name_false_wakes` | 0 of 32 room lines that never say the name | it answers the meeting instead of being called |
+| `mention_false_wakes` | 0 of 20 lines with the name inside somebody else's sentence | a sentence about the device is answered as a sentence to it |
 | `persona_routing` | at least 80% of 10 labelled requests | the PM soul answers a question that wanted a one-liner |
 | `interruptions_carry_on` | at least 90% of 20 cut-ins | a cut-in leaves the conversation dead |
 | `reconnects_restored` | 100% of 10 drops | the user has to repeat themselves |
@@ -23,6 +26,12 @@ measures the first false wake and then nothing, because the device is already aw
 rest of the lines are ignored for a different reason, which is how eight sentences that name
 the device stayed in the clean column for a day. Eight of the fourteen idle lines now mention
 the device inside somebody else's sentence, which is the shape that used to wake it.
+
+`wake_set_recall`, `off_name_false_wakes` and `mention_false_wakes` score the same
+`evals/wake_set.py` in three classes, one fresh session per line, because the three fail
+for different reasons and averaging them hides which one broke. They are text, not audio:
+the gate decides on the transcript, so the transcript is what is scored. Recognition is
+measured separately by `scripts/measure_stt.py`, and the two are never averaged.
 
 ## Adding one
 

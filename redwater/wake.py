@@ -45,6 +45,10 @@ HEARD_AS = {
     "redwater": {"readwater", "reddwater", "redwader", "redwaters", "redwatter"},
     "ok": {"okay"}, "hey": {"hay"}, "hi": {"high"},
 }
+# what may sit in front of the name and still leave a call: a greeting or a filler,
+# never a clause
+LEAD_IN = (r"(?:hey|hi|hello|ok|okay|so|and|well|right|now|morning|afternoon|evening|"
+           r"oi|yo|um|er|ah)")
 REQUEST = re.compile(
     r"^(?:what|when|how|where|who|why|did|are|can|could|would|please|stop|start|pause|"
     r"set|show|give|tell|list|recap|summari[sz]e|remind|follow|undo|mark)\b", re.I)
@@ -96,7 +100,11 @@ class WakeGate:
                 if sum(_dist(w, p) for w, p in zip(words[i:i + count], phrase)) > self.max_edits:
                     continue
                 before = transcript[:token.start()]
-                before = re.sub(r"\b(?:hey|hi|hello|ok|okay)[, ]*$", "", before, flags=re.I)
+                # A greeting or a filler in front of the name is still a call: people say
+                # "so, red water" and "morning red water" as readily as "hey red water".
+                # The list stays closed, because a name with real words in front of it is
+                # somebody talking about the device, not to it.
+                before = re.sub(rf"\b{LEAD_IN}[, ]*$", "", before, flags=re.I)
                 tail = transcript[last.end():]
                 # "Red Water's notes" is the name used as a possessive, not a call.
                 if re.match(r"['\u2019]s?\b", tail):
@@ -108,6 +116,10 @@ class WakeGate:
                     before = ""
                 lead_text = before.strip()
                 rest = tail.strip(" ,.:;-")
+                # "Red Water?" is a call: a bare question mark after the name is punctuation,
+                # not an instruction the gate can insist on. The instruction itself keeps its
+                # punctuation, because the brain reads the sentence it was given.
+                bare = rest.strip("?!")
                 if lead_text and before.rstrip()[-1] not in ".?!,;:":
                     continue
                 # The name with nothing after it, at the end of somebody's sentence, is a
@@ -117,7 +129,7 @@ class WakeGate:
                     continue
                 # No comma after the name means the words after it have to be a request,
                 # otherwise it is a sentence about the device rather than one to it.
-                if (rest and not re.match(r"^[,:;-]", tail.strip())
+                if (bare and not re.match(r"^[,:;-]", tail.strip())
                         and not (REQUEST.match(rest) or IMPERATIVE.match(rest))):
                     continue
                 return lead_text.strip(" ,:;-"), rest

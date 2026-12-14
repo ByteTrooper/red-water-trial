@@ -94,6 +94,33 @@ def eval_wake_precision() -> EvalResult:
                       f"{woke}/{len(WAKE_UTTERANCES)} wake lines recognised")
 
 
+def eval_wake_set_recall() -> EvalResult:
+    """The wake set, scored on its own: thirty ways of being called, each in a fresh session."""
+    from evals.wake_set import WAKE, score
+
+    t = score(WAKE)
+    return EvalResult("wake_set_recall", t.rate, "%", ">= 95%", t.rate >= 95.0,
+                      f"{t.woke}/{t.clips} calls woke it")
+
+
+def eval_off_name_false_wakes() -> EvalResult:
+    """Room talk that never says the name. Any wake here breaks the product's promise."""
+    from evals.wake_set import OFF_NAME, score
+
+    t = score(OFF_NAME)
+    return EvalResult("off_name_false_wakes", t.rate, "%", "== 0%", t.woke == 0,
+                      f"{t.woke}/{t.clips} off-name lines woke it")
+
+
+def eval_mention_false_wakes() -> EvalResult:
+    """The name inside somebody else's sentence, which is the class that broke once."""
+    from evals.wake_set import MENTION, score
+
+    t = score(MENTION)
+    return EvalResult("mention_false_wakes", t.rate, "%", "== 0%", t.woke == 0,
+                      f"{t.woke}/{t.clips} mentions woke it")
+
+
 def eval_persona_routing() -> EvalResult:
     r = Router()
     hits = 0
@@ -289,7 +316,8 @@ def eval_endpoint_judgement() -> EvalResult:
                       "; ".join(misses) or "every labelled tail judged as labelled")
 
 
-EVALS = (eval_wake_precision, eval_persona_routing, eval_interruptions, eval_reconnects,
+EVALS = (eval_wake_precision, eval_wake_set_recall, eval_off_name_false_wakes,
+         eval_mention_false_wakes, eval_persona_routing, eval_interruptions, eval_reconnects,
          eval_summary, eval_permission_flow, eval_intent_replies,
          eval_talk_over_during_generation, eval_endpoint_judgement)
 
