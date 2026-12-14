@@ -397,6 +397,13 @@ detector, the recogniser or the voice, so the honest expectation was that these 
 move, and they did not beyond 15 ms. The first turn in each run carries the model load (1240.7 ms
 before, 956.3 ms after) and is excluded from the median by using ten turns.
 
+Re-measured with the tip that adds the typed cut-in and the button licence (15 Dec), same
+method, same machine, ten runs each: response **365.4 ms** before and **356.8 ms** after, stop
+**67.1 ms** on both sides. The first turn in each run again carries the model load (1204.8 ms
+before, 1181.5 ms after) and is excluded by taking the median of ten. The client-side stop from
+the same run, cut-in to the page reporting quiet, is 407.4 ms before and 404.9 ms after; that
+figure includes the speaker drain and is not the same measurement as the 67 ms row.
+
 What this does **not** replace: the browser row below. That one is 1593.7 ms because it includes
 the page's own endpointer window (about 580 ms at 18 frames), a round trip to Sarvam's voice (about
 800 ms) and the page's playback start. A loopback client that declares the end of speech itself and

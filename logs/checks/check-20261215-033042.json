@@ -1,0 +1,49 @@
+{
+  "ok": true,
+  "summary": "lint=pass, test=pass, evals=pass",
+  "results": [
+    {
+      "check": "lint",
+      "passed": true,
+      "ms": 30,
+      "tail": [
+        "All checks passed!"
+      ],
+      "hint": ""
+    },
+    {
+      "check": "test",
+      "passed": true,
+      "ms": 22705,
+      "tail": [
+        "........................................................................ [ 22%]",
+        "........................................................................ [ 45%]",
+        "........................................................................ [ 68%]",
+        "........................................................................ [ 91%]",
+        "............................                                             [100%]"
+      ],
+      "hint": ""
+    },
+    {
+      "check": "evals",
+      "passed": true,
+      "ms": 229,
+      "tail": [
+        "eval                           value  threshold  result",
+        "wake_precision                100.0%   == 100%    pass  0 false wakes on 14 idle lines, 6/6 wake lines recognised",
+        "persona_routing               100.0%   >= 80%     pass  all cases routed as labelled",
+        "interruptions_carry_on        100.0%   >= 90%     pass  20/20 carried on, median detect 40 ms",
+        "reconnects_restored           100.0%   == 100%    pass  10/10 kept the utterance",
+        "summary_extraction            100.0%   == 100%    pass  decision=ok, action=ok, question=ok",
+        "permission_flow               100.0%   == 100%    pass  proposed=True wrote_on_approve=True undo_restored=True",
+        "intent_and_arguments          100.0%   >= 80%     pass  intent 15/15, arguments 8/8",
+        "talk_over_during_generation    100.0%   == 100%    pass  5/5 cut-ins dropped the stale answer, stopped, and answered",
+        "endpoint_judgement            100.0%   == 100%    pass  every labelled tail judged as labelled",
+        "",
+        "all evals pass in 0.15s -> /tmp/eval-log-1ge909dh/evals-20261215-033042.json"
+      ],
+      "hint": ""
+    }
+  ],
+  "at": 1797285642.1829078
+}

@@ -61,6 +61,22 @@
     cut-in has no microphone clock. Otherwise the numbers come from the browser clock, speech
     end to first sound out and cut-in to speaker quiet. The server records the same rows in
     logs/metrics.jsonl, and the device rows in evidence.md carry the measured pair.</p>
+
+    <h3 class="sub-head">Measured on a machine, not in this browser</h3>
+    <table class="metrics small">
+      <tr><th>Reply ready, loopback</th><td>357</td><td class="unit">ms</td></tr>
+      <tr><th>End to end in a browser</th><td>1594</td><td class="unit">ms</td></tr>
+      <tr><th>Stop, server-side</th><td>67</td><td class="unit">ms</td></tr>
+    </table>
+    <p class="hint">357 ms is the reply being ready: recorded audio sent from a loopback
+    client, so there is no microphone and no speaker, and the page's endpointer window, the
+    voice synthesis and the playback start are all outside it (365 ms before tonight's
+    changes). 1594 ms is the same turn through headless Chrome with the Sarvam voice, which is
+    what a person actually feels: it adds the endpointer window (~580 ms), the voice (~800 ms)
+    and playback start. 67 ms is the server seeing the voice start until the page says it
+    stopped playing; the speaker's buffer drain is outside it and comes to about 405 ms from
+    the cut-in. Ten runs each on nl-lt-113, Ubuntu 24.04.5, Python 3.12.3, 8 cores. Method and
+    logs in evidence.md.</p>
   </section>
 
   <section class="panel wide">
