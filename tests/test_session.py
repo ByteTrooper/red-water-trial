@@ -52,10 +52,25 @@ def test_cut_in_stops_and_then_carries_on(session):
     assert any(e["type"] in ("resumed", "speak") for e in out)
 
 
-def test_no_reply_while_talking(session):
+def test_talking_over_it_stops_it_before_it_answers(session):
+    """A sentence while the device is speaking is a cut-in, not room noise.
+
+    A typed sentence has no sound to cut, so this used to be ignored and the device
+    talked over the person. The stop has to come first, before any new answer.
+    """
     session.on_transcript("Red Water, summarise")
     out = session.on_transcript("something else entirely")
-    assert types(out) == ["ignored"]
+    assert types(out)[0] == "stop", types(out)
+    assert out[0]["reason"] == "cut_in_speaking"
+    assert "thinking" in types(out), "the sentence that cut in is the one answered"
+
+
+def test_a_cut_in_by_name_answers_the_named_instruction(session):
+    session.on_transcript("Red Water, summarise")
+    out = session.on_transcript("Red Water, what did we decide?")
+    assert types(out)[0] == "stop"
+    instruction = next(e for e in out if e["type"] == "thinking")["text"]
+    assert instruction == "what did we decide?"
 
 
 def test_drop_and_resume_keeps_the_utterance(session):

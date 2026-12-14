@@ -1,4 +1,0 @@
-{"scenario": "live", "mode": "after", "source": "device", "ts": 1797031439.3711307, "commit": "1846005", "response_ms": 120.0, "note": "speech end 10000ms -> first audio 10120ms"}
-{"scenario": "live", "mode": "after", "source": "device", "ts": 1797031440.7410038, "commit": "1846005", "stop_ms": 13.0, "note": "cut-in at 20032ms, quiet at 20045ms"}
-{"scenario": "heard", "mode": "after", "source": "device", "ts": 1797031441.1440845, "commit": "1846005", "words_heard_correct": 7, "words_reference": 8, "note": "sentence 'the quarterly numbers are ready'"}
-{"scenario": "live", "mode": "after", "source": "device", "ts": 1797031441.546967, "commit": "1846005", "false_wakes": 0, "idle_utterances": 0, "note": ""}

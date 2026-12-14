@@ -118,7 +118,21 @@ class Session:
             return (self.on_approve if approve else self.on_reject)(action_id, t_ms)
 
         if self.state == SPEAKING:
-            return [self._ev("ignored", reason="device is speaking", text=text, t_ms=t_ms)]
+            # A typed sentence has no sound to cut, but the person is still talking over
+            # the device. Stopping and answering is the same rule as the thinking branch;
+            # ignoring it made the runbook's "cut in on it once" do nothing when the
+            # reviewer has no microphone.
+            self._think_gen += 1
+            self.state = INTERRUPTED
+            out = [self._ev("stop", reason="cut_in_speaking", text=text, t_ms=t_ms)]
+            if final and call and call[0]:
+                self.brain.observe(speaker, call[0], t_ms)
+            instruction = call[1] if call and not call[0] else ("" if call else text)
+            self.pending.remaining = []
+            self.state = LISTENING
+            if not instruction:
+                return out + [self._ev("wake", reason="name", t_ms=t_ms)]
+            return out + self._think(instruction, t_ms)
 
         if self.state == THINKING:
             # Talked over while the answer was still being composed. There is no sound to
