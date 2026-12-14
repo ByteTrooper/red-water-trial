@@ -388,7 +388,8 @@ class Session:
                 if old.state == PROPOSED:
                     self.tools.reject(old.id)
             self.pending.remaining = []
-            action = self.tools.propose(reply.tool_call["tool"], **reply.tool_call["args"])
+            action = self.tools.propose(reply.tool_call["tool"], source=instruction,
+                                        **reply.tool_call["args"])
             # The question is written from the action, not by the model: whatever the model
             # said about the action stays in the event as data, never as the words the person
             # hears, so the sentence and the action approve will run cannot disagree.

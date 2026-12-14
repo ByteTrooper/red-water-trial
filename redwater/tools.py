@@ -23,12 +23,14 @@ class Action:
     tool: str
     args: dict
     state: str = PROPOSED
+    source: str = ""              # the sentence that caused this, for the approval trail
     created_at: float = field(default_factory=time.time)
     history: list = field(default_factory=list)
 
     def as_dict(self) -> dict:
         return {"id": self.id, "tool": self.tool, "args": self.args, "state": self.state,
-                "summary": describe(self.tool, self.args), "history": self.history}
+                "summary": describe(self.tool, self.args), "source": self.source,
+                "history": self.history}
 
 
 def describe(tool: str, args: dict) -> str:
@@ -63,12 +65,12 @@ class MockTools:
         self._task_ids = itertools.count(1)
 
     # ---- proposal ------------------------------------------------------
-    def propose(self, tool: str, **args) -> Action:
+    def propose(self, tool: str, source: str = "", **args) -> Action:
         if tool != "create_followup":
             raise ValueError(f"unknown tool {tool!r}")
         if not args.get("title"):
             raise ValueError("create_followup needs a title")
-        action = Action(id=f"a{next(self._ids)}", tool=tool, args=args)
+        action = Action(id=f"a{next(self._ids)}", tool=tool, args=args, source=source)
         action.history.append({"at": time.time(), "state": PROPOSED})
         self.actions[action.id] = action
         return action
