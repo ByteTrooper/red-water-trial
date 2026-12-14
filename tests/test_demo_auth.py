@@ -7,6 +7,7 @@ the login.
 from __future__ import annotations
 
 import base64
+import json
 
 import pytest
 
@@ -263,11 +264,17 @@ def test_readiness_names_each_component_and_fails_when_one_cannot_run(monkeypatc
     assert body["components"]["recogniser"]["reason"]
 
 
-def test_readiness_is_not_behind_the_login():
+def test_readiness_is_not_behind_the_login(monkeypatch):
     import asyncio
 
+    from redwater import providers
     from redwater.basicauth import Readiness
     from redwater.config import Config
+
+    # whether the local recogniser's package is installed on this machine is not what this
+    # test is about, and a clone without the `stt` extra used to turn this red; state the
+    # availability so the assertion is about the socket, not the machine
+    monkeypatch.setattr(providers, "reason_for", lambda family, identifier, review: None)
 
     class App:
         async def __call__(self, scope, receive, send):  # pragma: no cover
@@ -283,7 +290,9 @@ def test_readiness_is_not_behind_the_login():
     cfg.stt, cfg.tts, cfg.llm = "local", "browser", "rules"
     asyncio.run(Readiness(App(), cfg, review=False)(scope, None, send))
     assert sent[0]["status"] == 200
-    assert b"components" in sent[1]["body"]
+    body = json.loads(sent[1]["body"])
+    assert body["status"] == "ready"
+    assert set(body["components"]) == {"recogniser", "voice", "brain"}
 
 
 def test_shared_demo_busy_close_is_readable_and_capacity_is_released(client):
