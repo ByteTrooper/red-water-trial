@@ -16,6 +16,7 @@ import ast
 import datetime as dt
 import math
 import operator
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -60,7 +61,11 @@ def _eval_node(node):
 
 def calculate(expression: str) -> str:
     """Evaluate arithmetic safely. No eval, no names, no attribute access."""
-    expression = (expression or "").strip().replace(",", "").replace("×", "*").replace("÷", "/")
+    expression = (expression or "").strip().replace("×", "*").replace("÷", "/")
+    # a thousands separator, not the comma between two arguments: round(2.345, 2)
+    expression = re.sub(r"(?<=\d),(?=\d{3}\b)", "", expression)
+    # a recogniser hears "2 x 3" as a letter, not a multiplication sign
+    expression = re.sub(r"\s[xX]\s", "*", expression)
     if not expression or len(expression) > MAX_EXPRESSION:
         raise ToolError("give me a short arithmetic expression")
     try:
