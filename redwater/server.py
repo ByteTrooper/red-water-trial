@@ -14,7 +14,7 @@ client -> server
   {"type":"text","text":"..."}            typed input (keyless mode)
 
 server -> client
-  wake, ignored, thinking, speak, stop, stopped, resumed, persona,
+  wake, ignored, thinking, dropped, speak, stop, stopped, resumed, persona,
   tool_proposal, tool_result, response_measured, error
   speak with "stream":true is followed by audio_chunk messages and one audio_end
 """

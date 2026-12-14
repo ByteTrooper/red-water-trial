@@ -73,6 +73,9 @@ class Session:
         if hasattr(self.brain, "registry"):
             self.brain.registry = self.registry
         self._tool_action: dict | None = None
+        # Which think owns the answer. A turn that was talked over while it was still
+        # composing must not speak when the model comes back.
+        self._think_gen = 0
         self.aec = None
         self.state = IDLE
         self.pending = Pending()
@@ -116,6 +119,23 @@ class Session:
 
         if self.state == SPEAKING:
             return [self._ev("ignored", reason="device is speaking", text=text, t_ms=t_ms)]
+
+        if self.state == THINKING:
+            # Talked over while the answer was still being composed. There is no sound to
+            # cut, so the answer itself is what stops: the in-flight turn loses its claim
+            # on the session and the new sentence gets answered. Ignoring the sentence and
+            # then speaking the old answer over the user is the bug this replaces.
+            self._think_gen += 1
+            self.state = INTERRUPTED
+            out = [self._ev("stop", reason="cut_in_thinking", text=text, t_ms=t_ms)]
+            if final and call and call[0]:
+                self.brain.observe(speaker, call[0], t_ms)
+            instruction = call[1] if call and not call[0] else ("" if call else text)
+            self.pending.remaining = []
+            self.state = LISTENING
+            if not instruction:
+                return out + [self._ev("wake", reason="name", t_ms=t_ms)]
+            return out + self._think(instruction, t_ms)
 
         # The device's own instructions and verdicts must not become meeting evidence.
         context, instruction = call if call else ("", text)
@@ -337,11 +357,17 @@ class Session:
         return out
 
     def _think(self, instruction: str, t_ms: float) -> list[dict]:
+        self._think_gen += 1
+        gen = self._think_gen
         self.state = THINKING
         self.pending.instruction = instruction
         out = [self._ev("thinking", text=instruction, t_ms=t_ms)]
         summary: Summary = self._current_summary()
         reply = self.brain.respond(instruction, summary)
+        if gen != self._think_gen:
+            # A later sentence superseded this one while the model was still working. The
+            # answer is stale; say so in the log and leave the session to the newer turn.
+            return [self._ev("dropped", text=instruction, t_ms=t_ms)]
         switched = reply.soul != self.persona
         self.persona = reply.soul
         if switched:
