@@ -34,10 +34,11 @@ class Reply:
     fallback: str | None = None      # why used != engine
     provider: str | None = None      # which hosted provider answered, when more than one is tried
     tools: list = field(default_factory=list)   # audit entries for tools the model called
+    usage: dict | None = None        # {"in": tokens, "out": tokens} when the provider reports it
 
     def info(self) -> dict:
         return {"engine": self.engine, "used": self.used, "fallback_reason": self.fallback,
-                "provider": self.provider, "tools": self.tools}
+                "provider": self.provider, "tools": self.tools, "usage": self.usage}
 
 
 class RulesBrain:
@@ -387,6 +388,7 @@ class OllamaBrain(ChatBrain):
         data = self._post(f"{self.base_url}/api/chat", {
             "model": self.model, "stream": False, "options": {"temperature": 0.2, "num_predict": max_tokens},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}, {})
+        self.last_usage = {"in": data.get("prompt_eval_count"), "out": data.get("eval_count")}
         return data["message"]["content"].strip()
 
     def check(self) -> dict:
@@ -465,9 +467,12 @@ class HostedBrain(ChatBrain):
 
     def respond(self, instruction: str, summary: Summary | None = None) -> Reply:
         self.answered_by = None
+        self.last_usage = None
         reply = super().respond(instruction, summary)
         if self.answered_by and not reply.fallback:
             reply.provider = self.answered_by
+        if self.last_usage:
+            reply.usage = dict(self.last_usage)
         return reply
 
     def _call(self, system: str, user: str, max_tokens: int) -> str:
@@ -481,7 +486,23 @@ class HostedBrain(ChatBrain):
         else:
             body["reasoning_effort"] = None  # sarvam-105b otherwise thinks through the whole budget
         data = self._post(self.url, body, {"Authorization": f"Bearer {key}"})
+        self._add_usage(data.get("usage") or {})
         return (data["choices"][0]["message"].get("content") or "").strip()
+
+    def _add_usage(self, usage: dict) -> None:
+        """Keep the provider's own token counts, when it sends them.
+
+        A cost per meeting that is not built on the provider's numbers is a guess, so
+        nothing is estimated here: if the response has no usage block, nothing is recorded.
+        """
+        tokens_in = usage.get("prompt_tokens")
+        tokens_out = usage.get("completion_tokens")
+        if tokens_in is None and tokens_out is None:
+            return
+        current = getattr(self, "last_usage", None) or {"in": 0, "out": 0}
+        current["in"] = (current.get("in") or 0) + (tokens_in or 0)
+        current["out"] = (current.get("out") or 0) + (tokens_out or 0)
+        self.last_usage = current
 
     MAX_TOOL_ROUNDS = 3
 
@@ -567,6 +588,7 @@ class HostedBrain(ChatBrain):
                         getattr(exc, "code", "?"), type(exc).__name__, len(json.dumps(body)),
                         len(raw), len(body.get("messages") or []))
             raise
+        self._add_usage(data.get("usage") or {})     # the tool-calling path costs tokens too
         return data["choices"][0]["message"] or {}
 
     def status(self) -> dict:

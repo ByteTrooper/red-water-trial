@@ -364,6 +364,14 @@ class Session:
         out = [self._ev("thinking", text=instruction, t_ms=t_ms)]
         summary: Summary = self._current_summary()
         reply = self.brain.respond(instruction, summary)
+        if getattr(reply, "usage", None):
+            try:
+                self.metrics.write(Row(scenario="tokens", mode=self.mode, source=self.source,
+                                       tokens_in=reply.usage.get("in"),
+                                       tokens_out=reply.usage.get("out"),
+                                       note=f"engine={reply.used} provider={reply.provider or ''}"))
+            except Exception:  # a metric must never take a turn down
+                pass
         if gen != self._think_gen:
             # A later sentence superseded this one while the model was still working. The
             # answer is stale; say so in the log and leave the session to the newer turn.

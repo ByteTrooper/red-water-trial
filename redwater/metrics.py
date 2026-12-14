@@ -54,6 +54,8 @@ class Row:
     reply_ms: float | None = None
     tts_ms: float | None = None
     total_ms: float | None = None
+    tokens_in: int | None = None    # the provider's own count, never an estimate
+    tokens_out: int | None = None
     note: str = ""
 
     def as_dict(self) -> dict:
