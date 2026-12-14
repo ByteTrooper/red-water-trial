@@ -26,7 +26,7 @@ is real today, what is a stub, and what is missing.
 | Acoustic wake | Transcript matching only. It cannot hear "red water" before it has recognised it. | A small always-on model in front of the recogniser, with its own false-accept number on real room audio |
 | Streaming recognition | The whole utterance is decoded after the pause, which is most of the response time | Streaming decode wired into the endpointing path, then the response number re-measured |
 | Echo cancelling | Linear NLMS only, no residual suppressor, no clock-drift tracking | WebRTC AEC3 behind the same interface, measured on the same synthetic rooms |
-| Cost per meeting | Not instrumented at all. The metrics row has no token counts. | Record prompt and completion tokens per turn, price them per provider, and put a rupee figure per meeting in `evidence.md` with the rate card it used |
+| Cost per meeting | Token counts are now recorded from the provider's own usage block, and `scripts/cost_report.py` prices them, but no hosted run has been logged yet, so there is no rupee figure to quote | Run a meeting through a hosted engine, price the log with the current rate card, and put the figure in `evidence.md` with the rates beside it |
 | Privacy | A "what leaves the device" paragraph on the page, and no data-handling page | A page naming each provider, what is sent, how long it is kept, and how a meeting is deleted |
 | Meeting memory | A recap of the current session only | Store the transcript with a session id and answer "what did we decide on Tuesday" with the quote it came from |
 
