@@ -125,11 +125,19 @@ class Pilot:
             self.html = self.html.replace('href="/cdn-cgi/access/logout"', 'href="/logout"')
         self.voice = create_app(cfg, review=review)
         self.connected: dict[str, int] = {}
+        # Loom's Chrome extension injects its recorder from
+        # chrome-extension://liecbddmkiiihnedobmlmillhodjkdmb and talks to loom.com, so the
+        # page has to name both in frame-src, connect-src and img-src for the extension to
+        # work here. Everything else, including script-src, is unchanged.
         self.policy = (
             "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; "
-            "img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'self'; "
+            "img-src 'self' data: blob: https://*.loom.com; "
+            "style-src 'self' 'unsafe-inline'; form-action 'self'; "
             f"script-src 'self' {hashes}; worker-src 'self'; "
-            "media-src 'self' blob:; connect-src 'self'"
+            "media-src 'self' blob:; "
+            "frame-src 'self' chrome-extension: "
+            "chrome-extension://liecbddmkiiihnedobmlmillhodjkdmb https://*.loom.com; "
+            "connect-src 'self' https://*.loom.com"
         )
         if access:
             self.policy += " " + access.origin.replace("https://", "wss://")
