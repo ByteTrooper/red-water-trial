@@ -29,7 +29,7 @@ sudo DOMAIN=redwater.203.0.113.10.sslip.io \
 ```
 
 `/root/demo-password` holds the password from the vault entry "Red Water demo login";
-`/root/gh-token` holds a read-only GitHub token for the private repo. Neither is ever
+`/root/gh-token` holds a read-only GitHub token for the repo. Neither is ever
 part of the repo, and the script prints neither.
 
 ## Route A: Oracle Cloud Always Free (ARM, the roomiest)
