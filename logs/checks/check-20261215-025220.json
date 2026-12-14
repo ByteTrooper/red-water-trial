@@ -1,0 +1,27 @@
+{
+  "ok": false,
+  "summary": "lint=FAIL",
+  "results": [
+    {
+      "check": "lint",
+      "passed": false,
+      "ms": 33,
+      "tail": [
+        "13 | from team.board import BLOCKED, DONE, REVIEW, TODO, Board",
+        "   |                                               ^^^^",
+        "help: Remove unused import: `team.board.TODO`",
+        "   |",
+        "12 |",
+        "   - from team.board import BLOCKED, DONE, REVIEW, TODO, Board",
+        "13 + from team.board import BLOCKED, DONE, REVIEW, Board",
+        "14 |",
+        "   |",
+        "",
+        "Found 1 error.",
+        "[*] 1 fixable with `--fix`."
+      ],
+      "hint": ""
+    }
+  ],
+  "at": 1797283340.3948832
+}

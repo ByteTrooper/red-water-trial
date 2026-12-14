@@ -1,17 +1,16 @@
-"""The board is the only thing stopping two workers from editing one file.
+"""The lease rules the other board tests do not cover.
 
-Every claim carries a file-scope lease. The rules a reviewer relies on: a scope is
-held from claim until the task is merged or stopped, two live leases never overlap,
-a claim nobody refreshes goes back on the queue with the reason written on the task,
-and a retry stops after a fixed number of attempts instead of spinning forever.
+Overlap refusal, parallel disjoint scopes, stale-claim reclaim and the heartbeat are
+already pinned in `test_board.py` and `test_lease_reclaim.py`, so they are not repeated
+here. What is left is the part of the lease nobody had written down: which shapes of
+scope overlap, what happens to a scope while the work waits for review, and what stops
+a failing task from being retried forever.
 """
 from __future__ import annotations
 
-import threading
-import time
 from pathlib import Path
 
-from team.board import BLOCKED, DONE, REVIEW, TODO, Board
+from team.board import BLOCKED, DONE, REVIEW, Board
 
 
 def _board(tmp_path: Path) -> Board:
@@ -19,15 +18,6 @@ def _board(tmp_path: Path) -> Board:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text('{"tasks": [], "version": 1}')
     return Board(path)
-
-
-def test_a_second_task_may_not_take_a_file_the_first_one_holds(tmp_path):
-    board = _board(tmp_path)
-    first = board.add("write a", "builder", ["docs/a.md"])
-    second = board.add("write a again", "builder", ["docs/a.md"])
-    assert board.claim(first.id, "worker-1") is not None
-    assert board.claim(second.id, "worker-2") is None
-    assert [t.id for t in board.claimable()] == []
 
 
 def test_the_same_rule_reads_globs_both_ways(tmp_path):
@@ -53,15 +43,6 @@ def test_a_prefix_is_not_a_directory(tmp_path):
     assert board.claim(sibling.id, "w") is not None, "docsx/ is not inside docs/"
 
 
-def test_disjoint_files_run_in_parallel(tmp_path):
-    board = _board(tmp_path)
-    a = board.add("a", "builder", ["docs/a.md"])
-    b = board.add("b", "builder", ["docs/b.md"])
-    assert {t.id for t in board.claimable()} == {a.id, b.id}
-    assert board.claim(a.id, "w1") is not None
-    assert board.claim(b.id, "w2") is not None
-
-
 def test_a_scope_is_held_while_the_work_waits_for_review(tmp_path):
     board = _board(tmp_path)
     done = board.add("first", "builder", ["docs/a.md"])
@@ -79,53 +60,6 @@ def test_a_stopped_task_hands_its_scope_back(tmp_path):
     board.update(first.id, status=BLOCKED)
     second = board.add("second", "builder", ["docs/a.md"])
     assert board.claim(second.id, "w") is not None
-
-
-def test_a_claim_nobody_refreshes_goes_back_on_the_queue_with_a_reason(tmp_path):
-    board = _board(tmp_path)
-    task = board.add("slow", "builder", ["docs/a.md"])
-    board.claim(task.id, "worker-that-died")
-    board.update(task.id, claimed_at=time.time() - 3600)
-
-    assert [t.id for t in board.stale(ttl_seconds=60)] == [task.id]
-    assert "look abandoned" in board.render(), "the board says so before anyone reclaims it"
-    assert board.reclaim_stale(ttl_seconds=60) == [task.id]
-
-    back = board.get(task.id)
-    assert back.status == TODO and back.owner is None
-    assert any("lease reclaimed" in note for note in back.notes), back.notes
-    assert "look abandoned" not in board.render(), "once reclaimed there is nothing to warn about"
-
-
-def test_a_heartbeat_keeps_a_slow_task_from_looking_dead(tmp_path):
-    board = _board(tmp_path)
-    task = board.add("slow but alive", "builder", ["docs/a.md"])
-    board.claim(task.id, "w")
-    board.update(task.id, claimed_at=time.time() - 3600)
-    assert board.touch(task.id) is True
-    assert board.stale(ttl_seconds=60) == []
-    board.update(task.id, status=REVIEW)
-    assert board.touch(task.id) is False, "only a running task can be refreshed"
-
-
-def test_only_one_of_two_simultaneous_claims_wins(tmp_path):
-    board = _board(tmp_path)
-    task = board.add("contended", "builder", ["docs/a.md"])
-    won = []
-    start = threading.Barrier(4)
-
-    def grab(name):
-        start.wait()
-        if board.claim(task.id, name) is not None:
-            won.append(name)
-
-    threads = [threading.Thread(target=grab, args=(f"w{i}",)) for i in range(4)]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
-    assert len(won) == 1, won
-    assert board.get(task.id).attempts == 1
 
 
 def test_a_blocked_task_must_be_requeued_before_it_can_be_claimed_again(tmp_path):
