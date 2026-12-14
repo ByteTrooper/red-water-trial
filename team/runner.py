@@ -11,7 +11,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from team import selfcheck, worktree
+from team import board, selfcheck, worktree
 from team.adapters import get_adapter
 from team.agents import build_prompt
 from team.board import LEASE_TTL_SECONDS, REVIEW, Board
@@ -93,7 +93,7 @@ class Runner:
         suppressed = [] if claimed.role == "tester" else selfcheck.added_test_suppressions(wt, changed)
         outside = [f for f in changed
                    if not f.startswith("logs/")            # evidence is always allowed
-                   and not any(f == pat or f.startswith(pat.rstrip("*")) for pat in claimed.files)]
+                   and not board.in_scope(f, claimed.files)]
         check = selfcheck.run(wt, checks=self.checks)
         commit = ""
         if result.ok and check["ok"] and not outside:

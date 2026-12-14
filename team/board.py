@@ -74,6 +74,28 @@ def _overlaps(a: list[str], b: list[str]) -> bool:
     return False
 
 
+def in_scope(rel: str, patterns: list[str]) -> bool:
+    """True if a changed path is inside a task's file scope.
+
+    One rule for the three places that read the same list: the board hands out the
+    lease, the worker is told what it may touch, and the runner checks what changed.
+    A pattern may be an exact path, a glob, or a directory whose whole subtree is in
+    scope. A directory match needs the slash, so `docs` does not cover `docsx/`.
+    """
+    for pat in patterns:
+        if not pat:
+            continue
+        if rel == pat or fnmatch.fnmatch(rel, pat):
+            return True
+        stem = pat.rstrip("*")
+        if stem.endswith("/"):
+            if rel.startswith(stem):
+                return True
+        elif rel.startswith(stem + "/"):
+            return True
+    return False
+
+
 class Board:
     def __init__(self, path: str | Path = "team/board.json"):
         self.path = Path(path)
