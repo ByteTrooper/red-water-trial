@@ -375,6 +375,34 @@ make redwater                     # then open http://127.0.0.1:8765
 
 <!-- Brought over from the other line of this repo. Measured on the build laptop with
      headless Chrome and a fake audio device, not on the device and not with a microphone. -->
+## Measured from a loopback client, on the machine the trial was written on
+
+Method, the same for all four numbers: `scripts/measure_device.py` boots the real server and sends
+the frames the page sends, at the page's 32 ms frame size, in real time. The question is
+`evals/audio/eval-set/synth-02-wake-phrase.wav` ("Red Water, what did we decide about the launch
+date?"), the interruption is `evals/audio/eval-set/real-normal-clean.wav`, and both are recorded
+audio, not a microphone and not a speaker. Recognition is the local `tiny.en` on CPU; the voice is
+the browser's, so the server sends no audio and the response figure below stops when the reply is
+ready. Ten turns and ten cut-ins per commit, on nl-lt-113 (Ubuntu 24.04.5 LTS, kernel 7.0.0-44,
+Python 3.12.3, 8 cores), one run immediately after the other.
+
+| measure | before (`f407ecd`) | after (`769209f`) | runs | what it is |
+| --- | --- | --- | --- | --- |
+| Response, end of the question to the reply being ready | **347.9 ms** median | **363.3 ms** median | 10 and 10, 0 missed wakes | excludes the page's endpointer quiet window, the voice synthesis and playback start |
+| Stop, voice onset of the cut-in to playback stopped | **67.0 ms** median | **67.1 ms** median | 10 and 10, 0 missed cut-ins | the server's own `stop_ms` row; the speaker's buffer drain is outside it |
+
+Read the two columns as "the same number twice", not as an improvement: the two changes between
+those commits are the wake gate and the talk-over-while-thinking path, and neither touches the
+detector, the recogniser or the voice, so the honest expectation was that these figures would not
+move, and they did not beyond 15 ms. The first turn in each run carries the model load (1240.7 ms
+before, 956.3 ms after) and is excluded from the median by using ten turns.
+
+What this does **not** replace: the browser row below. That one is 1593.7 ms because it includes
+the page's own endpointer window (about 580 ms at 18 frames), a round trip to Sarvam's voice (about
+800 ms) and the page's playback start. A loopback client that declares the end of speech itself and
+plays no audio cannot see any of those three, so these numbers are smaller for a reason that is
+named rather than hidden, and the two sets must never be averaged together.
+
 ## Measured through the browser, on this machine
 
 Method, identical for every number below: headless Chrome on this machine,
