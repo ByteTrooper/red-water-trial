@@ -74,3 +74,29 @@ def test_a_misheard_greeting_needs_a_question_or_request():
     assert not gate.check("He read water, then continued reading.")[0]
     assert gate.partition("Pay Red Water, stop talking.") == ("", "stop talking")
     assert not gate.check("A red water bottle.")[0]
+
+
+def test_the_name_in_somebody_elses_sentence_does_not_wake_it():
+    """Every line here woke the device on 15 Dec.
+
+    The gate matched "red water" and handed the rest of the sentence to the brain as an
+    instruction, so a sentence *about* the device was answered as a sentence *to* it. The
+    idle lines above missed all of this because none of them said the name.
+    """
+    gate = WakeGate()
+    for line in ("Red Water's notes need work", "Red Water pricing page needs work",
+                 "Red Water is a project name", "I said, Red Water.",
+                 "Red Water needs a better microphone", "Red Water demo went fine in the review",
+                 "Red Water's wake word is too loose"):
+        assert gate.check(line) == (False, "quiet"), line
+
+
+def test_a_name_without_a_comma_still_needs_something_to_do():
+    """The name on its own is a call; the name followed by a noun phrase is a mention."""
+    gate = WakeGate()
+    assert gate.check("red water summarise the meeting")[0] is True
+    assert gate.check("redwater what is next")[0] is True
+    assert gate.check("Red Water switch to pm")[0] is True
+    assert gate.check("Red Water.")[0] is True
+    assert gate.check("Red Water pricing page needs work")[0] is False
+    assert gate.check("Red Water is a project name")[0] is False

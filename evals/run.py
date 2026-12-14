@@ -68,19 +68,28 @@ class EvalResult:
 
 
 def eval_wake_precision() -> EvalResult:
+    """Every idle line gets its own session.
+
+    One session for the whole set measures the first false wake and then nothing: the
+    device is already awake, so the remaining lines are ignored for a different reason
+    and the score looks clean. One session per line makes each line its own chance to
+    be wrongly woken, which is what "stays quiet otherwise" actually means.
+    """
     cfg = eval_cfg()
+    false_wakes = 0
+    for text in IDLE_TALK:
+        false_wakes += Replay(cfg, scenario="eval-wake").idle([text])["false_wakes"]
     rp = Replay(cfg, scenario="eval-wake")
-    idle = rp.idle(IDLE_TALK)
     woke = 0
     for text in WAKE_UTTERANCES:
         rp.session.state = "idle"
         evs = rp.session.on_transcript(text, t_ms=rp.now)
         woke += sum(1 for e in evs if e.get("type") == "wake")
     total = len(IDLE_TALK) + len(WAKE_UTTERANCES)
-    correct = (len(IDLE_TALK) - idle["false_wakes"]) + woke
+    correct = (len(IDLE_TALK) - false_wakes) + woke
     return EvalResult("wake_precision", round(100 * correct / total, 1), "%", "== 100%",
                       correct == total,
-                      f"{idle['false_wakes']} false wakes on {len(IDLE_TALK)} idle lines, "
+                      f"{false_wakes} false wakes on {len(IDLE_TALK)} idle lines, "
                       f"{woke}/{len(WAKE_UTTERANCES)} wake lines recognised")
 
 

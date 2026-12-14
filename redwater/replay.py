@@ -215,6 +215,17 @@ IDLE_TALK = [
     "the water cooler is broken again",
     "let's take that offline and come back to it",
     "the speaker on my laptop is broken",
+    # the name in somebody else's sentence. Each of these woke the device on
+    # 15 Dec: the gate matched "red water" and treated the rest as an instruction,
+    # so the idle lines above only looked clean because none of them said the name.
+    "Red Water's notes need work",
+    "Red Water pricing page needs work",
+    "Red Water is a project name",
+    "I said, Red Water.",
+    "Red Water needs a better microphone",
+    "Red Water demo went fine in the review",
+    "we should rename Red Water before the pitch",
+    "Red Water's wake word is too loose",
 ]
 
 

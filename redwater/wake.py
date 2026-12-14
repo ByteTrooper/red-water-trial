@@ -48,6 +48,13 @@ HEARD_AS = {
 REQUEST = re.compile(
     r"^(?:what|when|how|where|who|why|did|are|can|could|would|please|stop|start|pause|"
     r"set|show|give|tell|list|recap|summari[sz]e|remind|follow|undo|mark)\b", re.I)
+# A name with no comma after it is only a call when an instruction follows. Without
+# this, any sentence that happens to open with the name woke the device: "Red Water
+# pricing page needs work" and "Red Water is a project name" were both read as a call
+# plus an instruction.
+IMPERATIVE = re.compile(
+    r"^(?:note|take|add|make|put|check|send|draft|write|open|run|turn|switch|ask|"
+    r"book|move|record|capture|read|repeat|answer|wait|be|do|don't|never|always)\b", re.I)
 
 
 def _dist(w: str, p: str) -> int:
@@ -90,16 +97,30 @@ class WakeGate:
                     continue
                 before = transcript[:token.start()]
                 before = re.sub(r"\b(?:hey|hi|hello|ok|okay)[, ]*$", "", before, flags=re.I)
-                # A misheard greeting needs a second cue to distinguish narration.
                 tail = transcript[last.end():]
+                # "Red Water's notes" is the name used as a possessive, not a call.
+                if re.match(r"['\u2019]s?\b", tail):
+                    continue
                 lead = normalize(before)
                 request = tail.lstrip(" ,:;-")
                 if (lead in {"he", "hay", "ay", "a", "pay", "they"}
                         and (REQUEST.match(request) or (tail.startswith(",") and "?" in tail))):
                     before = ""
-                if before.strip() and before.rstrip()[-1] not in ".?!,;:":
+                lead_text = before.strip()
+                rest = tail.strip(" ,.:;-")
+                if lead_text and before.rstrip()[-1] not in ".?!,;:":
                     continue
-                return before.strip(" ,:;-"), tail.strip(" ,.:;-")
+                # The name with nothing after it, at the end of somebody's sentence, is a
+                # mention: "I said, Red Water." A real call is either alone or followed by
+                # something to do.
+                if lead_text and not rest:
+                    continue
+                # No comma after the name means the words after it have to be a request,
+                # otherwise it is a sentence about the device rather than one to it.
+                if (rest and not re.match(r"^[,:;-]", tail.strip())
+                        and not (REQUEST.match(rest) or IMPERATIVE.match(rest))):
+                    continue
+                return lead_text.strip(" ,:;-"), rest
         return None
 
     def check(self, transcript: str) -> tuple[bool, str]:
