@@ -20,7 +20,7 @@ import re
 import time
 from dataclasses import dataclass, field
 
-from redwater import assistant_tools, personas
+from redwater import assistant_tools, personas, tools
 from redwater.bargein import Detector, frame_rms
 from redwater.config import Config
 from redwater.metrics import Metrics, Row
@@ -389,9 +389,14 @@ class Session:
                     self.tools.reject(old.id)
             self.pending.remaining = []
             action = self.tools.propose(reply.tool_call["tool"], **reply.tool_call["args"])
-            self.pending.reply_text = reply.text
+            # The question is written from the action, not by the model: whatever the model
+            # said about the action stays in the event as data, never as the words the person
+            # hears, so the sentence and the action approve will run cannot disagree.
+            question = tools.approval_question(action)
+            self.pending.reply_text = question
             self.state = SPEAKING
-            out += [self._ev("speak", text=reply.text, t_ms=t_ms, brain=reply.info()),
+            out += [self._ev("speak", text=question, t_ms=t_ms, brain=reply.info(),
+                             model_text=reply.text),
                     self._ev("tool_proposal", action=action.as_dict(), t_ms=t_ms)]
             return out
         sentences = [s for s in re.split(r"(?<=[.!?])\s+", reply.text) if s.strip()]

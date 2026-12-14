@@ -38,6 +38,21 @@ def describe(tool: str, args: dict) -> str:
     return f"{tool} {args}"
 
 
+def approval_question(action: Action) -> str:
+    """The words on screen for a proposed action, written from the action itself.
+
+    A model can describe what it is about to do however it likes, and a reply that
+    claims an action the code did not propose is worse than a clumsy sentence. This
+    is built from the action that approve will actually run, so the sentence and the
+    action cannot disagree.
+    """
+    if action.tool == "create_followup":
+        who = action.args.get("owner")
+        target = f" for {who}" if who else ""
+        return f"Create a follow-up{target} to {action.args.get('title', '')}? Say approve or reject."
+    return f"{describe(action.tool, action.args)}? Say approve or reject."
+
+
 class MockTools:
     """A mock task list the assistant is allowed to write to, with undo."""
 
