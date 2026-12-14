@@ -64,11 +64,18 @@ def auth_enabled(environ=None) -> bool:
 
 
 def turn_limit(environ=None) -> int:
+    """Turns one address may spend per window. An explicit 0 turns the ceiling off.
+
+    A negative or unreadable value is a typo, and a typo must not remove the ceiling:
+    it falls back to the default, which is the safe direction for the one setting that
+    stands between an open page and somebody's keys.
+    """
     env = os.environ if environ is None else environ
     try:
-        return max(0, int(env.get(TURNS_VAR, "10")))
+        value = int(env.get(TURNS_VAR, "10"))
     except ValueError:
         return 10
+    return value if value >= 0 else 10
 
 
 def window_seconds(environ=None) -> float:

@@ -67,6 +67,9 @@ Files: `redwater/basicauth.py`, `redwater/demo.py`, the `public_origin` argument
 | --- | --- | --- |
 | `REDWATER_DEMO_USER` | yes | The demo user name. No default: the app exits with a clear message if it is unset. |
 | `REDWATER_DEMO_PASSWORD` | yes | The shared password. No default, never in git, never logged. |
+| `REDWATER_DEMO_AUTH` | no | `off`, `open`, `none`, `0`, `false` or `no` removes the shared login, for a demo that is meant to be open. Anything else, including a typo, keeps it on. |
+| `REDWATER_RATE_LIMIT_TURNS` | no | Typed turns one address may spend per window, default `10`. An explicit `0` turns the ceiling off; a negative or unreadable value falls back to 10 rather than removing it. |
+| `REDWATER_RATE_LIMIT_WINDOW` | no | The window in seconds, default `3600`, never below `60`. |
 | `REDWATER_DEMO_ORIGIN` | no | The public origin, e.g. `https://redwater-demo.onrender.com`. Render sets `RENDER_EXTERNAL_URL` to the same thing, so a Render deploy can leave this out. If neither is set the app refuses to start, because the Host check would have nothing to check against. |
 | `REDWATER_STT` | no | `local` (default here). The recogniser runs on the instance; no audio leaves it. |
 | `REDWATER_LLM` | no | `rules`. Review mode requires it. |
