@@ -11,7 +11,8 @@ const state = {
   ws: null, ctx: null, stream: null, node: null, running: false,
   mode: "after", persona: "secretary", playing: false, speakStart: 0,
   lastSpeechEnd: 0, cutIn: 0, pendingAction: null,
-  counts: { intHandled: 0, intTried: 0, recRestored: 0, recTried: 0, falseWakes: 0, idle: 0 },
+  counts: { intHandled: 0, intTried: 0, recRestored: 0, recTried: 0, falseWakes: 0, idle: 0,
+            handStops: 0 },
   typedTurn: false,
   lastVoice: { response: null, stop: null },
 };
@@ -534,8 +535,10 @@ handle = function (ev) {
 
 $("btn-heard").onclick = runHeardTest;
 $("btn-clear").onclick = () => {
-  state.counts = { intHandled: 0, intTried: 0, recRestored: 0, recTried: 0, falseWakes: 0, idle: 0 };
+  state.counts = { intHandled: 0, intTried: 0, recRestored: 0, recTried: 0, falseWakes: 0,
+                   idle: 0, handStops: 0 };
   ["m-int", "m-rec", "m-false"].forEach((id) => ($(id).textContent = "0 / 0"));
+  $("m-hand").textContent = "0";
   ["m-response", "m-stop"].forEach((id) => {
     $(id).classList.remove("na"); $(id).textContent = "-";
     const unit = $(id + "-unit"); if (unit) unit.style.visibility = "visible";
@@ -592,8 +595,12 @@ $("btn-stop").onclick = () => {
   send({ type: "stop" });
   playing(false);
   setBadge("badge-state", "listening", true);
-  state.manualStops = (state.manualStops || 0) + 1;
-  log("sys", `reply stopped by hand (${state.manualStops} this session, no microphone cut-in)`);
+  // Counted on its own row. A hand stop is not a microphone cut-in: it never went near the
+  // detector, and folding it into the Interruptions row would claim the detector did work it
+  // did not do. Without a row of its own the button looks inert, which is worse than no number.
+  state.counts.handStops = (state.counts.handStops || 0) + 1;
+  $("m-hand").textContent = String(state.counts.handStops);
+  log("sys", `reply stopped by hand (${state.counts.handStops} this session, no microphone cut-in)`);
   clearTimeout(state.sleepTimer);
   state.sleepTimer = setTimeout(() => send({ type: "idle" }), 8000);
 };
