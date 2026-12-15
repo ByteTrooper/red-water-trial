@@ -531,7 +531,8 @@ $("btn-stop").onclick = () => {
   send({ type: "stop" });
   playing(false);
   setBadge("badge-state", "listening", true);
-  log("sys", "reply stopped by hand (no microphone cut-in)");
+  state.manualStops = (state.manualStops || 0) + 1;
+  log("sys", `reply stopped by hand (${state.manualStops} this session, no microphone cut-in)`);
   clearTimeout(state.sleepTimer);
   state.sleepTimer = setTimeout(() => send({ type: "idle" }), 8000);
 };

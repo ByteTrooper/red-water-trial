@@ -617,7 +617,35 @@
     cancelUpload();newTurn();phase('off');status('Recording cancelled.');ui.state('idle','Waiting for “Red Water”.');
   };
   $('#audio-file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)playFile(f)};
-  document.querySelectorAll('#samples button').forEach(b=>b.onclick=()=>playFile(null,b));
+  // A clip has two jobs and they must not be the same click. The round control plays
+  // the recording in the page, so you can hear what you are choosing; pressing the rest
+  // of the row sends it through the recogniser, as before. Playing never sends: that is
+  // the whole point of having it, and a reviewer who cannot preview is choosing blind.
+  let previewing=null;
+  function stopPreview(){
+    if(!previewing)return;
+    previewing.audio.pause();previewing.audio.currentTime=0;
+    previewing.button.classList.remove('active');previewing=null;
+  }
+  document.querySelectorAll('#samples button').forEach(b=>{
+    b.onclick=e=>{
+      if(e.target.closest('i')){
+        e.preventDefault();
+        const wasMine=previewing&&previewing.button===b;
+        stopPreview();
+        if(wasMine)return;
+        const audio=new Audio(b.dataset.src);
+        audio.onended=()=>{if(previewing&&previewing.audio===audio)stopPreview()};
+        audio.onerror=()=>{stopPreview();status('That clip would not play here. Sending it still works.')};
+        b.classList.add('active');
+        previewing={button:b,audio};
+        audio.play().catch(()=>{stopPreview();status('The browser would not play the clip here. Sending it still works.')});
+        return;
+      }
+      stopPreview();
+      playFile(null,b);
+    };
+  });
 
   $('#wake-manual').onclick=async()=>{
     if(!$('#silence').disabled)done();

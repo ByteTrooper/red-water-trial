@@ -73,3 +73,14 @@ def test_both_pages_stop_a_reply_the_same_way():
     # page pauses its player; both cancel the speech-synthesis fallback as well
     assert "sources.forEach" in landing_js and "speechSynthesis.cancel()" in landing_js
     assert "state.player.pause()" in device_js and "speechSynthesis.cancel()" in device_js
+
+
+def test_each_sample_clip_can_be_played_without_sending_it():
+    """A reviewer choosing a clip has to be able to hear it first; playing must not send."""
+    html = LANDING.read_text(encoding="utf-8")
+    assert "Play here, nothing is sent" in html, "the page must say that playing is not sending"
+    assert html.count('title="Send this clip through the recogniser"') >= 5
+    assert html.count('aria-label="Play this clip here, it is not sent"') >= 5
+    js = (LANDING.parents[1] / "showcase" / "js" / "voice.js").read_text(encoding="utf-8")
+    assert "new Audio(b.dataset.src)" in js, "the round control plays the clip in the page"
+    assert "playFile(null,b)" in js, "pressing the row still sends the clip"
