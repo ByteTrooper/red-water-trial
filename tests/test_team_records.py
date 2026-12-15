@@ -157,3 +157,142 @@ def test_the_index_is_built_from_the_records_not_typed(tmp_path):
     records.index(repo)
     assert "write a note" not in index.read_text()
     assert "0 task record(s)" in index.read_text()
+
+
+# ---- backfilling a run that already happened -----------------------------
+def a_run(repo: Path, *, run_id: str = "run-20260101-000000", task_id: str = "t-abc",
+          owner: str = "stub-101", body: str = "[stub] wrote docs/a.md (12 bytes)",
+          status: str = "review", commit: str = "1234567", run_json: dict | None = None,
+          with_log: bool = True, with_prompt: bool = True) -> Path:
+    """A run directory in the shape the runner leaves, for the backfill to read."""
+    run = repo / "logs" / run_id
+    run.mkdir(parents=True, exist_ok=True)
+    (run / "events.jsonl").write_text("\n".join([
+        json.dumps({"event": "claim", "id": task_id, "owner": owner, "files": ["docs/a.md"]}),
+        json.dumps({"event": "finish", "id": task_id, "status": status, "commit": commit,
+                    "duration_s": 1.5, "check": "lint=pass, test=pass, evals=pass",
+                    "out_of_scope": []}),
+    ]) + "\n")
+    if run_json is not None:
+        (run / "run.json").write_text(json.dumps(run_json))
+    if with_log:
+        (run / f"{task_id}.log").write_text("\n".join([
+            f"task: {task_id} write a note",
+            f"role: builder owner: {owner} duration: 1.5s",
+            "files changed: ['docs/a.md']",
+            "out of scope: []",
+            "silenced tests: []",
+            "selfcheck: lint=pass, test=pass, evals=pass",
+            f"commit: {commit}",
+            "",
+            "--- worker log ---",
+            body,
+            "",
+            "--- selfcheck detail ---",
+            '[{"check": "lint", "passed": true}]',
+        ]))
+    if with_prompt:
+        (run / f"{task_id}.prompt.md").write_text(
+            "# builder\n\n===== your task =====\nid: t-abc\ntitle: write a note\n")
+    return run
+
+
+def test_backfill_names_the_worker_the_log_names(tmp_path):
+    """The oldest runs have no run.json; the owner prefix is what says who worked."""
+    repo = throwaway_repo(tmp_path, [])
+    a_run(repo, owner="stub-101")
+    a_run(repo, run_id="run-20260101-000100", owner="openai-576",
+          body="[openai] model=openai/gpt-oss-120b role=builder\n[openai] wrote ['docs/a.md']")
+
+    made = records.backfill(repo)
+    assert len(made) == 2
+    who = {records.parse(p)["worker"] for p in made}
+    assert who == {"deterministic stub, no model", "HTTP model (openai adapter)"}
+    first = records.parse(next(p for p in made if "000000" in str(p)))
+    assert first["title"] == "write a note"
+    assert first["files_changed"] == ["docs/a.md"]
+    assert first["role"] == "builder"
+    assert first["verdict"]["verdict"] == "APPROVE"
+    assert "id: t-abc" in next(p for p in made if "000000" in str(p)).read_text()
+
+
+def test_a_run_that_does_not_say_who_worked_is_not_given_a_model_name(tmp_path):
+    """A receipt that guesses "model" where a stub worked is the one lie that matters."""
+    repo = throwaway_repo(tmp_path, [])
+    a_run(repo, owner="", body="did something, no marker")
+    facts = records.parse(records.backfill(repo)[0])
+    assert facts["adapter"] == "unknown" and facts["worker"] == "unknown"
+
+
+def test_a_run_with_no_task_log_still_leaves_a_record_that_admits_it(tmp_path):
+    repo = throwaway_repo(tmp_path, [])
+    a_run(repo, with_log=False, with_prompt=False)
+    facts = records.parse(records.backfill(repo)[0])
+    assert facts["transcript"] == "missing"
+    assert facts["title"] == "(title not kept)"
+    records.index(repo)
+    commit_all(repo, "a record that admits the gap")
+    assert records.verify(repo) == []
+    assert "missing" in (repo / "team" / "runs" / "INDEX.md").read_text()
+
+
+def test_the_verdict_returns_work_that_broke_a_rule():
+    """Each reason the gate returns a task, checked on its own."""
+    outside = records.verdict_for(status="blocked", files_changed=["docs/a.md"],
+                                  out_of_scope=["context/RULES.md"], silenced_tests=[],
+                                  selfcheck="lint=pass, test=pass, evals=pass")
+    assert outside["verdict"] == "CHANGES" and "outside its scope" in outside["reason"]
+
+    red = records.verdict_for(status="blocked", files_changed=["docs/a.md"], out_of_scope=[],
+                              silenced_tests=[], selfcheck="lint=pass, test=FAIL, evals=pass")
+    assert red["verdict"] == "CHANGES" and "not green" in red["reason"]
+
+    idle = records.verdict_for(status="blocked", files_changed=[], out_of_scope=[],
+                               silenced_tests=[], selfcheck="lint=pass, test=pass, evals=pass")
+    assert idle["verdict"] == "CHANGES" and "changed no files" in idle["reason"]
+
+    green = records.verdict_for(status="review", files_changed=["docs/a.md"], out_of_scope=[],
+                                silenced_tests=[], selfcheck="lint=pass, test=pass, evals=pass")
+    assert green["verdict"] == "APPROVE"
+
+
+def test_a_record_with_a_broken_facts_block_is_not_a_record(tmp_path):
+    repo = throwaway_repo(tmp_path, [])
+    path = records.path_for(repo, "run-20260101-000000", "t-abc")
+    path.parent.mkdir(parents=True)
+    path.write_text("<!-- record\n{not json\n-->\n\n# t-abc\n")
+    assert records.parse(path) is None
+    problems = records.verify(repo)
+    assert any("not a record" in p for p in problems), problems
+
+
+def test_an_index_that_was_edited_by_hand_fails_the_check(tmp_path):
+    """The index is generated; a hand edit is a claim the records do not support."""
+    repo = throwaway_repo(tmp_path, [])
+    a_run(repo)
+    records.backfill(repo)
+    index = records.index(repo)
+    commit_all(repo, "records and index")
+    assert records.verify(repo) == []
+
+    index.write_text(index.read_text().replace("write a note", "a task nobody ran"))
+    problems = records.verify(repo)
+    assert any("does not match the records" in p for p in problems), problems
+
+
+def test_an_index_that_was_never_committed_fails_the_check(tmp_path):
+    repo = throwaway_repo(tmp_path, [])
+    a_run(repo)
+    records.backfill(repo)
+    records.index(repo)
+    git(repo, "add", "team/runs/run-20260101-000000")
+    git(repo, "commit", "-q", "-m", "records only")
+    problems = records.verify(repo)
+    assert any("INDEX.md: not committed" in p for p in problems), problems
+
+
+def test_a_run_that_recorded_its_worker_is_taken_at_its_word(tmp_path):
+    repo = throwaway_repo(tmp_path, [])
+    a_run(repo, run_json={"adapter": "cli", "worker": "external CLI (cli adapter)"})
+    facts = records.parse(records.backfill(repo)[0])
+    assert (facts["adapter"], facts["worker"]) == ("cli", "external CLI (cli adapter)")
