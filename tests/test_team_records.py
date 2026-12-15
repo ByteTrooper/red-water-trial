@@ -1,0 +1,159 @@
+"""The receipts: a record per executed task, a verdict on it, and an index of them.
+
+The brief for this repository is an agent team, and a team that leaves nothing behind
+is a claim rather than a record. These tests hold the three parts that make the claim
+checkable, and they hold the failure too: a task the harness executed with no
+committed record has to fail the check rather than go quietly missing.
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from team import records
+
+REPO = Path(__file__).resolve().parents[1]
+OK = (("smoke", [sys.executable, "-c", "print('ok')"]),)
+
+
+def git(repo: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=str(repo), capture_output=True,
+                          text=True).stdout.strip()
+
+
+def commit_all(repo: Path, message: str = "commit") -> None:
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", message)
+
+
+def throwaway_repo(tmp_path: Path, tasks: list[dict]) -> Path:
+    """A real git repo the runner can work in, with the roles and context it reads."""
+    repo = tmp_path / "repo"
+    (repo / "team" / "roles").mkdir(parents=True)
+    (repo / "context").mkdir()
+    (repo / "context" / "RULES.md").write_text("# rules\nno secrets\n")
+    for role in ("planner", "builder", "tester", "reviewer"):
+        (repo / "team" / "roles" / f"{role}.md").write_text(f"# {role}\n")
+    (repo / "team" / "backlog.json").write_text(json.dumps({"tasks": tasks}))
+    (repo / "team" / "board.json").write_text('{"tasks": [], "version": 1}')
+    for args in (("init", "-q", "-b", "main"),
+                 ("config", "user.email", "t@example.com"),
+                 ("config", "user.name", "T"),
+                 ("add", "-A"), ("commit", "-q", "-m", "seed")):
+        subprocess.run(["git", *args], cwd=str(repo), check=True, capture_output=True)
+    return repo
+
+
+def run_them(repo: Path) -> list[dict]:
+    """Seed the board from the backlog and work it, with a gate the repo can pass."""
+    from team.board import Board
+    from team.runner import Runner
+
+    board = Board(repo / "team" / "board.json")
+    for item in json.loads((repo / "team" / "backlog.json").read_text())["tasks"]:
+        board.add(item["title"], item["role"], item["files"], item.get("action", "noop"),
+                  item.get("payload"))
+    return Runner(repo, adapter="stub", parallel=2, checks=OK).drain()
+
+
+def test_every_executed_task_in_this_repo_has_a_committed_record():
+    """The receipts this repository ships have to match the runs it committed."""
+    problems = records.verify(REPO)
+    assert problems == [], "\n".join(problems)
+
+
+def test_a_finished_task_with_no_record_fails_the_check(tmp_path):
+    """The gate has to notice a run that left no receipt, or the index means nothing."""
+    repo = throwaway_repo(tmp_path, [])
+    run = repo / "logs" / "run-20260101-000000"
+    run.mkdir(parents=True)
+    (run / "events.jsonl").write_text(json.dumps({
+        "event": "finish", "id": "t-abc", "status": "review", "commit": "1234567",
+        "duration_s": 1.0, "check": "lint=pass, test=pass, evals=pass", "out_of_scope": [],
+    }) + "\n")
+    commit_all(repo, "a run with no receipts")
+
+    problems = records.verify(repo)
+    assert any("t-abc" in p and "no record" in p for p in problems), problems
+
+
+def test_a_record_without_a_verdict_is_not_a_record(tmp_path):
+    repo = throwaway_repo(tmp_path, [])
+    path = records.path_for(repo, "run-20260101-000000", "t-abc")
+    path.parent.mkdir(parents=True)
+    path.write_text('<!-- record\n{"run": "run-20260101-000000", "task": "t-abc", '
+                    '"transcript": "present"}\n-->\n\n# t-abc\n')
+    records.index(repo)
+    commit_all(repo, "a record with no verdict")
+
+    problems = records.verify(repo)
+    assert any("no reviewer verdict" in p for p in problems), problems
+
+
+def test_a_task_with_no_output_says_so_instead_of_looking_clean(tmp_path):
+    repo = throwaway_repo(tmp_path, [])
+    path = records.write_task(
+        repo, run_id="run-20260101-000000", adapter="cli", worker="external CLI (cli adapter)",
+        task_id="t-quiet", title="a worker that said nothing", role="builder", status="blocked",
+        duration_s=3.0, files_changed=[], out_of_scope=[], silenced_tests=[],
+        selfcheck="lint=pass", check_results=[], commit="", worker_log="")
+    facts = records.parse(path)
+    assert facts["transcript"] == "missing"
+    assert "produced no output" in facts["transcript_note"]
+    assert "No transcript." in path.read_text()
+    records.index(repo)
+    commit_all(repo, "a record that admits the gap")
+    assert records.verify(repo) == []
+    assert "missing" in (repo / "team" / "runs" / "INDEX.md").read_text()
+
+
+def test_a_real_run_leaves_a_record_a_verdict_and_a_commit(tmp_path):
+    """Run the harness for real: the receipt has to come out of the run, not a fixture."""
+    repo = throwaway_repo(tmp_path, [
+        {"title": "write a note", "role": "builder", "files": ["docs/note.md"],
+         "payload": {"write": {"docs/note.md": "# note\n"}}},
+        {"title": "silence a failing test", "role": "builder",
+         "files": ["tests/test_quiet.py"],
+         "payload": {"write": {"tests/test_quiet.py":
+                               "import pytest\n\n\n@pytest.mark.xfail(reason='not today')\n"
+                               "def test_broken():\n    assert 1 == 2\n"}}},
+    ])
+    results = {r["status"] for r in run_them(repo)}
+    assert results == {"review", "blocked"}, results
+
+    made = sorted((repo / "team" / "runs").glob("run-*/*.md"))
+    assert len(made) == 2, made
+    verdicts = {}
+    for path in made:
+        facts = records.parse(path)
+        verdicts[facts["title"]] = facts["verdict"]["verdict"]
+        assert facts["transcript"] == "present", path
+        assert facts["worker"] == "deterministic stub, no model"
+    assert verdicts == {"write a note": "APPROVE", "silence a failing test": "CHANGES"}
+
+    silenced = next(p for p in made if "silence" in records.parse(p)["title"])
+    assert "silenced a failing test" in records.parse(silenced)["verdict"]["reason"]
+
+    # the receipt is committed, and it travels with the run's own prompt
+    tracked = git(repo, "ls-files", "team/runs").splitlines()
+    assert len(tracked) == 3, tracked          # two records and the index
+    assert any(t.endswith("INDEX.md") for t in tracked)
+    assert records.verify(repo) == []
+
+
+def test_the_index_is_built_from_the_records_not_typed(tmp_path):
+    repo = throwaway_repo(tmp_path, [
+        {"title": "write a note", "role": "builder", "files": ["docs/note.md"],
+         "payload": {"write": {"docs/note.md": "# note\n"}}},
+    ])
+    run_them(repo)
+    index = repo / "team" / "runs" / "INDEX.md"
+    assert "write a note" in index.read_text()
+
+    for path in (repo / "team" / "runs").glob("run-*/*.md"):
+        path.unlink()
+    records.index(repo)
+    assert "write a note" not in index.read_text()
+    assert "0 task record(s)" in index.read_text()

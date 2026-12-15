@@ -69,12 +69,15 @@ A paid-trial submission in two parts, exactly as the brief splits it:
    the three does not behave as described.
 2. `teamctl board`, then `teamctl morning`: the queue and the review an unattended run
    left behind.
-3. `logs/run-*/MORNING-REVIEW.md`: what the run did, what it could not do, and the
+3. `team/runs/INDEX.md`: one committed record per task the harness executed - the
+   worker's own transcript, what the gate measured, and the reviewer's verdict - with
+   the index built from the records rather than written by hand.
+4. `logs/run-*/MORNING-REVIEW.md`: what the run did, what it could not do, and the
    decisions waiting for a person.
-4. `teamctl stats`: runs, tasks, what the gate stopped, and how long a check takes, all
+5. `teamctl stats`: runs, tasks, what the gate stopped, and how long a check takes, all
    read out of `logs/` rather than remembered.
-5. `evidence.md`: every number, where it was measured, and the rows that are still empty.
-6. `docs/INCIDENTS.md`: the defects the environment found in itself, including one in how
+6. `evidence.md`: every number, where it was measured, and the rows that are still empty.
+7. `docs/INCIDENTS.md`: the defects the environment found in itself, including one in how
    the numbers were being measured.
 
 ## Run it
@@ -133,6 +136,8 @@ teamctl run --adapter cli --agent claude   # same queue, Claude Code as the work
 teamctl run --adapter openai --model meta/muse-ember-1.1:free   # or any OpenAI-compatible endpoint
 teamctl overnight --adapter cli --agent claude --max-minutes 240
 teamctl morning                    # print the morning review
+teamctl records                    # receipts: one record per executed task, plus the index
+teamctl records --backfill         # write records for the runs already sitting in logs/
 teamctl merge <task-id>            # reviewer's step: merge one task, re-checking first
 teamctl doctor                     # preflight: what this machine has, and what to install
 teamctl demo                       # three tasks in a scratch clone: one lands, two are refused

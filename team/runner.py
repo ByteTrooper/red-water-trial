@@ -11,7 +11,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from team import board, selfcheck, worktree
+from team import board, records, selfcheck, worktree
 from team.adapters import get_adapter
 from team.agents import build_prompt
 from team.board import LEASE_TTL_SECONDS, REVIEW, Board
@@ -31,11 +31,12 @@ class Runner:
         self.logdir = self.repo / "logs" / f"run-{self.run_id}"
         self.logdir.mkdir(parents=True, exist_ok=True)
         self._events = self.logdir / "events.jsonl"
+        self.started = time.strftime("%Y-%m-%dT%H:%M:%S")
         (self.logdir / "run.json").write_text(json.dumps({
             "adapter": self.adapter.name,
             "worker": self.adapter.worker,
             "parallel": self.parallel,
-            "started": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "started": self.started,
         }, indent=2) + "\n")
         self._lock = threading.Lock()
 
@@ -127,8 +128,37 @@ class Runner:
         ]))
         self.event(event="finish", id=claimed.id, status=status, commit=commit,
                    duration_s=dur, check=check["summary"], out_of_scope=outside)
+        self._record(claimed, result=result, changed=changed, check=check, commit=commit,
+                     status=status, dur=dur, outside=outside, suppressed=suppressed, prompt=prompt)
         return {"id": claimed.id, "status": status, "commit": commit, "check": check["summary"],
                 "duration_s": dur}
+
+    def _record(self, task, *, result, changed, check, commit, status, dur, outside,
+                suppressed, prompt) -> None:
+        """Leave a committed receipt for this task in the repo the run belongs to.
+
+        The worktree commit carries the work; this carries what happened - the
+        transcript the worker produced and the verdict the gate reached - so a
+        reviewer can read the run without the machine that ran it. A receipt that
+        cannot be written is an event, not a swallowed exception: records.verify()
+        then reports the gap instead of the run looking complete.
+        """
+        with self._lock:
+            try:
+                path = records.write_task(
+                    self.repo, run_id=f"run-{self.run_id}", adapter=self.adapter.name,
+                    worker=self.adapter.worker, task_id=task.id, title=task.title,
+                    role=task.role, status=status, duration_s=dur, files_changed=changed,
+                    out_of_scope=outside, silenced_tests=suppressed,
+                    selfcheck=check["summary"], check_results=check.get("results", []),
+                    commit=commit, worker_log=result.log, prompt=prompt,
+                    prompt_path=(self.logdir / f"{task.id}.prompt.md").relative_to(self.repo).as_posix())
+                index_path = records.index(self.repo)
+                records.commit(self.repo, [path, index_path],
+                               f"records: {task.id} {task.title}")
+            except (OSError, RuntimeError, ValueError) as exc:
+                self.event(event="record-failed", id=task.id,
+                           error=f"{type(exc).__name__}: {exc}")
 
     # ---- the queue -----------------------------------------------------
     def drain(self, max_rounds: int = 50) -> list[dict]:

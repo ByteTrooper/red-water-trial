@@ -9,7 +9,7 @@ import sys
 import time
 from pathlib import Path
 
-from team import demo, doctor, review, selfcheck, stats
+from team import demo, doctor, records, review, selfcheck, stats
 from team.board import Board
 from team.runner import Runner
 
@@ -206,6 +206,20 @@ def cmd_morning(args) -> int:
     return 0
 
 
+def cmd_records(args) -> int:
+    """Receipts: write them for runs already in logs/, rebuild the index, or check them."""
+    if args.backfill:
+        made = records.backfill(REPO)
+        print(f"wrote {len(made)} record(s) from logs/")
+    if args.index or args.backfill:
+        print(f"index: {records.index(REPO).relative_to(REPO)}")
+    problems = records.verify(REPO)
+    for problem in problems:
+        print(f"  {problem}")
+    print(f"{len(records.records(REPO))} record(s); {len(problems)} problem(s)")
+    return 1 if problems else 0
+
+
 def cmd_check(args) -> int:
     res = selfcheck.run(REPO)
     path = selfcheck.write_report(REPO, res)
@@ -238,6 +252,11 @@ def main(argv=None) -> int:
                         help="clear the board first, so a reviewer can watch the run from the start")
     plan_p.set_defaults(fn=cmd_plan)
     sub.add_parser("check", help="run lint+tests+evals").set_defaults(fn=cmd_check)
+    rec_p = sub.add_parser("records", help="receipts: a record per executed task, and an index")
+    rec_p.add_argument("--backfill", action="store_true",
+                       help="write records for the runs already sitting in logs/")
+    rec_p.add_argument("--index", action="store_true", help="rebuild team/runs/INDEX.md")
+    rec_p.set_defaults(fn=cmd_records)
     sub.add_parser("reset", help="archive finished tasks (for a clean demo run)"
                    ).set_defaults(fn=cmd_reset)
     sub.add_parser("clean", help="remove worktrees of finished tasks").set_defaults(fn=cmd_clean)
