@@ -73,6 +73,24 @@ link still resolves; do not use it to recover this submission.
 The same snapshot is published as a release, with what changed in it:
 <https://github.com/ByteTrooper/red-water-trial/releases/tag/as-submitted-2026-12-15>
 
+### What was corrected after that snapshot
+
+The submitted snapshot is `7da037d`. Two rows in `evidence.md` were wrong in it, both found by
+reading the document against the logs it cites, and both corrected afterwards on the branch:
+
+- **Stop time** said 40 ms median over 5 of 5 cut-ins. `logs/bargein.json` has held 14 cut-ins
+  and a 20 ms median since it was committed, and the landing page was already showing that. It
+  now says 20 ms median, 14 of 14 cut-ins, and names the log; re-running `make bargein`
+  reproduces the committed file byte for byte.
+- **Time to first playable reply audio** quoted 2.67 s REST and 0.97 s streaming for
+  `bulbul:v3`, citing a log that contains neither number and that is byte-identical to the
+  v4-flash one. The streaming figure now cites the 32-clip run it came from (972.0 ms p50,
+  `logs/eval-set.json`), and the REST cell says plainly that no REST run for that model is
+  committed.
+
+The corrections are on `demo-live` and are tagged `evidence-corrections-2026-12-15`; the
+submitted snapshot tag was not moved, because a snapshot is a point and not a moving pointer.
+
 Nothing you need for the demo lives only in an uncommitted file.
 
 ## The five commands for the measurements
