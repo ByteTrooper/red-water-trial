@@ -73,6 +73,7 @@ class Session:
         if hasattr(self.brain, "registry"):
             self.brain.registry = self.registry
         self._tool_action: dict | None = None
+        self._tool_question: str | None = None
         # Which think owns the answer. A turn that was talked over while it was still
         # composing must not speak when the model comes back.
         self._think_gen = 0
@@ -369,6 +370,10 @@ class Session:
                 self.tools.reject(old.id)
         action = self.tools.propose("create_followup", title=title, owner=owner or None)
         self._tool_action = action.as_dict()
+        # the words the person hears come from the action, not from the model: the model's
+        # own sentence stays in the event as data, so the question and what approve runs
+        # cannot disagree
+        self._tool_question = tools.approval_question(action)
         return {"summary": f"Proposed follow-up: {action.as_dict()['summary']}"}
 
     def _audit_tools(self, tools: list) -> list[dict]:
@@ -392,6 +397,12 @@ class Session:
         self.pending.instruction = instruction
         out = [self._ev("thinking", text=instruction, t_ms=t_ms)]
         summary: Summary = self._current_summary()
+        # Clear the proposal slot BEFORE the model runs: a model that calls the propose tool
+        # fills it from inside respond(), and clearing afterwards threw the proposal away -
+        # the turn then spoke "I've proposed a follow-up" with no Approve button, which is
+        # the one thing this product says it never does.
+        self._tool_action = None
+        self._tool_question = None
         reply = self.brain.respond(instruction, summary)
         if getattr(reply, "usage", None):
             try:
@@ -409,15 +420,17 @@ class Session:
         self.persona = reply.soul
         if switched:
             out.append(self._ev("persona", soul=reply.soul, t_ms=t_ms, announced=True))
-        self._tool_action = None
         if getattr(reply, "tools", None):
             out += self._audit_tools(reply.tools)
             if self._tool_action:
-                self.pending.reply_text = reply.text
+                question = self._tool_question or reply.text
+                self.pending.reply_text = question
                 self.state = SPEAKING
-                out += [self._ev("speak", text=reply.text, t_ms=t_ms, brain=reply.info()),
+                out += [self._ev("speak", text=question, t_ms=t_ms, brain=reply.info(),
+                                 model_text=reply.text),
                         self._ev("tool_proposal", action=self._tool_action, t_ms=t_ms)]
                 self._tool_action = None
+                self._tool_question = None
                 return out
         if reply.tool_call:
             # Approval always refers to the sole proposal visible to the user.

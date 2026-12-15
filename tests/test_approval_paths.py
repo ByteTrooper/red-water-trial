@@ -92,3 +92,52 @@ def test_a_second_proposal_gets_its_own_id_and_only_it_is_written(session):
     assert second["id"] != first["id"]
     session.on_approve(second["id"])
     assert len(session.tools.tasks) == 1
+
+
+class _ToolCallingBrain:
+    """A model that answers by calling the propose tool, the way the hosted one does."""
+
+    def __init__(self, session_box: list):
+        self.box = session_box
+        self.turns = []
+        self.heard = []
+
+    def observe(self, speaker, text, t=0.0):
+        self.turns.append((speaker, text))
+
+    def respond(self, instruction, summary=None):
+        from redwater.brain import Reply
+
+        session = self.box[0]
+        call = session.registry.call("propose_followup",
+                                  {"title": "send the deck", "owner": "Ana"})
+        return Reply(text="Sure, I've proposed a follow-up for Ana. Let me know if you want it.",
+                     soul="secretary", used="hosted", provider="groq",
+                     tools=[call.as_dict()])
+
+
+def test_a_proposal_the_model_makes_through_its_tool_still_asks(tmp_path):
+    """The model calling the propose tool must produce the same approve/reject step.
+
+    The hosted model sometimes answers by calling the tool instead of writing a proposal
+    in its text. Clearing the proposal slot after the model ran threw that proposal away:
+    the page heard "I've proposed a follow-up" and showed no Approve button, so a task the
+    person never saw could be approved later. Asking is the whole product.
+    """
+    from redwater.metrics import Metrics
+
+    cfg = Config(log_path=str(tmp_path / "metrics.jsonl"))
+    box: list = []
+    session = Session(cfg, brain=_ToolCallingBrain(box), metrics=Metrics(cfg.log_path), mode="after")
+    box.append(session)
+    session.on_speech_done()
+    out = session.on_transcript("Red Water, ask Ana to send the deck before Thursday.")
+
+    kinds = types(out)
+    assert "tool_proposal" in kinds, f"no approval step was offered: {kinds}"
+    action = next(e["action"] for e in out if e["type"] == "tool_proposal")
+    assert action["summary"].lower().startswith("proposed") or "send the deck" in action["summary"]
+    spoken = next(e["text"] for e in out if e["type"] == "speak")
+    assert "say approve or reject" in spoken.lower(), spoken
+    assert "let me know if you want it" not in spoken.lower(), "the model's own words must not stand in for the question"
+    assert session.tools.tasks == [], "nothing may be written before the person approves"
