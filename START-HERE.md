@@ -70,6 +70,9 @@ git switch -                       # back to the branch you came from
 The undated `known-good` tag is older than the branch you are on and is kept only so an older
 link still resolves; do not use it to recover this submission.
 
+The same snapshot is published as a release, with what changed in it:
+<https://github.com/ByteTrooper/red-water-trial/releases/tag/as-submitted-2026-12-15>
+
 Nothing you need for the demo lives only in an uncommitted file.
 
 ## The five commands for the measurements
