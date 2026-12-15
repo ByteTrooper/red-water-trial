@@ -67,6 +67,8 @@
     $('#insights').replaceChildren();$('#copy-status').textContent='';$('#copy-notes').hidden=true;
   }
   const status=text=>$('#local-message').textContent=text;
+  // what one typed turn may carry: redwater/server.py refuses more than this
+  const TEXT_LIMIT=2000;
   const phase=name=>{
     const item=$('#voice-phase');
     item.dataset.s=name;item.textContent=phases[name];
@@ -374,9 +376,19 @@
       case 'limited':
         status(e.text||'This demo is rate limited. Try again shortly.');
         ui.state('busy',e.text||'Rate limited');break;
-      case 'error':
+      case 'error':{
         if(busy)endUpload();
-        actions();newTurn();phase(stream?'idle':'off');status('The service could not finish that request. Try again or type below.');break;
+        actions();newTurn();phase(stream?'idle':'off');
+        // Never answer a refusal with "try again": a refused input is refused for a reason,
+        // and the reason is the only thing that helps. The server names it; say it.
+        const why=String(e.message||'').trim();
+        if(/length|too long/i.test(why)){
+          status('That request was too long. This demo takes up to '+TEXT_LIMIT.toLocaleString()+' characters at a time, so shorten it and send again.');
+        }else{
+          status(why||'The service could not finish that request. Try again or type below.');
+        }
+        break;
+      }
     }
   }
   function connect(){
@@ -657,7 +669,19 @@
     }catch{if(ready)status('Try typing a request below.')}
   };
   async function submit(text){
-    if(!text||busy)return;
+    if(busy)return;
+    if(!text){
+      // Silence reads as a broken button. Say that nothing was sent, and why.
+      status('Nothing was sent: the box is empty. Type a request, or press Call it (no mic) first.');
+      return;
+    }
+    if(text.length>TEXT_LIMIT){
+      // Check it here rather than letting the server refuse it: the box keeps what was
+      // typed, so the reviewer can cut it down instead of losing it to a round trip.
+      status('That is '+text.length.toLocaleString()+' characters. This demo takes up to '+
+             TEXT_LIMIT.toLocaleString()+' at a time; shorten it and send again.');
+      return;
+    }
     const session=cid;
     try{
       await Promise.all([unlock().catch(()=>{}),connect()]);
