@@ -155,6 +155,37 @@ def test_the_metrics_schema_covers_every_field_a_row_carries():
         "docs/METRICS.md does not explain: " + ", ".join(sorted(fields - documented)))
 
 
+def test_the_eval_thresholds_in_the_table_are_the_ones_the_code_checks():
+    """The eval table is the page a reviewer reads to judge the gates, and the threshold is
+    the claim: "at least 90% of 20 cut-ins" is a different product from "at least 70%".
+
+    The names and the count are already bound above. This binds the relation, which is the
+    part that would quietly loosen if somebody edited a number in `evals/run.py`. The
+    denominators in the same column are prose and stay unbound; they live in the case lists,
+    which are private to each eval.
+    """
+    from evals.run import EVALS
+
+    table = dict(re.findall(r"^\| `([a-z_]+)` \| ([^|]+) \|", (REPO / "docs" / "EVALS.md").read_text(), re.M))
+    expected = {
+        "== 100%": "100%",
+        ">= 95%": "at least 95%",
+        ">= 90%": "at least 90%",
+        ">= 80%": "at least 80%",
+        "== 0%": "0 of",
+        "== 0": "0 of",
+    }
+    wrong = []
+    for fn in EVALS:
+        result = fn()
+        want = expected.get(result.threshold)
+        assert want, f"no doc wording for threshold {result.threshold!r} on {result.name}"
+        row = table.get(result.name, "")
+        if want not in row:
+            wrong.append(f"{result.name}: code says {result.threshold}, table says {row.strip()}")
+    assert not wrong, wrong
+
+
 def test_the_readme_ceilings_are_the_ceilings_the_code_enforces():
     """The README states three numbers a reviewer can check against the running demo.
 
