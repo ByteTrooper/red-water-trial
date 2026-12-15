@@ -43,7 +43,13 @@ function log(kind, text) {
   const el = document.createElement("div");
   const t = new Date().toLocaleTimeString([], { hour12: false });
   el.className = kind;
-  el.innerHTML = `<span class="t">${t}</span> ${text}`;
+  // textContent, not innerHTML: what a transcript says is data, and a sentence
+  // containing markup must render as that sentence rather than run in the page.
+  const stamp = document.createElement("span");
+  stamp.className = "t";
+  stamp.textContent = t;
+  el.appendChild(stamp);
+  el.appendChild(document.createTextNode(" " + text));
   $("log").prepend(el);
 }
 
@@ -523,7 +529,10 @@ $("btn-reconnect-test").onclick = async () => {
   log("sys", "reconnect trials finished; the Reconnects counter is what counts");
 };
 document.querySelectorAll(".chip").forEach((chip) => {
-  chip.onclick = () => send({ type: "text", text: chip.dataset.say });
+  chip.onclick = () => {
+    state.typedTurn = true;          // a chip sends text, so it has no speech end either
+    send({ type: "text", text: chip.dataset.say });
+  };
 });
 
 $("btn-send").onclick = () => {

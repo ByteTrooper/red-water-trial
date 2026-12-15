@@ -26,4 +26,8 @@ Every claim in `evidence.md` names a log. This page names the command that produ
 | This machine can run it at all | `teamctl doctor` | a `MISS` line, with the fix printed beside it |
 | It works from a cold clone with only the documented commands | `git clone <repo> && python3 -m venv .venv && . .venv/bin/activate && pip install -e ".[dev,server]" && make check` | any step that needs a file, a key or a command the README does not name |
 
+The README's install line adds `stt`, because the microphone needs it. This row leaves it out on
+purpose: `make check` has to pass without the optional speech extra, and it does - measured on
+15 Dec on a fresh clone, Python 3.10.12, lint, suite and evals green.
+
 Rule for adding a claim: add the command here in the same commit that adds the number to `evidence.md`.

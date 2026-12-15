@@ -44,8 +44,9 @@ A paid-trial submission in two parts, exactly as the brief splits it:
 - **Part 2 (40%) - the product.** `redwater/` is Red Water: a meeting speaker that
   speaks only when called, stops when you cut in, survives a dropped network, asks
   before it acts, and routes two souls (a fast secretary and a PM) inside one
-  assistant. Numbers for it are in [`evidence.md`](evidence.md), and every one of
-  them has a log behind it.
+  assistant. Numbers for it are in [`evidence.md`](evidence.md). Every one that came from
+  this repo has a log behind it, named in the same row; the dataset rows in that file were run
+  outside the repo with public corpora, and the file says so where they appear.
 
 ![one page diagram](docs/diagram.png)
 
