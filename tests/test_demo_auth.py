@@ -430,7 +430,7 @@ def test_the_pilot_page_is_served_next_to_the_landing_page(client):
         pilot = client.get(path, auth=(USER, PASSWORD))
         assert pilot.status_code == 200, path
         assert 'id="btn-connect"' in pilot.text, path
-        assert "Call it (button)" in pilot.text, path
+        assert "Call it (no mic)" in pilot.text, path
         assert "Measured on a machine" in pilot.text, path
     assert "redwater-runtime" not in client.get("/pilot", auth=(USER, PASSWORD)).text
 

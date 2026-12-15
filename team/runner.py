@@ -38,7 +38,9 @@ class Runner:
             "parallel": self.parallel,
             "started": self.started,
         }, indent=2) + "\n")
-        self._lock = threading.Lock()
+        # re-entrant: a failure to write a receipt is logged from inside the
+        # receipt's own critical section, and a plain Lock deadlocks there.
+        self._lock = threading.RLock()
 
     def _start_heartbeat(self, task_id: str):
         """Refresh the claim while the worker runs, so a slow task is not mistaken for

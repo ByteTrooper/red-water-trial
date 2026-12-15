@@ -37,7 +37,7 @@
     phase('off');
     const name=err?.name||'';
     status(name==='NotAllowedError'||name==='SecurityError'
-      ? 'Microphone permission was denied. Allow the microphone for this site in the browser (the padlock in the address bar), then press Start microphone again. Typing below works without it.'
+      ? 'Microphone permission was denied. Allow the microphone for this site in the browser (the padlock in the address bar), then press Start listening again. Typing below works without it.'
       : name==='NotFoundError'
       ? 'No microphone is connected. Plug one in and press Start microphone again, or use a recording below; typing works too.'
       : name==='NotReadableError'||name==='AbortError'
@@ -316,7 +316,7 @@
       case 'ignored':
         if(previousRequest===examples[0].dataset.words)guide(1);
         silent('No wake phrase. The words remain in the meeting context.');
-        status(previousRequest===examples[0].dataset.words?'Decision heard. Choose “Ask for a recap” to hear it back.':'Stayed quiet. Say “Red Water” before your request or choose Wake manually.');
+        status(previousRequest===examples[0].dataset.words?'Decision heard. Choose “Ask for a recap” to hear it back.':'Stayed quiet. Say “Red Water” before your request or choose Call it (no mic).');
         ui.state('idle','Room speech. Waiting for “Red Water”.');phase(stream?'idle':'off');break;
       case 'no_speech':
         silent('No speech detected.');phase(stream?'idle':'off');
@@ -454,7 +454,7 @@
     stream?.getTracks().forEach(track=>track.stop());stream=null;
     speaking=false;quiet=count=lastVoice=0;lead=[];
     $('#end-turn').disabled=true;ui.sample(0);
-    $('#listen').textContent='Start microphone';$('#listen').setAttribute('aria-pressed','false');
+    $('#listen').textContent='Start listening';$('#listen').setAttribute('aria-pressed','false');
     $('#mic-start').disabled=false;$('#mic-indicator').hidden=true;
   }
   function audio(data,active,clip=false,ref){
@@ -486,7 +486,7 @@
     }
     $('#mic-stop').click();$('#mic-start').disabled=true;
     const run=++generation;
-    $('#listen').setAttribute('aria-pressed','true');$('#listen').textContent='Stop microphone';
+    $('#listen').setAttribute('aria-pressed','true');$('#listen').textContent='Stop listening';
     status('Connecting to speech recognition…');phase('connecting');
     try{
       await unlock();

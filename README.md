@@ -39,7 +39,7 @@ The `dev` extra is not optional if you intend to run the repo's own gate: `make 
 runs ruff, pytest and the evals, and without `dev` it stops with "No module named ruff".
 `.[server,stt]` alone is enough to watch the demo and nothing more.
 
-Open [the local demo](http://127.0.0.1:8795/). Select **Watch demo** for a scripted walkthrough, or choose **Try live voice** and follow the three meeting steps without a microphone. The server preloads the English recognizer. Its first run may download model files. Install eSpeak NG and its English data for local speech output, or use `--voice browser` with an installed browser voice. See [pilot results](docs/PILOT-RESULTS.md) and [remaining tasks](docs/INSTINCT-HANDOFF.md).
+Open [the local demo](http://127.0.0.1:8795/). Select **Watch demo** for a scripted walkthrough, or choose **Try the voice demo** and follow the three meeting steps without a microphone. The server preloads the English recognizer. Its first run may download model files. Install eSpeak NG and its English data for local speech output, or use `--voice browser` with an installed browser voice. See [pilot results](docs/PILOT-RESULTS.md) and [remaining tasks](docs/INSTINCT-HANDOFF.md).
 
 
 > **Starting the trial? Read [`START-HERE.md`](START-HERE.md) first.** One screen: the

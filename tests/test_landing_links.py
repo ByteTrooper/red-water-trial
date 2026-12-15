@@ -39,3 +39,24 @@ def test_the_link_sits_in_the_hero_and_survives_the_hosted_page(html):
 
 def test_the_link_uses_the_name_the_route_was_introduced_with(html):
     assert 'href="/device/"' not in html, "new links point at /pilot; /device/ only stays for old ones"
+
+
+def test_the_two_pages_name_the_same_actions_the_same_way():
+    """A reviewer meets two pages; one action must not have two names across them."""
+    landing = LANDING.read_text(encoding="utf-8")
+    device = (LANDING.parents[1] / "redwater" / "web" / "index.html").read_text(encoding="utf-8")
+    for label in ("Start listening", "Call it (no mic)"):
+        assert label in landing, f"the landing page does not say {label!r}"
+        assert label in device, f"the device page does not say {label!r}"
+    for stale in ("Wake manually", "Call it (button)", "Start microphone"):
+        assert stale not in landing, f"the landing page still says {stale!r}"
+        assert stale not in device, f"the device page still says {stale!r}"
+
+
+def test_the_two_buttons_on_the_landing_say_what_each_one_opens():
+    """One scrolls to the demo on this page; the other leaves for the device page."""
+    html = LANDING.read_text(encoding="utf-8")
+    assert ">Try the voice demo</a>" in html
+    assert ">Open the device page" in html
+    for stale in ("Try live voice", "Try the working device"):
+        assert stale not in html, stale

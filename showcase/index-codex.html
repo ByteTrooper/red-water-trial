@@ -21,7 +21,7 @@
 <div class="eb">Raspberry Pi 5 &nbsp;/&nbsp; Smart speaker</div>
 <h1>Red Water<span>.</span></h1>
 <p>A meeting speaker that wakes on its name, stops when you interrupt and asks before acting.</p>
-<div class="actions"><a class="btn" href="#proto"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M9 22h6"/></svg>Try live voice</a><a class="btn alt" href="/pilot">Try the working device <span aria-hidden="true">↗</span></a><a class="link" id="preview-tour" href="#proto"><span class="play"></span> Watch demo</a></div></div>
+<div class="actions"><a class="btn" href="#proto"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M9 22h6"/></svg>Try the voice demo</a><a class="btn alt" href="/pilot">Open the device page <span aria-hidden="true">↗</span></a><a class="link" id="preview-tour" href="#proto"><span class="play"></span> Watch demo</a></div></div>
 <div class="studio">
 <div class="corners" aria-hidden="true"></div>
 <svg class="resonance" viewBox="0 0 600 500" aria-hidden="true" fill="none" stroke="currentColor">
@@ -49,7 +49,7 @@
 <p id="local-message" role="status">Start the microphone or try the steps below.</p>
 <button id="retry-conn" hidden>Retry connection</button></div>
 <p id="privacy-line" aria-live="polite" data-hosted-disclosure="__REDWATER_MIC_DISCLOSURE__">While the mic is on, room speech can enter notes before the wake phrase.</p>
-<div class="controls voice-controls"><button id="listen" class="primary">Start microphone</button><button id="wake-manual">Wake manually</button><button id="end-turn" disabled>Done speaking</button><button id="silence" disabled>Stop reply</button></div>
+<div class="controls voice-controls"><button id="listen" class="primary">Start listening</button><button id="wake-manual">Call it (no mic)</button><button id="end-turn" disabled>Done speaking</button><button id="silence" disabled>Stop reply</button></div>
 <div id="chat-log" role="log" tabindex="0" aria-label="Conversation transcript" aria-live="polite"></div>
 <div id="voice-actions" hidden>
 <small id="action-state">Check before approving</small><strong id="action-summary"></strong>
@@ -171,7 +171,7 @@
 </div>
 <div id="walk" aria-live="polite"><h3 id="quote"></h3><ol id="route"></ol><p id="outcome"></p></div>
 </div>
-<p class="cap">Illustrative walkthrough of the Python session. <a href="#proto">Try live voice</a> to try these inputs against the running software.</p>
+<p class="cap">Illustrative walkthrough of the Python session. <a href="#proto">Try the voice demo</a> to try these inputs against the running software.</p>
 <h3 class="big">The stack, from mic to speaker</h3>
 <div class="layers">
 <article><code>web/app.js</code><div><h4>Browser · JavaScript &amp; Web Audio</h4><p>The browser captures mono audio at 16 kHz. Each 512-sample block carries 32 ms of sound, a playback flag and a timestamp. After 26 quiet blocks, the client signals the end of the utterance.</p></div></article>

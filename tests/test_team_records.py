@@ -296,3 +296,25 @@ def test_a_run_that_recorded_its_worker_is_taken_at_its_word(tmp_path):
     a_run(repo, run_json={"adapter": "cli", "worker": "external CLI (cli adapter)"})
     facts = records.parse(records.backfill(repo)[0])
     assert (facts["adapter"], facts["worker"]) == ("cli", "external CLI (cli adapter)")
+
+
+def test_a_receipt_that_cannot_be_written_is_loud_not_silent(tmp_path, monkeypatch):
+    """The work still counts; the missing receipt has to show up as a missing receipt."""
+    repo = throwaway_repo(tmp_path, [
+        {"title": "write a note", "role": "builder", "files": ["docs/note.md"],
+         "payload": {"write": {"docs/note.md": "# note\n"}}},
+    ])
+
+    def broken(*args, **kwargs):
+        raise OSError("no space left on device")
+
+    monkeypatch.setattr(records, "write_task", broken)
+    results = run_them(repo)
+    assert [r["status"] for r in results] == ["review"], "the work itself still counted"
+
+    run = next((repo / "logs").glob("run-*"))
+    events = [json.loads(line) for line in (run / "events.jsonl").read_text().splitlines()]
+    failed = [e for e in events if e.get("event") == "record-failed"]
+    assert failed and "no space left" in failed[0]["error"]
+    problems = records.verify(repo)
+    assert any("has no record" in p for p in problems), problems
