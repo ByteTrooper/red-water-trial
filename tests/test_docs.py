@@ -6,6 +6,7 @@ and refuses any document that disagrees.
 """
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
@@ -105,6 +106,22 @@ def test_the_eval_table_lists_every_eval_and_the_right_number_of_them():
     assert stated, "docs/EVALS.md no longer opens with the number of checks"
     assert stated.group(1) == words.get(len(actual), stated.group(1)), (
         f"docs/EVALS.md says {stated.group(1)} checks; evals/run.py has {len(actual)}")
+
+
+def test_the_metrics_schema_covers_every_field_a_row_carries():
+    """`docs/METRICS.md` is the page that says what a metric row means. It listed six fields
+    while the rows carried twelve: `source`, `note`, `false_wakes`, `idle_utterances`,
+    `interruptions_tried` and `reconnects_tried` were undocumented. `source` is the worst of
+    those to leave out, because it is where the method labels in the evidence table come
+    from: without it a reader cannot tell a harness number from a device one."""
+    rows = [json.loads(line) for line in
+            (REPO / "logs/metrics.jsonl").read_text().splitlines() if line.strip()]
+    fields = set()
+    for row in rows:
+        fields |= set(row)
+    documented = set(re.findall(r"`([a-z_]+)`", (REPO / "docs" / "METRICS.md").read_text()))
+    assert not fields - documented, (
+        "docs/METRICS.md does not explain: " + ", ".join(sorted(fields - documented)))
 
 
 def test_the_readme_ceilings_are_the_ceilings_the_code_enforces():
