@@ -7,6 +7,7 @@ No microphone, no keys, no network: these run anywhere in about two seconds.
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import sys
@@ -316,10 +317,123 @@ def eval_endpoint_judgement() -> EvalResult:
                       "; ".join(misses) or "every labelled tail judged as labelled")
 
 
+# ---------------------------------------------------------------- ceiling behaviour
+# What the page does when the paid answers run out is a promise, not a nicety: the turn is
+# still answered from the built-in rules and the browser's voice, and the sentence says so.
+# Only the audio ceiling refuses, because recognition is the one cost with no free path.
+CEILING_TURN = "Red Water, follow up for Ana to send the deck"
+
+
+class _Recorder:
+    """Stands in for the app behind the limiter: records every turn that reached it."""
+
+    def __init__(self):
+        self.turns: list[dict] = []
+
+    async def __call__(self, scope, receive, send):
+        while True:
+            message = await receive()
+            if message.get("type") != "websocket.receive":
+                return
+            self.turns.append(json.loads(message["text"]))
+
+
+def _drive_limiter(limiter, frames):
+    """Feed frames through the limiter and return (turns the app saw, frames sent back)."""
+    import asyncio
+
+    app = _Recorder()
+    limiter.app = app
+    sent: list[dict] = []
+    queue = list(frames)
+
+    async def send(message):
+        sent.append(json.loads(message["text"]))
+
+    async def receive():
+        if queue:
+            return {"type": "websocket.receive", "text": json.dumps(queue.pop(0))}
+        return {"type": "websocket.disconnect"}
+
+    scope = {"type": "websocket", "client": ("203.0.113.7", 4444)}
+    asyncio.run(limiter(scope, receive=receive, send=send))
+    return app.turns, sent
+
+
+def eval_ceiling_free_path() -> EvalResult:
+    from redwater.basicauth import TurnLimit
+
+    now = [1000.0]
+    limiter = TurnLimit(None, turns=2, window_s=3600.0, clock=lambda: now[0], audio_s=0.0, daily=0)
+    turns, sent = _drive_limiter(limiter, [{"type": "text", "text": CEILING_TURN}] * 3)
+    notices = [f for f in sent if f.get("type") == "limited"]
+    checks = {
+        # the third turn is over the ceiling and still reaches the app
+        "answered_over_ceiling": len(turns) == 3,
+        "marked_free": len(turns) == 3 and turns[-1].get("free") is True,
+        "one_notice": len(notices) == 1,
+        "names_free_path": bool(notices) and "built-in rules" in notices[0]["text"]
+                            and "browser's voice" in notices[0]["text"],
+        # the old sentence asked a reviewer to come back later, which is what it must not do
+        "no_come_back_later": bool(notices) and "come back" not in notices[0]["text"].lower()
+                               and "try again" not in notices[0]["text"].lower(),
+        "paid_turns_unmarked": all("free" not in t for t in turns[:2]),
+    }
+    pct = round(100 * sum(checks.values()) / len(checks), 1)
+    return EvalResult("ceiling_free_path", pct, "%", "== 100%", pct == 100,
+                      ", ".join(f"{k}={'ok' if v else 'MISSING'}" for k, v in checks.items()))
+
+
+def eval_audio_ceiling_is_honest() -> EvalResult:
+    """Over the audio ceiling the microphone pauses and the sentence says typing still works."""
+    from redwater.basicauth import TurnLimit
+
+    pcm = base64.b64encode(b"\x00\x00" * 16000).decode()      # one second at 16 kHz mono
+    limiter = TurnLimit(None, turns=0, window_s=3600.0, audio_s=2.0, daily=0)
+    turns, sent = _drive_limiter(limiter, [{"type": "audio", "pcm": pcm}] * 3)
+    notices = [f for f in sent if f.get("type") == "limited"]
+    checks = {
+        "paused_after_budget": len(notices) == 1,
+        "refuses_rather_than_pretends": bool(notices) and notices[0].get("free") is False,
+        "says_typing_works": bool(notices) and "typing still works" in notices[0]["text"],
+        # the refused frame is replaced by a noop, so count audio frames rather than messages
+        "two_seconds_admitted": sum(1 for t in turns if t.get("type") == "audio") == 2,
+    }
+    pct = round(100 * sum(checks.values()) / len(checks), 1)
+    return EvalResult("audio_ceiling_is_honest", pct, "%", "== 100%", pct == 100,
+                      ", ".join(f"{k}={'ok' if v else 'MISSING'}" for k, v in checks.items()))
+
+
+def eval_rejected_proposal_writes_nothing() -> EvalResult:
+    """The product's whole claim: nothing happens until somebody says yes.
+
+    permission_flow covers propose, approve, undo. This covers the other two ways a proposal
+    can end - turned down, and never answered - because both must leave the list untouched.
+    """
+    cfg = eval_cfg()
+    outcomes = {}
+    for ending in ("reject", "ignore"):
+        session = Session(cfg, brain=RulesBrain(), metrics=Metrics(cfg.log_path), mode="after")
+        out = session.on_transcript("Red Water, follow up for Ana to send the deck")
+        proposal = next((e for e in out if e["type"] == "tool_proposal"), None)
+        if proposal is None:
+            return EvalResult("rejected_proposal_writes_nothing", 0.0, "%", "== 100%", False,
+                              f"no proposal offered for {ending}")
+        if ending == "reject":
+            session.on_reject(proposal["action"]["id"])
+        outcomes[ending] = session.tools.tasks == []
+    pct = round(100 * sum(outcomes.values()) / len(outcomes), 1)
+    return EvalResult("rejected_proposal_writes_nothing", pct, "%", "== 100%", pct == 100,
+                      ", ".join(f"{k}_wrote_nothing={'ok' if v else 'MISSING'}"
+                                for k, v in outcomes.items()))
+
+
 EVALS = (eval_wake_precision, eval_wake_set_recall, eval_off_name_false_wakes,
          eval_mention_false_wakes, eval_persona_routing, eval_interruptions, eval_reconnects,
          eval_summary, eval_permission_flow, eval_intent_replies,
-         eval_talk_over_during_generation, eval_endpoint_judgement)
+         eval_talk_over_during_generation, eval_endpoint_judgement,
+         eval_ceiling_free_path, eval_audio_ceiling_is_honest,
+         eval_rejected_proposal_writes_nothing)
 
 
 def main(argv=None) -> int:
