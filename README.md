@@ -12,6 +12,12 @@ instance that sleeps when nobody is using it, so the first reply after a sleep i
 it can be unavailable or behave differently from a local run. The local build is the
 reference; the hosted one is a convenience, so check anything you care about locally.
 
+The public demo has no password, on purpose: a reviewer should not have to ask for one, and
+the link has already been shared. It is rate limited instead - 10 typed turns and 5 minutes of
+audio an hour from one address, enforced by the server (`REDWATER_RATE_LIMIT_TURNS`,
+`REDWATER_RATE_LIMIT_AUDIO` in `docs/DEPLOY-RUNBOOK.md`) - and every key behind it is on a free
+tier, so the worst a stranger can spend is a few hours of free quota rather than money.
+
 Known limits today: response time and stop time on a real speaker are still unmeasured (the
 rows in `evidence.md` are empty on purpose), and the free instance holds four sessions at a
 time, after which a fifth is told the demo is busy and can retry.

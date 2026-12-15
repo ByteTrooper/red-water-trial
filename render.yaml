@@ -65,6 +65,8 @@ services:
         value: "off"
       - key: REDWATER_RATE_LIMIT_TURNS
         value: "10"
+      - key: REDWATER_RATE_LIMIT_AUDIO
+        value: "300"
       - key: REDWATER_HOSTED_PROVIDER
         value: groq
       - key: REDWATER_TTS

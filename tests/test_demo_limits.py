@@ -6,6 +6,8 @@ typed into a dashboard, so the interesting cases are the typos, not the happy pa
 """
 from __future__ import annotations
 
+import base64
+
 import pytest
 
 from redwater import basicauth
@@ -66,3 +68,30 @@ def test_the_ceiling_counts_one_address_and_not_another():
     assert limit.take("b")[0] is True
     now[0] = 61.0                       # the window passes
     assert limit.take("a")[0] is True
+
+
+def test_audio_is_counted_in_seconds_and_a_speech_end_is_a_turn():
+    """Recognition is billed by the minute, and a microphone client never sends `text`."""
+    limit = basicauth.TurnLimit(app=None, turns=10, window_s=3600.0, audio_s=60.0,
+                                clock=lambda: 0.0)
+    frame = base64.b64encode(b"\x00\x00" * 16000).decode()   # 1 s of int16 mono at 16 kHz
+    assert limit.seconds_of_audio(frame) == pytest.approx(1.0, abs=0.01)
+    assert limit.spend_audio("a", 30.0)[0] is True
+    assert limit.spent_audio("a") == 30.0
+    assert limit.spend_audio("a", 30.0)[0] is True
+    allowed, wait = limit.spend_audio("a", 30.0)
+    assert allowed is False and wait >= 1
+    assert limit.spend_audio("b", 30.0)[0] is True, "one address does not spend another's budget"
+
+
+def test_the_audio_budget_defaults_and_refuses_a_negative():
+    assert basicauth.audio_budget({}) == 300.0
+    assert basicauth.audio_budget({basicauth.AUDIO_VAR: "120"}) == 120.0
+    assert basicauth.audio_budget({basicauth.AUDIO_VAR: "-1"}) == 300.0
+    assert basicauth.audio_budget({basicauth.AUDIO_VAR: "a minute"}) == 300.0
+
+
+def test_a_malformed_frame_counts_as_no_audio_rather_than_raising():
+    limit = basicauth.TurnLimit(app=None, turns=10, window_s=3600.0, audio_s=60.0)
+    assert limit.seconds_of_audio("not base64!!") == 0.0
+    assert limit.seconds_of_audio("") == 0.0

@@ -86,26 +86,76 @@ def window_seconds(environ=None) -> float:
         return 3600.0
 
 
-class TurnLimit:
-    """A per-address ceiling on typed turns, so an open page cannot spend the keys.
+AUDIO_VAR = "REDWATER_RATE_LIMIT_AUDIO"
 
-    Only `text` messages are counted: those are the ones that cost a model call. Over
-    the ceiling the page is told why in a frame it renders, and the turn is dropped
-    rather than queued. A silent hang reads as a broken demo, which is worse than a
-    plain sentence saying to come back later.
+
+def audio_budget(environ=None) -> float:
+    """Seconds of audio one address may send per window.
+
+    Recognition is billed by the audio minute, and it is the one cost a typed ceiling
+    does not touch: a client that streams a microphone spends it without ever sending a
+    `text` message. A negative or unreadable value falls back to the default, the same
+    way the turn ceiling does.
+    """
+    env = os.environ if environ is None else environ
+    try:
+        value = float(env.get(AUDIO_VAR, "300"))
+    except ValueError:
+        return 300.0
+    return value if value >= 0 else 300.0
+
+
+class TurnLimit:
+    """A per-address ceiling on what can spend the keys: turns and audio seconds.
+
+    A `text` message and a `speech_end` are one turn each, because both are followed by
+    a model call. Audio is counted separately, by the second, because recognition is
+    billed by the minute and a client that streams a microphone never sends a `text`
+    message - a typed-only ceiling leaves that path open.
+
+    Over either ceiling the page is told why in a frame it renders, and the turn is
+    dropped rather than queued. A silent hang reads as a broken demo, which is worse
+    than a plain sentence saying to come back later.
     """
 
-    def __init__(self, app, turns: int = 10, window_s: float = 3600.0, clock=time.monotonic):
+    def __init__(self, app, turns: int = 10, window_s: float = 3600.0, clock=time.monotonic,
+                 audio_s: float = 300.0):
         self.app = app
         self.turns = turns
         self.window_s = window_s
         self.clock = clock
+        self.audio_s = audio_s
         self.seen: dict[str, list[float]] = {}
+        self.audio: dict[str, list[tuple[float, float]]] = {}
 
     @staticmethod
     def client(scope) -> str:
         peer = scope.get("client") or ("unknown", 0)
         return str(peer[0])
+
+    def spent_audio(self, who: str) -> float:
+        """Seconds of audio counted for `who` inside the window."""
+        now = self.clock()
+        self.audio[who] = [(t, sec) for t, sec in self.audio.get(who, []) if now - t < self.window_s]
+        return round(sum(sec for _, sec in self.audio[who]), 1)
+
+    def spend_audio(self, who: str, seconds: float) -> tuple[bool, int]:
+        """Count `seconds` of audio for `who`, or say how long to wait."""
+        used = self.spent_audio(who)
+        if self.audio_s and used + seconds > self.audio_s:
+            oldest = self.audio[who][0][0] if self.audio[who] else self.clock()
+            wait = max(1, int((self.window_s - (self.clock() - oldest)) / 60) + 1)
+            return False, wait
+        self.audio.setdefault(who, []).append((self.clock(), seconds))
+        return True, 0
+
+    @staticmethod
+    def seconds_of_audio(pcm_b64: str) -> float:
+        """A frame is base64 of int16 mono at 16 kHz, which is what the page sends."""
+        try:
+            return max(0.0, len(base64.b64decode(pcm_b64 + "===")) / 2 / 16000)
+        except (binascii.Error, ValueError, TypeError):
+            return 0.0
 
     def take(self, who: str) -> tuple[bool, int]:
         """Count one turn for `who`, or say how long to wait. Never raises."""
@@ -119,7 +169,7 @@ class TurnLimit:
         return True, 0
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "websocket" or not self.turns:
+        if scope["type"] != "websocket" or (not self.turns and not self.audio_s):
             return await self.app(scope, receive, send)
         who = self.client(scope)
 
@@ -131,7 +181,20 @@ class TurnLimit:
                 data = json.loads(message["text"])
             except (TypeError, ValueError):
                 return message
-            if not isinstance(data, dict) or data.get("type") != "text":
+            if not isinstance(data, dict):
+                return message
+            kind = data.get("type")
+            if kind == "audio":
+                allowed, wait = self.spend_audio(who, self.seconds_of_audio(data.get("pcm", "")))
+                if allowed:
+                    return message
+                await send({"type": "websocket.send", "text": json.dumps({
+                    "type": "limited",
+                    "text": (f"This demo allows {int(self.audio_s / 60)} minutes of audio an hour "
+                             f"from one address. Try again in about {wait} minute"
+                             f"{'s' if wait != 1 else ''}.")})})
+                return {"type": "websocket.receive", "text": json.dumps({"type": "noop"})}
+            if kind not in ("text", "speech_end"):
                 return message
             allowed, wait = self.take(who)
             if allowed:

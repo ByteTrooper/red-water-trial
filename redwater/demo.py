@@ -32,6 +32,7 @@ from redwater.basicauth import (
     Readiness,
     SignOut,
     TurnLimit,
+    audio_budget,
     auth_enabled,
     credentials,
     turn_limit,
@@ -89,7 +90,8 @@ def build_app(site: Path, cfg: Config, user: str, password: str, public_origin: 
     # real quota whether or not a password is in front of it.
     door = BasicAuth(pilot, user, password) if auth_enabled() else pilot
     return SignOut(Readiness(HealthFirst(TurnLimit(door, turns=turn_limit(),
-                                                  window_s=window_seconds())), cfg,
+                                                  window_s=window_seconds(),
+                                                  audio_s=audio_budget())), cfg,
                              review=not hosted)), pilot
 
 
