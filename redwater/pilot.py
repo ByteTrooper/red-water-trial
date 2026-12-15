@@ -209,9 +209,12 @@ class Pilot:
         if path in self.assets:
             return await FileResponse(self.assets[path])(scope, receive, secure)
         if path in ("/brain", "/providers") or (not self.access and path in (
-                "/health", "/metrics/raw", "/metrics/summary", "/device/",
+                "/health", "/metrics/raw", "/metrics/summary", "/device/", "/pilot",
                 "/static/app.js", "/static/styles.css")):
-            if path == "/device/":
+            # `/pilot` is the device page the local build serves at `/`: the landing page
+            # makes the case, this one shows the thing working. The older `/device/` name
+            # stays, so a link written before today keeps working.
+            if path in ("/device/", "/pilot"):
                 scope = {**scope, "path": "/", "raw_path": b"/"}
             return await self.voice(scope, receive, secure)
         return await deny(404)

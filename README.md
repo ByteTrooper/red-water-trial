@@ -22,6 +22,10 @@ Known limits today: response time and stop time on a real speaker are still unme
 rows in `evidence.md` are empty on purpose), and the free instance holds four sessions at a
 time, after which a fifth is told the demo is busy and can retry.
 
+The landing page makes the case; the device page itself is at `/pilot`, which is the same
+page `make redwater` serves locally, with the metric rows, the typed-input box and the
+approval buttons. `/device/` is the older name for the same page and still works.
+
 ### Try the interactive speaker demo
 
 From the repository root, install the voice dependencies in a virtual environment and launch the bundled showcase.

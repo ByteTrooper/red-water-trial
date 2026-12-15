@@ -79,7 +79,7 @@ def test_origin_has_to_be_stated_and_be_an_origin():
 
 def test_every_route_wants_the_login(client):
     for path in ("/", "/js/mic-worklet.js", "/brain", "/metrics/raw", "/metrics/summary",
-                 "/device/", "/not-a-page"):
+                 "/device/", "/pilot", "/not-a-page"):
         response = client.get(path)
         assert response.status_code == 401, path
         assert response.headers["www-authenticate"].startswith("Basic"), path
@@ -413,3 +413,27 @@ def test_the_turn_limit_refuses_the_eleventh_turn_with_a_sentence():
     assert len(notice) == 1
     body = notice[0]["text"]
     assert '"limited"' in body and "10 requests an hour" in body and "Try again in about" in body
+
+
+def test_the_pilot_page_is_served_next_to_the_landing_page(client):
+    """Two pages, one service: the landing page makes the case, /pilot shows it working.
+
+    The pilot page is the one the local build serves at `/` (`redwater/web`), with the
+    metric rows and the typed-input box. It used to be reachable only as `/device/`,
+    which is not a name anyone would guess.
+    """
+    landing = client.get("/", auth=(USER, PASSWORD))
+    assert landing.status_code == 200
+    assert 'name="redwater-runtime" content="review"' in landing.text
+
+    for path in ("/pilot", "/device/"):
+        pilot = client.get(path, auth=(USER, PASSWORD))
+        assert pilot.status_code == 200, path
+        assert 'id="btn-connect"' in pilot.text, path
+        assert "Call it (button)" in pilot.text, path
+        assert "Measured on a machine" in pilot.text, path
+    assert "redwater-runtime" not in client.get("/pilot", auth=(USER, PASSWORD)).text
+
+    # the pilot page's own assets resolve through the same door
+    for asset in ("/static/app.js", "/static/styles.css"):
+        assert client.get(asset, auth=(USER, PASSWORD)).status_code == 200, asset
