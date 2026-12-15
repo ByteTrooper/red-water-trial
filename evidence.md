@@ -39,7 +39,7 @@ the one row still honestly empty.
 | --- | --- | --- | --- | --- | --- |
 | Interruptions handled | % of 20 tries | 100% (20/20) | 100% (20/20) | harness | `logs/replay-before.json`, `logs/replay-after.json` |
 | Reconnects restored | % of 10 tries | 100% (10/10) | 100% (10/10) | harness | `logs/replay-*.json` |
-| Reconnects restored on the device | % of 10 tries | - | **100% (10/10)** | device, real Chrome | `logs/metrics.jsonl`, `scenario: reconnect` |
+| Reconnects restored on the device | % of tries | - | **100% (17/17)**, in two batches of 7 and 10 | device, real Chrome | `logs/metrics.jsonl`, `scenario: reconnect` |
 | Cut-in detection latency | ms | 20 (1 frame) | 40 (2 frames) | harness | same |
 | False stops from a noisy room | count of 5 | **5/5** | **0/5** | harness | same |
 | Voice still detected in that room | count of 5 | 5/5 | 5/5 | harness | same |
@@ -234,6 +234,11 @@ worker seat.
 | Landed in review with a commit | 3 of 4 (`fd8fb66`, `03fca53`, `953e9f0`) | `logs/run-20261213-182414/*.log` |
 | Stopped before a commit | 1 of 4, and the reason is in its log | same |
 | Spend | none: the free tier, four model calls | `run.json`, `*.log` |
+
+The three hashes in that table are commits the run made on its own local `agent/<task>`
+branches. Those branches were never pushed, so the hashes do not resolve in this
+repository: `git show fd8fb66` will fail. They are quoted exactly as the run's logs record
+them, which is what `logs/run-20261213-182414/*.log` is there to let you check line by line.
 
 ```bash
 TEAM_API_BASE=https://api.groq.com/openai/v1 TEAM_MODEL=openai/gpt-oss-120b \
