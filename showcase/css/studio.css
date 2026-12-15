@@ -32,7 +32,7 @@ header{background:var(--paper)}
 h1,h2,h3,p{margin:0}
 h1{font-size:min(7.45vw,112px);letter-spacing:-.056em;line-height:1;margin:28px 0 24px -.052em;white-space:nowrap}
 .copy p{font-size:clamp(21px,1.85vw,29px);max-width:17em;line-height:1.31;letter-spacing:-.035em;color:#bfbdba}
-.actions{gap:30px;margin-top:38px}
+.actions{gap:30px;row-gap:12px;flex-wrap:wrap;margin-top:38px}
 .btn,#load{display:inline-flex;gap:12px;background:var(--ac);color:#211612;padding:16px 23px;line-height:1.3;border-radius:32px;transition:background .2s,transform .2s}
 .btn:hover,#load:hover{background:#ff987e;transform:translateY(-2px)}
 .btn.alt{background:#242627;color:var(--ink);border:1px solid #666}
