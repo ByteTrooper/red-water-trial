@@ -131,14 +131,17 @@ function handle(ev) {
       audioEnd();
       break;
     case "stop":
+      // A stop the server asked for is a cut-in that was handled, whether or not this
+      // page has a microphone clock to time it with. Counting "tried" and "handled" in
+      // the same place made the counter 100% by construction, which is a metric that
+      // cannot fail and therefore says nothing.
       if (state.typedTurn) notMeasured("m-stop", "stop", "cut-in");
-      stopSpeaking(ev);
+      stopSpeaking(ev);                 // this counts the attempt
+      state.counts.intHandled += 1;     // the server asked for the stop, so it happened
+      $("m-int").textContent = `${state.counts.intHandled} / ${state.counts.intTried}`;
       break;
     case "stopped":
       measured("m-stop", "stop", ev.stop_ms);
-      state.counts.intTried += 1;
-      state.counts.intHandled += 1;
-      $("m-int").textContent = `${state.counts.intHandled} / ${state.counts.intTried}`;
       log("sys", `stopped in ${ev.stop_ms} ms`);
       break;
     case "response_measured":
@@ -339,6 +342,7 @@ function fallback(text, done) {
 
 function stopSpeaking(ev) {
   const t0 = performance.now();
+  state.counts.intTried += 1;          // the page asked; the server says whether it stopped
   window.speechSynthesis.cancel();
   if (state.player) { try { state.player.pause(); } catch (_) {} }
   if (streamState.audio) { try { streamState.audio.pause(); } catch (_) {} }
