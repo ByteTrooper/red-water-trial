@@ -60,17 +60,37 @@ function setBadge(id, text, on) {
 }
 
 // ---------------------------------------------------------------- transport
+// A closed socket is still an object, so "state.ws is set" never means "connected". The page
+// asks wsOpen() for the truth. A socket that closes while the page is idle is reopened too,
+// because a reviewer who reads the page for a minute and then presses Start listening must not
+// land on a dead one. Idle retries are counted apart from state.reconnects, which is the
+// Reconnects row: that row counts a drop in the middle of a session, and nothing else.
+function wsOpen() { return !!state.ws && state.ws.readyState === 1; }
+
 function connect() {
+  // one socket at a time: asking twice while one is still opening must not open a second
+  if (state.ws && (state.ws.readyState === 0 || state.ws.readyState === 1)) return state.ws;
   const proto = location.protocol === "https:" ? "wss" : "ws";
   const ws = new WebSocket(`${proto}://${location.host}/ws`);
   state.ws = ws;
+  setBadge("badge-state", "connecting", false);
+  // the hosted demo runs on a free instance that sleeps, and waking it can take most of a
+  // minute: say that instead of leaving the badge on "connecting" with no explanation
+  const slow = setTimeout(() => {
+    if (ws.readyState !== 1) log("sys", "still connecting - the free demo instance may be waking up (this can take a minute)");
+  }, 4000);
   ws.onopen = () => {
+    clearTimeout(slow);
     state.consecutiveFails = 0;               // backoff is per outage, not per session
+    state.idleRetries = 0;
+    setBadge("badge-state", state.running ? "listening" : "connected", !!state.running);
     ws.send(JSON.stringify({ type: "hello", mode: state.mode, persona: state.persona,
                              client_id: state.clientId }));
     if (state.reconnects > 0) log("sys", `reconnected (attempt ${state.reconnects})`);
+    if (state.idleRecovered) { state.idleRecovered = false; log("sys", "back in touch with the server"); }
   };
   ws.onclose = () => {
+    clearTimeout(slow);
     setBadge("badge-state", "disconnected", false);
     // a real drop reconnects and asks the server to resume the conversation it was in
     if (state.running) {
@@ -79,9 +99,38 @@ function connect() {
       const wait = Math.min(2000, 300 * state.consecutiveFails);
       log("bad", `connection lost, retrying in ${wait} ms`);
       setTimeout(connect, wait);
+    } else if ((state.idleRetries || 0) < 6) {
+      // nothing is being listened to yet, so this costs nobody a turn; give up after six
+      // tries rather than hammering a sleeping instance, and leave the button to try again
+      state.idleRetries = (state.idleRetries || 0) + 1;
+      state.idleRecovered = true;
+      setTimeout(connect, Math.min(3000, 500 * state.idleRetries));
+    } else {
+      log("bad", "no connection to the server; press Start listening to try again");
     }
   };
   ws.onmessage = (e) => handle(JSON.parse(e.data));
+  return ws;
+}
+
+// Resolve once the socket is open, so a press does not start the microphone onto a socket
+// that is still opening or has already closed.
+function connectAndWait(timeoutMs) {
+  if (wsOpen()) return Promise.resolve(true);
+  const ws = connect();
+  return new Promise((resolve) => {
+    const done = (ok) => {
+      clearTimeout(timer);
+      ws.removeEventListener("open", onOpen);
+      ws.removeEventListener("close", onFail);
+      resolve(ok);
+    };
+    const onOpen = () => done(true);
+    const onFail = () => done(false);
+    const timer = setTimeout(() => done(wsOpen()), timeoutMs);
+    ws.addEventListener("open", onOpen);
+    ws.addEventListener("close", onFail);
+  });
 }
 
 function send(obj) {
@@ -503,7 +552,13 @@ $("btn-export").onclick = async () => {
 
 // ---------------------------------------------------------------- wiring
 $("btn-connect").onclick = async () => {
-  if (!state.ws) connect();
+  if (!wsOpen()) {
+    const ok = await connectAndWait(10000);
+    if (!ok) {
+      log("bad", "no connection yet - the free demo instance may still be waking; press Start listening again in a few seconds");
+      return;
+    }
+  }
   try { await startListening(); } catch (e) { log("bad", `mic failed: ${e.message}`); }
 };
 $("btn-wake").onclick = () => send({ type: "button" });
