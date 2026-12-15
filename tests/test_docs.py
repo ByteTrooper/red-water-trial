@@ -83,3 +83,25 @@ def test_a_document_that_names_a_file_is_naming_one_that_exists():
             if not (REPO / name).exists():
                 missing.append(f"{path.relative_to(REPO)} -> {name}")
     assert not missing, missing
+
+
+def test_the_eval_table_lists_every_eval_and_the_right_number_of_them():
+    """docs/EVALS.md is the page a reviewer reads to judge the gates, so it has to be the
+    real list. It said twelve while the tree had nineteen, which is the same class of small
+    lie as a test count in prose."""
+    from evals.run import EVALS
+
+    text = (REPO / "docs" / "EVALS.md").read_text()
+    listed = set(re.findall(r"^\| `([a-z_]+)` \|", text, re.M))
+    actual = {fn().name for fn in EVALS}
+    missing = sorted(actual - listed)
+    extra = sorted(listed - actual)
+    assert not missing, f"docs/EVALS.md does not list: {', '.join(missing)}"
+    assert not extra, f"docs/EVALS.md lists evals that do not exist: {', '.join(extra)}"
+    words = {12: "Twelve", 13: "Thirteen", 14: "Fourteen", 15: "Fifteen", 16: "Sixteen",
+             17: "Seventeen", 18: "Eighteen", 19: "Nineteen", 20: "Twenty", 21: "Twenty-one"}
+    stated = re.search(r"^(Twelve|Thirteen|Fourteen|Fifteen|Sixteen|Seventeen|Eighteen|"
+                       r"Nineteen|Twenty|Twenty-one) checks", text, re.M)
+    assert stated, "docs/EVALS.md no longer opens with the number of checks"
+    assert stated.group(1) == words.get(len(actual), stated.group(1)), (
+        f"docs/EVALS.md says {stated.group(1)} checks; evals/run.py has {len(actual)}")

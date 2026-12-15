@@ -1,6 +1,6 @@
 # The evals
 
-Twelve checks with thresholds, in `evals/run.py`. They run offline in well under a second,
+Nineteen checks with thresholds, in `evals/run.py`. They run offline in well under a second,
 which is why `make check` can afford to run them on every change.
 
 | Eval | Threshold | What breaking it would look like |
@@ -17,6 +17,13 @@ which is why `make check` can afford to run them on every change.
 | `intent_and_arguments` | at least 80% of 15 instructions, with the right title and owner | a tool call that fires with the wrong argument |
 | `talk_over_during_generation` | 100% of 5 cut-ins while the reply is being written | the stale answer is spoken over the person who interrupted |
 | `endpoint_judgement` | 100% of 10 labelled sentence tails | a turn ends on "remind me to", or never ends at all |
+| `persona_button_changes_the_answer` | 100% of a cue-free question, both personas | the persona button changes the badge and not the words |
+| `wake_phrase_is_the_configured_one` | 100% of two: the configured name wakes it, the old one does not | a deployment that renames the device still answers to its old name |
+| `spoken_text_has_no_markup` | 0 of 16 spoken replies, both personas | the voice reads out an asterisk |
+| `summary_invents_nothing` | 100% of empty, small talk and one decision | small talk is summarised as a decision |
+| `ceiling_free_path` | 100% of six: over the ceiling, the turn is still answered | a turn over the ceiling is refused instead of answered from the built-in rules |
+| `audio_ceiling_is_honest` | 100% of four: the audio budget refuses and says so | the microphone pauses without saying that typing still works |
+| `rejected_proposal_writes_nothing` | 100% of turned down and never answered | a proposal nobody approved still writes |
 
 Each eval writes its own log under `logs/evals/`, separate from the device log, because
 test data must never be mistaken for a measurement.
