@@ -57,14 +57,18 @@ and the failures look like bugs in the code rather than a missing step.
 
 ## If something looks broken while you are on the call
 
-The branch you cloned is the submitted one, and its head passed `make check`. The last
-commit known to pass is also tagged:
+The branch you cloned is the submitted one, and its head passed `make check`. The snapshots
+that passed are tagged, and the tags carry their date:
 
 ```bash
-git checkout known-good      # the green snapshot
-make check && make redwater  # still green, still demoable
-git switch -                 # back to the branch you came from
+git tag -l 'as-submitted-*'        # one tag per day a snapshot was taken
+git checkout as-submitted-2026-12-15   # the green snapshot this page describes
+make check && make redwater        # still green, still demoable
+git switch -                       # back to the branch you came from
 ```
+
+The undated `known-good` tag is older than the branch you are on and is kept only so an older
+link still resolves; do not use it to recover this submission.
 
 Nothing you need for the demo lives only in an uncommitted file.
 
