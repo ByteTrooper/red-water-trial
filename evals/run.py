@@ -168,6 +168,30 @@ def eval_summary() -> EvalResult:
                       ", ".join(f"{k}={'ok' if v else 'MISSING'}" for k, v in checks.items()))
 
 
+CHATTER_CASE = [Turn("Ana", "Nice weather today."), Turn("Sam", "Yes it is.")]
+
+
+def eval_summary_invents_nothing() -> EvalResult:
+    """A summary that finds something in small talk is worse than one that finds nothing.
+
+    summary_extraction measures recall on a meeting with all three in it. Recall alone is
+    satisfied by an extractor that labels everything a decision, so this measures the other
+    side: silence stays silent, and one decision does not become a decision plus an action.
+    """
+    checks = {}
+    empty = summarise([])
+    checks["empty_stays_empty"] = not (empty.decisions or empty.actions or empty.open_questions)
+    chatter = summarise(CHATTER_CASE)
+    checks["chatter_stays_empty"] = not (chatter.decisions or chatter.actions or chatter.open_questions)
+    one = summarise([Turn("Ana", "We decided to ship the narrow slice on Friday.")])
+    checks["one_decision_found"] = any("narrow slice" in d for d in one.decisions)
+    checks["no_invented_action"] = not one.actions
+    checks["no_invented_question"] = not one.open_questions
+    pct = round(100 * sum(checks.values()) / len(checks), 1)
+    return EvalResult("summary_invents_nothing", pct, "%", "== 100%", pct == 100,
+                      ", ".join(f"{k}={'ok' if v else 'MISSING'}" for k, v in checks.items()))
+
+
 def eval_permission_flow() -> EvalResult:
     cfg = eval_cfg()
     session = Session(cfg, brain=RulesBrain(), metrics=Metrics(cfg.log_path), mode="after")
@@ -430,7 +454,7 @@ def eval_rejected_proposal_writes_nothing() -> EvalResult:
 
 EVALS = (eval_wake_precision, eval_wake_set_recall, eval_off_name_false_wakes,
          eval_mention_false_wakes, eval_persona_routing, eval_interruptions, eval_reconnects,
-         eval_summary, eval_permission_flow, eval_intent_replies,
+         eval_summary, eval_summary_invents_nothing, eval_permission_flow, eval_intent_replies,
          eval_talk_over_during_generation, eval_endpoint_judgement,
          eval_ceiling_free_path, eval_audio_ceiling_is_honest,
          eval_rejected_proposal_writes_nothing)
