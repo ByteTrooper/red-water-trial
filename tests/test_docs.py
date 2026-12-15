@@ -105,3 +105,30 @@ def test_the_eval_table_lists_every_eval_and_the_right_number_of_them():
     assert stated, "docs/EVALS.md no longer opens with the number of checks"
     assert stated.group(1) == words.get(len(actual), stated.group(1)), (
         f"docs/EVALS.md says {stated.group(1)} checks; evals/run.py has {len(actual)}")
+
+
+def test_the_readme_ceilings_are_the_ceilings_the_code_enforces():
+    """The README states three numbers a reviewer can check against the running demo.
+
+    They are the demo's promise about what it costs to hammer it, and they were written by
+    hand next to the arithmetic that set them. Changing a default without touching the
+    sentence would leave the page describing a limit nobody is under.
+    """
+    from redwater import basicauth
+
+    text = (REPO / "README.md").read_text()
+    empty = {}
+    turns = basicauth.turn_limit(empty)
+    minutes = basicauth.audio_budget(empty) / 60
+    daily = basicauth.daily_turns(empty)
+
+    stated = re.search(r"(\d+)\s+turns and (\d+)\s+minutes of audio an hour", text)
+    assert stated, "the README no longer states the hourly ceilings in a form this can read"
+    assert int(stated.group(1)) == turns, f"README says {stated.group(1)} turns, code enforces {turns}"
+    assert int(stated.group(2)) == minutes, (
+        f"README says {stated.group(2)} minutes of audio, code enforces {minutes:g}")
+
+    per_day = re.search(r"(\d+)\s+paid answers a day", text)
+    assert per_day, "the README no longer states the daily cap"
+    assert int(per_day.group(1)) == daily, (
+        f"README says {per_day.group(1)} paid answers a day, code enforces {daily}")
