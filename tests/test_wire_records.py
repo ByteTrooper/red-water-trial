@@ -174,3 +174,38 @@ def test_a_sample_clip_ends_with_a_done_so_the_page_can_let_go(tmp_path, served_
         await ws.close()
 
     asyncio.run(scenario())
+
+
+def test_switching_the_voice_reports_what_is_actually_live(tmp_path, served_app):
+    """The page's provider buttons show what the server says is live, not what was clicked.
+
+    A switch that half-works is the dangerous case: the page would label the voice one thing
+    while the other one speaks. So every reply carries the live map, and a choice that cannot
+    be used says nothing was switched and names what is still running.
+    """
+    import websockets
+
+    from redwater.config import Config
+    from redwater.server import create_app
+
+    log = tmp_path / "metrics.jsonl"
+    log.write_text("")
+    app = create_app(Config(log_path=str(log)))
+    server, port = served_app(app)
+
+    async def scenario():
+        ws = await _open(app, port, websockets)()
+        await ws.send(json.dumps({"type": "provider", "family": "tts", "id": "browser"}))
+        switched = json.loads(await ws.recv())
+        assert switched["type"] == "provider" and switched["ready"] is True
+        assert switched["live"]["tts"] == "browser", switched
+        assert switched["error"] == ""
+
+        await ws.send(json.dumps({"type": "provider", "family": "tts", "id": "kazoo"}))
+        refused = json.loads(await ws.recv())
+        assert refused["ready"] is False
+        assert "nothing was switched" in refused["note"]
+        assert refused["live"]["tts"] == "browser", "a refused switch must not move what is live"
+        await ws.close()
+
+    asyncio.run(scenario())
