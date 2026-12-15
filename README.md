@@ -99,7 +99,7 @@ A paid-trial submission in two parts, exactly as the brief splits it:
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev,server,stt]"   # stt is what the local recogniser needs
-make check                             # lint, the whole test suite, and 12 evals
+make check                             # lint, the whole test suite, and the evals
 make redwater                          # http://127.0.0.1:8765
 ```
 
@@ -172,7 +172,7 @@ authored by Harshith C.
 | JSON board + `flock` | Concurrency control you can read and diff, no service to run | A single file; fine for one person, not for ten |
 | fastapi + uvicorn | The one place a framework earns its keep: a websocket with reconnects | One dependency |
 | Browser `speechSynthesis` + local `faster-whisper` | No keys in the repo, the Pi can run the same code, a reviewer can reproduce the numbers | A less beautiful voice than a paid TTS |
-| pytest + ruff + evals | "Did this make it worse?" has to be one command or nobody runs it | ~5 s per check |
+| pytest + ruff + evals | "Did this make it worse?" has to be one command or nobody runs it | ~25 s for the full check |
 | Any worker behind an adapter | The harness is not married to one vendor: the same queue runs Claude Code, Codex, aider, or a per-token model over an OpenAI-compatible endpoint | The prompt is the interface, so it must stay disciplined |
 
 ## What runs where
