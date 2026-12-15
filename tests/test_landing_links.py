@@ -76,9 +76,17 @@ def test_both_pages_stop_a_reply_the_same_way():
 
 
 def test_each_sample_clip_can_be_played_without_sending_it():
-    """A reviewer choosing a clip has to be able to hear it first; playing must not send."""
+    """A reviewer choosing a clip has to be able to hear it first; playing must not send.
+
+    The sentence has to name both controls, not just promise that one of them is safe: the
+    arrow previews and the row sends, and a reader who cannot tell which is which stops to
+    work it out at the worst moment.
+    """
     html = LANDING.read_text(encoding="utf-8")
-    assert "Play here, nothing is sent" in html, "the page must say that playing is not sending"
+    assert "The play arrow previews here and sends nothing." in html, (
+        "the page must say that the arrow plays without sending")
+    assert "Pressing the row sends the clip to the recogniser." in html, (
+        "the page must say which control sends")
     assert html.count('title="Send this clip through the recogniser"') >= 5
     assert html.count('aria-label="Play this clip here, it is not sent"') >= 5
     js = (LANDING.parents[1] / "showcase" / "js" / "voice.js").read_text(encoding="utf-8")
