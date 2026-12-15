@@ -44,7 +44,7 @@ the one row still honestly empty.
 | False stops from a noisy room | count of 5 | **5/5** | **0/5** | harness | same |
 | Voice still detected in that room | count of 5 | 5/5 | 5/5 | harness | same |
 | Local speech recognition latency | ms for 11.0 s of speech | - | 589 warm (1216 cold, model load) | harness | `logs/stt-local.json` |
-| Time to first playable reply audio (Sarvam `bulbul:v3`, one sentence) | s | 2.67 REST, whole clip in hand | 0.97 streaming, first chunk | API, 3 runs each | `logs/tts-streaming.json` |
+| Time to first playable reply audio (streaming voice, first chunk) | ms | not measured on the REST path for this model: the only REST run committed is `bulbul:v4-flash` at 2.43 s | **972.0 ms p50**, 1005.2 ms p95, over 32 clips | harness | `logs/eval-set.json` |
 | Same, on `bulbul:v4-flash` with a voice it accepts | s | 2.43 REST | 0.82 streaming | API, 3 runs each | `logs/tts-streaming-v4flash.json` |
 | Local speech recognition accuracy on a clean recording | % of words | - | 100% | harness | same |
 | Wake precision (called vs not called) | % of 20 utterances | - | 100% (0 false wakes, 6/6 recognised) | harness | `logs/evals/evals-*.json` |
@@ -77,7 +77,7 @@ than a blank cell.
 | Row | Harness baseline | What it covers | What it leaves out |
 | --- | --- | --- | --- |
 | Voice stage only, **not** a response time | **0.97 s** to the first reply audio chunk, plus about 1 ms for the rule brain to choose the reply | reply chosen -> first audio bytes ready | the microphone, the recogniser, the client's playback start and the network hop, which is why the response-time row above stays empty |
-| Stop time | **40 ms** median, 5 of 5 cut-ins | cut-in -> the detector fires | the speaker actually going quiet, which only the page can time |
+| Stop time | **20 ms** median, 14 of 14 cut-ins, worst 20 ms (`logs/bargein.json`, re-run 15 Dec) | cut-in -> the detector fires | the speaker actually going quiet, which only the page can time |
 | Words heard | **100%** of words on a clean 11.0 s clip (`tiny.en`) | the recogniser on clean audio | a real room, a real microphone, and the device speaking over itself |
 
 Commands, all runnable on the laptop:
