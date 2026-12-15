@@ -83,15 +83,37 @@ def test_a_document_that_names_a_file_is_naming_one_that_exists():
     """`docs/NEXT-TWO-WEEKS.md` pointed at `docs/TEAM.md`, which has never existed.
 
     A reviewer who follows a reference into nothing stops trusting the rest of the page,
-    and it costs one glob to check.
+    and it costs one glob to check. The first version of this looked only at backticked
+    `docs/*.md` names, and only in `docs/`, `README.md` and `evidence.md`, so the same
+    mistake in a markdown link, or in any other directory, went unnoticed. This one reads
+    every markdown file in the repo root and in `docs/` and checks both kinds of
+    reference: a markdown link target, and a backticked path under a directory that is
+    actually in this tree.
+
+    `logs/pilot.jsonl` is the one allowed absence: the running instance writes it and a
+    restart loses it, which both documents that name it say out loud.
     """
-    named = re.compile(r"`(docs/[A-Za-z0-9_.-]+\.md)`")
-    missing = []
-    for path in sorted(REPO.glob("docs/*.md")) + [REPO / "README.md", REPO / "evidence.md"]:
-        for name in named.findall(path.read_text()):
-            if not (REPO / name).exists():
-                missing.append(f"{path.relative_to(REPO)} -> {name}")
-    assert not missing, missing
+    allowed_missing = {"logs/pilot.jsonl"}
+    roots = tuple(
+        d.name + "/" for d in REPO.iterdir()
+        if d.is_dir() and not d.name.startswith((".", "__"))
+    )
+    broken = []
+    for page in sorted(REPO.glob("*.md")) + sorted(REPO.glob("docs/*.md")):
+        text = page.read_text()
+        for target in re.findall(r"\]\(([^)\s]+)\)", text):
+            if target.startswith(("http://", "https://", "#", "mailto:")):
+                continue
+            path = target.split("#")[0]
+            if path and not (REPO / path).exists() and not (page.parent / path).exists():
+                broken.append(f"{page.relative_to(REPO)} links to {target}")
+        for name in sorted(set(re.findall(r"`([A-Za-z0-9_./<>-]+)`", text))):
+            if not name.startswith(roots) or "<" in name or name.endswith("/"):
+                continue
+            if name in allowed_missing or (REPO / name).exists():
+                continue
+            broken.append(f"{page.relative_to(REPO)} names {name}")
+    assert not broken, broken
 
 
 def test_the_eval_table_lists_every_eval_and_the_right_number_of_them():
