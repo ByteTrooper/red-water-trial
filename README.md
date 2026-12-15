@@ -13,10 +13,24 @@ it can be unavailable or behave differently from a local run. The local build is
 reference; the hosted one is a convenience, so check anything you care about locally.
 
 The public demo has no password, on purpose: a reviewer should not have to ask for one, and
-the link has already been shared. It is rate limited instead - 10 typed turns and 5 minutes of
-audio an hour from one address, enforced by the server (`REDWATER_RATE_LIMIT_TURNS`,
-`REDWATER_RATE_LIMIT_AUDIO` in `docs/DEPLOY-RUNBOOK.md`) - and every key behind it is on a free
-tier, so the worst a stranger can spend is a few hours of free quota rather than money.
+the link has already been shared. It is rate limited instead, and the ceilings come from what
+is actually left on the accounts behind it (read on 15 Dec): Deepgram holds $199.49 of credit
+(about 25,900 minutes of audio), Groq's free tier is a rate limit rather than a balance, and
+Sarvam - the only line that can run out - holds 545 rupees, at 0.3 paise a character, which is
+about 1,200 answers of the length this demo gives.
+
+So: 60 turns and 5 minutes of audio an hour from one address, and 200 paid answers a day for
+the whole demo. The hourly number is per address, and a panel sits behind one address, which
+is why it is 60 and not 10: five people for ten minutes is thirty turns, and ten would have
+refused the eleventh. The daily cap is what stops a link that travelled - at about 45 paise a
+turn, 200 a day is roughly six days of worst-case burn on the 545 rupees, and no honest panel
+reaches it. The ceilings are `REDWATER_RATE_LIMIT_TURNS`, `REDWATER_RATE_LIMIT_AUDIO` and
+`REDWATER_DAILY_TURNS` in `docs/DEPLOY-RUNBOOK.md`.
+
+When the paid answers run out the demo does not stop: the turn is answered from the built-in
+rules and the browser's own voice, which cost nothing, and the page says so in a sentence that
+names what still works. Only the audio ceiling refuses, because recognition is the one cost
+with no free path, and that sentence says typing still works.
 
 Known limits today: response time and stop time on a real speaker are still unmeasured (the
 rows in `evidence.md` are empty on purpose), and the free instance holds four sessions at a

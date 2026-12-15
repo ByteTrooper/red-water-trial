@@ -6,7 +6,9 @@ typed into a dashboard, so the interesting cases are the typos, not the happy pa
 """
 from __future__ import annotations
 
+import asyncio
 import base64
+import json
 
 import pytest
 
@@ -28,19 +30,27 @@ def test_no_setting_at_all_keeps_the_login_on():
     assert basicauth.auth_enabled({}) is True
 
 
-def test_the_ceiling_defaults_to_ten_turns():
-    assert basicauth.turn_limit({}) == 10
+def test_the_ceiling_defaults_to_sixty_turns():
+    """Sixty an hour, because the ceiling is per address and a panel shares one address."""
+    assert basicauth.turn_limit({}) == 60
     assert basicauth.turn_limit({basicauth.TURNS_VAR: "25"}) == 25
 
 
 def test_an_unreadable_ceiling_falls_back_to_the_default():
-    assert basicauth.turn_limit({basicauth.TURNS_VAR: "ten"}) == 10
-    assert basicauth.turn_limit({basicauth.TURNS_VAR: ""}) == 10
+    assert basicauth.turn_limit({basicauth.TURNS_VAR: "ten"}) == 60
+    assert basicauth.turn_limit({basicauth.TURNS_VAR: ""}) == 60
 
 
 def test_a_negative_ceiling_falls_back_instead_of_turning_the_limit_off():
     """`-5` used to become 0, and 0 means no ceiling at all: a typo that spends money."""
-    assert basicauth.turn_limit({basicauth.TURNS_VAR: "-5"}) == 10
+    assert basicauth.turn_limit({basicauth.TURNS_VAR: "-5"}) == 60
+
+
+def test_the_day_cap_defaults_to_two_hundred_and_falls_back_the_same_way():
+    assert basicauth.daily_turns({}) == 200
+    assert basicauth.daily_turns({basicauth.DAILY_VAR: "50"}) == 50
+    assert basicauth.daily_turns({basicauth.DAILY_VAR: "lots"}) == 200
+    assert basicauth.daily_turns({basicauth.DAILY_VAR: "-1"}) == 200
 
 
 def test_zero_is_the_documented_way_to_turn_the_ceiling_off():
@@ -95,3 +105,77 @@ def test_a_malformed_frame_counts_as_no_audio_rather_than_raising():
     limit = basicauth.TurnLimit(app=None, turns=10, window_s=3600.0, audio_s=60.0)
     assert limit.seconds_of_audio("not base64!!") == 0.0
     assert limit.seconds_of_audio("") == 0.0
+
+
+def _run_one_turn(limit, who="1.2.3.4", text="hello"):
+    """Send one turn through the limiter and report what the app got and the page saw."""
+    got, sent = [], []
+
+    async def app(scope, receive, send):
+        got.append(await receive())
+
+    limit.app = app
+
+    async def send(message):
+        sent.append(json.loads(message["text"]))
+
+    scope = {"type": "websocket", "client": (who, 1), "headers": []}
+
+    async def receive():
+        return {"type": "websocket.receive", "text": json.dumps({"type": "text", "text": text})}
+
+    asyncio.run(limit(scope, receive, send))
+    return json.loads(got[0]["text"]), sent
+
+
+def test_a_tripped_turn_ceiling_answers_anyway_from_the_free_path():
+    """A reviewer told what still works keeps going; one told to come back later stops."""
+    limit = basicauth.TurnLimit(app=None, turns=1, window_s=3600.0, clock=lambda: 0.0,
+                               daily=0)
+    first, sent_first = _run_one_turn(limit)
+    assert "free" not in first and sent_first == []
+
+    second, sent_second = _run_one_turn(limit)
+    assert second.get("free") is True, "the turn must still be answered"
+    notice = next(m for m in sent_second if m.get("type") == "limited")
+    assert notice["free"] is True
+    assert "cost nothing" in notice["text"]
+    assert "minute" in notice["text"], "an hourly ceiling must say when the paid ones return"
+
+
+def test_the_day_cap_degrades_every_address_not_just_the_one_that_spent_it():
+    limit = basicauth.TurnLimit(app=None, turns=60, window_s=3600.0, clock=lambda: 0.0,
+                                daily=1)
+    assert "free" not in _run_one_turn(limit, who="1.1.1.1")[0]
+    other, sent = _run_one_turn(limit, who="2.2.2.2")
+    assert other.get("free") is True
+    notice = next(m for m in sent if m.get("type") == "limited")
+    assert "today" in notice["text"] and "tomorrow" in notice["text"]
+
+
+def test_the_audio_ceiling_refuses_and_says_what_still_works():
+    """Audio is the one ceiling with no free path: recognition is what costs money."""
+    got, sent = [], []
+
+    async def app(scope, receive, send):
+        got.append(await receive())
+
+    async def send(message):
+        sent.append(json.loads(message["text"]))
+
+    limit = basicauth.TurnLimit(None, turns=60, window_s=3600.0, clock=lambda: 0.0,
+                                audio_s=1.0, daily=0)
+    frame = base64.b64encode(b"\x00\x00" * 16000).decode()
+
+    async def receive():
+        return {"type": "websocket.receive",
+                "text": json.dumps({"type": "audio", "pcm": frame})}
+
+    limit.app = app
+    scope = {"type": "websocket", "client": ("1.2.3.4", 1), "headers": []}
+    asyncio.run(limit(scope, receive, send))
+    asyncio.run(limit(scope, receive, send))
+    notice = next(m for m in sent if m.get("type") == "limited")
+    assert notice["free"] is False
+    assert "typing still works" in notice["text"]
+    assert json.loads(got[-1]["text"])["type"] == "noop", "a refused frame is not transcribed"

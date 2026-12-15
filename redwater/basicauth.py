@@ -21,6 +21,7 @@ import binascii
 import json
 import os
 import secrets
+import threading
 import time
 
 REALM = "Red Water demo"
@@ -72,10 +73,10 @@ def turn_limit(environ=None) -> int:
     """
     env = os.environ if environ is None else environ
     try:
-        value = int(env.get(TURNS_VAR, "10"))
+        value = int(env.get(TURNS_VAR, "60"))
     except ValueError:
-        return 10
-    return value if value >= 0 else 10
+        return 60
+    return value if value >= 0 else 60
 
 
 def window_seconds(environ=None) -> float:
@@ -105,6 +106,25 @@ def audio_budget(environ=None) -> float:
     return value if value >= 0 else 300.0
 
 
+DAILY_VAR = "REDWATER_DAILY_TURNS"
+
+
+def daily_turns(environ=None) -> int:
+    """Paid answers the whole demo may spend in a day, across every address.
+
+    The hourly ceilings stop one address; this stops a link that travelled. Two hundred
+    is the number the balance supports: Sarvam's speech is the only line that can run out,
+    at about forty-five paise a turn, so two hundred a day is roughly six days of
+    worst-case burn on what is left, and no honest panel reaches it.
+    """
+    env = os.environ if environ is None else environ
+    try:
+        value = int(env.get(DAILY_VAR, "200"))
+    except ValueError:
+        return 200
+    return value if value >= 0 else 200
+
+
 class TurnLimit:
     """A per-address ceiling on what can spend the keys: turns and audio seconds.
 
@@ -118,13 +138,17 @@ class TurnLimit:
     than a plain sentence saying to come back later.
     """
 
-    def __init__(self, app, turns: int = 10, window_s: float = 3600.0, clock=time.monotonic,
-                 audio_s: float = 300.0):
+    def __init__(self, app, turns: int = 60, window_s: float = 3600.0, clock=time.monotonic,
+                 audio_s: float = 300.0, daily: int = 200):
         self.app = app
         self.turns = turns
         self.window_s = window_s
         self.clock = clock
         self.audio_s = audio_s
+        self.daily = daily
+        self._day: str | None = None
+        self._day_turns = 0
+        self._day_lock = threading.Lock()
         self.seen: dict[str, list[float]] = {}
         self.audio: dict[str, list[tuple[float, float]]] = {}
 
@@ -158,15 +182,49 @@ class TurnLimit:
             return 0.0
 
     def take(self, who: str) -> tuple[bool, int]:
-        """Count one turn for `who`, or say how long to wait. Never raises."""
+        """Count one turn for `who`, or say how long to wait. Never raises.
+
+        A wait of 0 means the day's allowance is spent rather than the hour's.
+        """
         now = self.clock()
+        if self.daily and self.day_spent():
+            return False, 0
         recent = [t for t in self.seen.get(who, []) if now - t < self.window_s]
         if self.turns and len(recent) >= self.turns:
             self.seen[who] = recent
             return False, max(1, int((self.window_s - (now - recent[0])) / 60) + 1)
         recent.append(now)
         self.seen[who] = recent
+        self.spend_day()
         return True, 0
+
+    def day_spent(self) -> bool:
+        """True when the whole demo has spent its paid answers for today."""
+        today = time.strftime("%Y-%m-%d")
+        with self._day_lock:
+            if self._day != today:
+                self._day, self._day_turns = today, 0
+            return bool(self.daily) and self._day_turns >= self.daily
+
+    def spend_day(self) -> None:
+        with self._day_lock:
+            self._day_turns += 1
+
+    def turn_message(self, wait: int) -> str:
+        """What a person reads when the paid answers are used up. It has to be usable.
+
+        The turn is still answered, from the built-in rules and the browser's own voice,
+        which cost nothing - so the sentence says what still works instead of asking them
+        to come back later.
+        """
+        if wait:
+            return (f"This demo pays for {self.turns} answers an hour from one address, and that "
+                    f"is used up. Your next answers come from the built-in rules and your "
+                    f"browser's voice, which cost nothing. The paid ones return in about "
+                    f"{wait} minute{'s' if wait != 1 else ''}.")
+        return ("This demo has spent today's paid answers. From here they come from the "
+                "built-in rules and your browser's voice, which cost nothing. The paid ones "
+                "reset tomorrow.")
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "websocket" or (not self.turns and not self.audio_s):
@@ -189,23 +247,24 @@ class TurnLimit:
                 if allowed:
                     return message
                 await send({"type": "websocket.send", "text": json.dumps({
-                    "type": "limited",
+                    "type": "limited", "free": False,
                     "text": (f"This demo allows {int(self.audio_s / 60)} minutes of audio an hour "
-                             f"from one address. Try again in about {wait} minute"
-                             f"{'s' if wait != 1 else ''}.")})})
+                             f"from one address, and that is used up. The microphone is paused "
+                             f"for about {wait} minute{'s' if wait != 1 else ''}; typing still "
+                             f"works and the answers still come back.")})})
                 return {"type": "websocket.receive", "text": json.dumps({"type": "noop"})}
             if kind not in ("text", "speech_end"):
                 return message
             allowed, wait = self.take(who)
             if allowed:
                 return message
+            # Out of paid answers: say so, and answer the turn anyway from the built-in
+            # rules and the browser's own voice, which cost nothing. A reviewer who is
+            # told what still works keeps going; one who is told to come back later stops.
             await send({"type": "websocket.send", "text": json.dumps({
-                "type": "limited",
-                "text": (f"This demo allows {self.turns} requests an hour from one "
-                         f"address. Try again in about {wait} minute"
-                         f"{'s' if wait != 1 else ''}.")})})
-            # Hand the app something it ignores, so the refused turn is not answered.
-            return {"type": "websocket.receive", "text": json.dumps({"type": "noop"})}
+                "type": "limited", "free": True, "text": self.turn_message(wait)})})
+            data["free"] = True
+            return {"type": "websocket.receive", "text": json.dumps(data)}
 
         await self.app(scope, receive=limited, send=send)
 

@@ -327,11 +327,16 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
             task.add_done_callback(stream_tasks.discard)
             return await first
 
-        async def emit(events: list[dict]) -> float | None:
+        async def emit(events: list[dict], speak: bool = True) -> float | None:
             """Send events; return how long the first reply took to synthesise."""
             tts_ms = None
             for ev in events:
                 speech_form(ev)
+                if ev.get("type") == "speak" and not speak:
+                    # degraded turn: no cloud voice, the page speaks it itself
+                    ev["tts_skipped"] = "free turn"
+                    await sock.send_text(json.dumps(ev))
+                    continue
                 if ev.get("type") == "speak" and getattr(tts, "streaming", False):
                     tts_ms = await speak_streaming(ev)
                     continue
@@ -505,9 +510,26 @@ def create_app(cfg: Config | None = None, *, review: bool = False) -> FastAPI:
                         await emit([{"type": "error", "message": "Invalid text length."}])
                         continue
                     t_start = t0 = time.perf_counter()
-                    events = await asyncio.to_thread(session.on_transcript, msg.get("text", ""), now_ms())
+                    # A turn the ceiling has already degraded: answer it with the local
+                    # rules and no server speech, so it costs nothing. The page speaks it
+                    # with its own voice, which is the fallback it already uses when a
+                    # cloud voice fails.
+                    free = bool(msg.get("free"))
+                    saved_brain = session.brain
+                    if free:
+                        local = build_brain("rules")
+                        local.turns = getattr(saved_brain, "turns", [])
+                        local.router = getattr(saved_brain, "router", None) or local.router
+                        if hasattr(local, "memory"):
+                            local.memory = list(getattr(saved_brain, "memory", []))
+                        session.brain = local
+                    try:
+                        events = await asyncio.to_thread(session.on_transcript, msg.get("text", ""), now_ms())
+                    finally:
+                        if free:
+                            session.brain = saved_brain
                     brain_ms = (time.perf_counter() - t0) * 1000
-                    tts_ms = await emit(events)
+                    tts_ms = await emit(events, speak=not free)
                     await send_timing(events, brain_ms, tts_ms, t_start)
                 elif kind == "brain":
                     engine = msg.get("engine", "")

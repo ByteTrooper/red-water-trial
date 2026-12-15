@@ -173,6 +173,12 @@ function handle(ev) {
       // the server keeps the conversation; this row is what makes the number evidence
       send({ type: "reconnect", restored: !!ev.restored });
       break;
+    case "limited":
+      // the paid answers are used up; the turn is still answered from the built-in rules
+      // and this page speaks it itself, so say what happened instead of going quiet
+      log("sys", ev.text || "This demo's paid answers are used up. Answers come from the built-in rules.");
+      setBadge("badge-state", ev.free ? "rules" : "paused", false);
+      break;
     case "error":
       log("bad", `error: ${ev.message}`);
       break;

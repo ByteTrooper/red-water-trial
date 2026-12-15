@@ -407,12 +407,14 @@ def test_the_turn_limit_refuses_the_eleventh_turn_with_a_sentence():
 
     asyncio.run(limit({"type": "websocket", "client": ("203.0.113.9", 51234)}, receive, send))
 
-    assert len(seen) == 11
-    assert sum(1 for t in seen if t and '"noop"' in t) == 1
+    assert len(seen) == 11, "every turn reaches the app, including the one over the ceiling"
+    assert not any(t and '"noop"' in t for t in seen), "the eleventh turn is answered, not dropped"
+    assert json.loads(seen[-1]).get("free") is True, "it is marked so the app answers it locally"
     notice = [m for m in sent if m.get("type") == "websocket.send"]
     assert len(notice) == 1
     body = notice[0]["text"]
-    assert '"limited"' in body and "10 requests an hour" in body and "Try again in about" in body
+    assert '"limited"' in body and '"free": true' in body
+    assert "cost nothing" in body and "built-in rules" in body
 
 
 def test_the_pilot_page_is_served_next_to_the_landing_page(client):
