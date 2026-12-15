@@ -441,3 +441,37 @@ def test_the_pilot_page_is_served_next_to_the_landing_page(client):
     # the pilot page's own assets resolve through the same door
     for asset in ("/static/app.js", "/static/styles.css"):
         assert client.get(asset, auth=(USER, PASSWORD)).status_code == 200, asset
+
+
+def test_a_free_turn_is_answered_without_asking_the_paid_voice(client):
+    """Over a ceiling the turn still comes back; only the cloud voice is skipped.
+
+    The limiter marks the turn `free`, and the app answers it from the local rules and
+    sends no server speech, so the page speaks it itself. That is what makes the ceiling
+    a fallback rather than a refusal, and it is the half the limiter's own tests cannot see.
+    """
+    path = "wss://demo.example.org/ws"
+    headers = {"origin": ORIGIN, "authorization": LOGIN}
+
+    def one_turn(extra: dict) -> list[dict]:
+        events = []
+        with client.websocket_connect(path, headers=headers) as socket:
+            socket.send_json({"type": "hello", "client_id": "free-turn"})
+            assert socket.receive_json()["type"] == "ready"
+            socket.send_json({"type": "text", "text": "Red Water, what did we decide?", **extra})
+            for _ in range(12):
+                message = socket.receive_json()
+                events.append(message)
+                if message["type"] == "speak":
+                    break
+        return events
+
+    paid = one_turn({})
+    free = one_turn({"free": True})
+
+    paid_speak = next(e for e in paid if e["type"] == "speak")
+    free_speak = next(e for e in free if e["type"] == "speak")
+    assert "tts_skipped" not in paid_speak
+    assert free_speak.get("tts_skipped") == "free turn", free_speak
+    assert not free_speak.get("audio"), "a free turn must not spend the cloud voice"
+    assert free_speak["text"].strip(), "and it must still answer"
