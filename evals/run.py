@@ -122,6 +122,58 @@ def eval_mention_false_wakes() -> EvalResult:
                       f"{t.woke}/{t.clips} mentions woke it")
 
 
+CUE_FREE = "Red Water, what does that mean"
+
+
+def eval_persona_button_changes_the_answer() -> EvalResult:
+    """The persona button has to change the words, not only the badge.
+
+    persona_routing scores the router's label, which an utterance with PM cues earns by
+    itself whether or not anyone pressed the button. This asks a question with no cues at
+    all, so the only thing that can change the answer is the persona the button set.
+    """
+    cfg = eval_cfg()
+
+    def answer(persona: str) -> str:
+        session = Session(cfg, brain=RulesBrain(), metrics=Metrics(cfg.log_path), mode="after")
+        session.on_persona(persona)
+        out = session.on_transcript(CUE_FREE)
+        return next((e["text"] for e in out if e["type"] == "speak"), "")
+
+    secretary = answer(SECRETARY)
+    pm = answer(PM)
+    checks = {
+        "both_answered": bool(secretary and pm),
+        "answers_differ": secretary != pm,
+        "pm_gives_a_business_read": "meeting read" in pm.lower() or "recommendation" in pm.lower(),
+        "secretary_does_not": "meeting read" not in secretary.lower(),
+    }
+    pct = round(100 * sum(checks.values()) / len(checks), 1)
+    return EvalResult("persona_button_changes_the_answer", pct, "%", "== 100%", pct == 100,
+                      ", ".join(f"{k}={'ok' if v else 'MISSING'}" for k, v in checks.items()))
+
+
+def eval_wake_phrase_is_the_configured_one() -> EvalResult:
+    """Change the name and the old one must stop working, or the demo answers to its old self.
+
+    REDWATER_WAKE_PHRASE is what a deployment sets to avoid two demos in one room waking each
+    other. Nothing measured it: a regression that ignored the setting would look like a wake
+    eval that still passed.
+    """
+    cfg = Config(wake_phrase="blue kettle", log_path=eval_cfg().log_path)
+    session = Session(cfg, brain=RulesBrain(), metrics=Metrics(cfg.log_path), mode="after")
+    called = session.on_transcript("Blue kettle, what did we decide?")
+    session.state = "idle"
+    old = session.on_transcript("Red Water, what did we decide?")
+    checks = {
+        "the_configured_name_wakes_it": "wake" in [e["type"] for e in called],
+        "the_old_name_is_ignored": [e["type"] for e in old] == ["ignored"],
+    }
+    pct = round(100 * sum(checks.values()) / len(checks), 1)
+    return EvalResult("wake_phrase_is_the_configured_one", pct, "%", "== 100%", pct == 100,
+                      ", ".join(f"{k}={'ok' if v else 'MISSING'}" for k, v in checks.items()))
+
+
 def eval_persona_routing() -> EvalResult:
     r = Router()
     hits = 0
@@ -453,7 +505,9 @@ def eval_rejected_proposal_writes_nothing() -> EvalResult:
 
 
 EVALS = (eval_wake_precision, eval_wake_set_recall, eval_off_name_false_wakes,
-         eval_mention_false_wakes, eval_persona_routing, eval_interruptions, eval_reconnects,
+         eval_mention_false_wakes, eval_persona_routing,
+         eval_persona_button_changes_the_answer, eval_wake_phrase_is_the_configured_one,
+         eval_interruptions, eval_reconnects,
          eval_summary, eval_summary_invents_nothing, eval_permission_flow, eval_intent_replies,
          eval_talk_over_during_generation, eval_endpoint_judgement,
          eval_ceiling_free_path, eval_audio_ceiling_is_honest,
