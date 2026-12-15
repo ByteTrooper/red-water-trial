@@ -35,7 +35,7 @@
 <label>Explode <input type="range" id="ex" min="0" max="60" value="0" aria-label="Explode the enclosure"></label>
 <button id="ax" type="button" aria-pressed="false">Auto explode</button></div></div></div>
 <div class="kpis"><div class="source"><b>Simulation results</b><small>Laptop-simulated.<br>Not measured on a Pi.</small></div>
-<div>10.3%<small>Word error · 32 held-out clips</small></div><div>0 <em>/</em> 12<small>False wakes · harness utterances</small></div><div>20 <em>ms</em><small>Stop time · 14 of 14 cut-ins · logs/bargein.json</small></div></div>
+<div>10.3%<small>Word error · 32 held-out clips</small></div><div>0 <em>/</em> 14<small>False wakes · harness idle lines</small></div><div>20 <em>ms</em><small>Stop time · 14 of 14 cut-ins · logs/bargein.json</small></div></div>
 </header>
 <main>
 <section id="proto"><div class="eb">02 &nbsp;/&nbsp; Voice prototype</div><div class="demo-heading"><h2>Follow the signal<span>.</span></h2>
@@ -304,10 +304,10 @@ http://127.0.0.1:8795/</pre>
 <section id="state"><h2>Build progress</h2><p>Audio results are laptop-simulated, not measured on a Pi.</p>
 <div class="grid g4">
 <div class="card"><div class="stat">10.3%<small>word error, 32 held-out clips (18.2% if digits are counted strictly)</small></div></div>
-<div class="card"><div class="stat">0 / 12<small>false wakes on the harness utterances</small></div></div>
+<div class="card"><div class="stat">0 / 14<small>false wakes on the harness idle lines</small></div></div>
 <div class="card"><div class="stat">14 / 14<small>cut-ins stopped, median 20 ms from speech onset to silence · logs/bargein.json</small></div></div>
 <div class="card"><div class="stat">3<small>make targets reproduce every number here, from this repo</small></div></div></div>
-<p class="cap">Each figure above is reproducible from this repo, and the artefact is named: <code>make eval-set</code> writes <code>logs/eval-set.json</code> (word error, 32 clips), <code>make evals</code> writes <code>logs/evals/</code> (false wakes, 12 utterances), <code>make bargein</code> and <code>python -m redwater.replay</code> write <code>logs/bargein.json</code> and <code>logs/replay-after.json</code> (talk-over, and the 40 ms detector). Laptop figures, not a Pi.</p>
+<p class="cap">Each figure above is reproducible from this repo, and the artefact is named: <code>make eval-set</code> writes <code>logs/eval-set.json</code> (word error, 32 clips), <code>make evals</code> writes <code>logs/evals/</code> (false wakes: 14 idle lines, 30 calls, 32 off-name lines, 20 mentions), <code>make bargein</code> and <code>python -m redwater.replay</code> write <code>logs/bargein.json</code> and <code>logs/replay-after.json</code> (talk-over, and the 40 ms detector). Laptop figures, not a Pi.</p>
 <h3>Where this came from</h3>
 <div class="tw"><table><tr><th>What</th><th>Where</th></tr>
 <tr><td>Code</td><td><code>github.com/ByteTrooper/red-water-trial</code></td></tr>
