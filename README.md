@@ -4,6 +4,13 @@
 
 [Watch the demo](docs/media/3-red-water-demo.mp4) - 74 seconds, captions burned in. Every frame of product footage is the live page at https://redwater-hosted.onrender.com on build 96cb680, captured in one continuous take. The closing numbers slide is rendered, and each figure on it names the log file it came from.
 
+Two things on that slide have moved since the recording, and the slide is left as it was
+recorded. The fifth concurrent session now gets a clean busy close instead of hanging in
+silence (`redwater/pilot.py`, `tests/test_pilot.py`). And the 0.97 s voice figure, which the
+slide credits to `logs/tts-streaming.json`, now lives in `logs/eval-set.json` as 972.0 ms p50
+over 32 clips, because a later run overwrote that file with the `bulbul:v4-flash` pair
+(2.43 s REST, 0.82 s streaming, `logs/tts-streaming-v4flash.json`).
+
 
 ## The hosted demo, and what it cannot do
 
