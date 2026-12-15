@@ -10,6 +10,7 @@ import argparse
 import base64
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -120,6 +121,55 @@ def eval_mention_false_wakes() -> EvalResult:
     t = score(MENTION)
     return EvalResult("mention_false_wakes", t.rate, "%", "== 0%", t.woke == 0,
                       f"{t.woke}/{t.clips} mentions woke it")
+
+
+# Every reply on this list is spoken out loud by the device, so markup would be read as
+# characters. It is not a style preference: an asterisk is a sound.
+SPOKEN_CASES = (
+    "Red Water, what did we decide?",
+    "Red Water, summarise the last ten minutes",
+    "Red Water, what's next",
+    "Red Water, give me two options with a recommendation",
+    "Red Water, follow up for Ana to send the deck",
+    "Red Water, who owns the deck",
+    "Red Water, what is the risk of delaying the launch",
+    "Red Water, what does that mean",
+)
+MARKUP = re.compile(r"[*_#`<>\[\]|]|https?://")
+
+
+def eval_spoken_text_has_no_markup() -> EvalResult:
+    """What comes out of the speaker must be words, not formatting.
+
+    The replies are written for a screen and spoken by a device. Nothing measured that the
+    text handed to the voice is free of the characters a screen would render and a speaker
+    would pronounce, so a summary that one day returns a bulleted list would still pass
+    every eval while sounding like punctuation.
+    """
+    cfg = eval_cfg()
+    spoken = 0
+    dirty: list[str] = []
+    summaries: list[str] = []
+    for persona in (SECRETARY, PM):
+        for text in SPOKEN_CASES:
+            session = Session(cfg, brain=RulesBrain(), metrics=Metrics(cfg.log_path), mode="after")
+            session.on_persona(persona)
+            # one observed decision, so the summary path is actually reached: without it the
+            # extractor has nothing to render and a bullet in it would go unnoticed
+            session.brain.observe("Ana", "We decided to ship the narrow slice on Friday.")
+            for event in session.on_transcript(text):
+                if event["type"] != "speak":
+                    continue
+                spoken += 1
+                if "Decided" in event["text"]:
+                    summaries.append(event["text"])
+                if MARKUP.search(event["text"]):
+                    dirty.append(event["text"][:60])
+    ok = spoken >= len(SPOKEN_CASES) and not dirty and bool(summaries)
+    return EvalResult("spoken_text_has_no_markup", float(len(dirty)), "replies", "== 0", ok,
+                      f"{spoken} spoken replies over {len(SPOKEN_CASES)} requests and two "
+                      f"personas, {len(dirty)} with markup"
+                      + (f": {dirty[:3]}" if dirty else ""))
 
 
 CUE_FREE = "Red Water, what does that mean"
@@ -507,6 +557,7 @@ def eval_rejected_proposal_writes_nothing() -> EvalResult:
 EVALS = (eval_wake_precision, eval_wake_set_recall, eval_off_name_false_wakes,
          eval_mention_false_wakes, eval_persona_routing,
          eval_persona_button_changes_the_answer, eval_wake_phrase_is_the_configured_one,
+         eval_spoken_text_has_no_markup,
          eval_interruptions, eval_reconnects,
          eval_summary, eval_summary_invents_nothing, eval_permission_flow, eval_intent_replies,
          eval_talk_over_during_generation, eval_endpoint_judgement,
