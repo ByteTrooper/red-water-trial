@@ -121,8 +121,9 @@ Keys, only if you use a hosted backend: `GROQ_API_KEY`, `SARVAM_API_KEY`,
 with speaker `priya`, ElevenLabs `eleven_turbo_v2_5` with the premade voice `Sarah`.
 
 `REDWATER_TTS=sarvam_stream` uses Sarvam's streaming endpoint: the page starts playing the
-first chunk while the rest of the clip is still being made, 0.97 s instead of 2.67 s for the
-same sentence. If the network or the key fails, the page speaks the reply itself.
+first chunk while the rest of the clip is still being made. Over 32 clips that is 972 ms to
+the first chunk (`logs/eval-set.json`); the only whole-clip REST run in `logs/` is 2.43 s, on
+the newer model. If the network or the key fails, the page speaks the reply itself.
 
 Model ids retire, so there is one command that asks each configured provider whether it
 still answers. It is not part of `make check`, because a clone with no keys has to stay
