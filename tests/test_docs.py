@@ -31,17 +31,26 @@ def collected_tests() -> int:
 def test_no_document_hardcodes_a_test_count():
     """A count in prose rots the moment someone adds a test, and a stale number in a
     pitch is worse than no number. The count belongs in the check log, which is written
-    every run; the documents point at it instead."""
+    every run; the documents point at it instead.
+
+    The eval set is the same small lie: the README and evidence.md both said twelve
+    evals while the tree ran nineteen, because the number lived in a code comment that
+    nobody re-reads when an eval is added. The eval count has one home, docs/EVALS.md,
+    where the test below keeps it honest."""
     offenders = []
     for name in DOCS:
         path = REPO / name
         if not path.exists():
             continue
-        for claimed in re.findall(r"(\d+)\s+tests?\b", path.read_text()):
-            offenders.append(f"{name} says {claimed}")
+        text = path.read_text()
+        for claimed in re.findall(r"(\d+)\s+tests?\b", text):
+            offenders.append(f"{name} says {claimed} tests")
+        for claimed in re.findall(r"(\d+)\s+evals?\b", text):
+            offenders.append(f"{name} says {claimed} evals")
     assert not offenders, (
-        "these documents hardcode a test count: " + "; ".join(offenders) +
-        ". Point at logs/checks/ instead; the suite has " + str(collected_tests()) + " tests today.")
+        "these documents hardcode a count: " + "; ".join(offenders) +
+        ". Point at logs/checks/ for the suite and docs/EVALS.md for the eval set; "
+        "the suite has " + str(collected_tests()) + " tests today.")
 
 
 def test_the_readme_says_where_the_numbers_come_from():
