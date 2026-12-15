@@ -230,10 +230,10 @@ worker seat.
 | Fact | Value | Where |
 | --- | --- | --- |
 | Worker | `openai` adapter, `openai/gpt-oss-120b` on Groq's free tier: whole-file JSON replies, no tool loop | `logs/run-20261213-182414/run.json` |
-| Tasks | 4 seeded with disjoint file scopes | `team/board.json` |
+| Tasks | 4 seeded with disjoint file scopes | `logs/run-20261213-182414/MORNING-REVIEW.md` lists all four; `team/board.json` has been rewritten since and no longer carries those ids |
 | Landed in review with a commit | 3 of 4 (`fd8fb66`, `03fca53`, `953e9f0`) | `logs/run-20261213-182414/*.log` |
 | Stopped before a commit | 1 of 4, and the reason is in its log | same |
-| Spend | none: the free tier, four model calls | `run.json`, `*.log` |
+| Spend | none: the free tier. Three model calls in this run, six across the evening's four runs, 20,440 tokens in total | `logs/run-20261213-18*/*.log`, summed in `COSTS.md` |
 
 ```bash
 TEAM_API_BASE=https://api.groq.com/openai/v1 TEAM_MODEL=openai/gpt-oss-120b \
