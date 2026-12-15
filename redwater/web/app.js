@@ -182,15 +182,24 @@ function handle(ev) {
 }
 
 // ---------------------------------------------------------------- speaking
+// The stop control is enabled exactly while a reply is playing, so a reviewer can cut
+// one off without a microphone. A page that measures stop time but cannot be stopped
+// without hardware is a measurement nobody without the hardware can take.
+function playing(on) {
+  state.playing = on;
+  const stop = document.getElementById("btn-stop");
+  if (stop) stop.disabled = !on;
+}
+
 function speak(text, ev) {
   log("dev", `red water: ${text}`);
   setBadge("badge-state", "speaking", true);
-  state.playing = true;
+  playing(true);
   const synth = window.speechSynthesis;
   synth.cancel();
 
   const done = () => {
-    state.playing = false;
+    playing(false);
     setBadge("badge-state", "listening", true);
     send({ type: "speech_done", t: performance.now() });
     clearTimeout(state.sleepTimer);
@@ -227,7 +236,7 @@ function b64ToBytes(b64) {
 function speakStream(text, ev) {
   log("dev", `red water: ${text}`);
   setBadge("badge-state", "speaking", true);
-  state.playing = true;
+  playing(true);
   streamState.ms = null; streamState.sb = null; streamState.queue = [];
   streamState.audio = null; streamState.chunks = []; streamState.ended = false;
   streamState.text = text;
@@ -289,7 +298,7 @@ function audioEnd() {
 }
 
 function streamDone() {
-  state.playing = false;
+  playing(false);
   setBadge("badge-state", "listening", true);
   send({ type: "speech_done", t: performance.now() });
   clearTimeout(state.sleepTimer);
@@ -506,6 +515,26 @@ $("btn-mode").onclick = () => {
   log("sys", `mode=${state.mode} (reload the mic with Start listening to change AEC)`);
 };
 $("btn-drop").onclick = () => { send({ type: "drop" }); setTimeout(() => send({ type: "resume" }), 1200); };
+// Stop reply: local playback first, because that is what makes the room quiet now, then
+// the server, so it stops making the rest of the answer. Either alone leaves a leak -
+// the same two halves the landing page's Stop reply does.
+$("btn-stop").onclick = () => {
+  if (!state.playing) return;
+  window.speechSynthesis.cancel();
+  if (state.player) { try { state.player.pause(); } catch (e) { log("sys", `player: ${e.message}`); } state.player = null; }
+  if (streamState.audio) { try { streamState.audio.pause(); } catch (e) { log("sys", `stream: ${e.message}`); } }
+  if (streamState.ms && streamState.ms.readyState === "open") {
+    try { streamState.ms.endOfStream(); } catch (e) { log("sys", `stream end: ${e.message}`); }
+  }
+  streamState.ended = true;
+  streamState.queue = [];
+  send({ type: "stop" });
+  playing(false);
+  setBadge("badge-state", "listening", true);
+  log("sys", "reply stopped by hand (no microphone cut-in)");
+  clearTimeout(state.sleepTimer);
+  state.sleepTimer = setTimeout(() => send({ type: "idle" }), 8000);
+};
 
 const openAgain = async (timeoutMs = 6000) => {
   const started = Date.now();

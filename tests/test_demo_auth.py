@@ -432,6 +432,8 @@ def test_the_pilot_page_is_served_next_to_the_landing_page(client):
         assert 'id="btn-connect"' in pilot.text, path
         assert "Call it (no mic)" in pilot.text, path
         assert "Measured on a machine" in pilot.text, path
+        # the page measures stop time, so it has to be stoppable without a microphone
+        assert 'id="btn-stop"' in pilot.text and "Stop reply" in pilot.text, path
     assert "redwater-runtime" not in client.get("/pilot", auth=(USER, PASSWORD)).text
 
     # the pilot page's own assets resolve through the same door

@@ -60,3 +60,16 @@ def test_the_two_buttons_on_the_landing_say_what_each_one_opens():
     assert ">Open the device page" in html
     for stale in ("Try live voice", "Try the working device"):
         assert stale not in html, stale
+
+
+def test_both_pages_stop_a_reply_the_same_way():
+    """Local playback first, then the server: either half alone leaves a leak."""
+    root = LANDING.parents[1]
+    landing_js = (root / "showcase" / "js" / "voice.js").read_text(encoding="utf-8")
+    device_js = (root / "redwater" / "web" / "app.js").read_text(encoding="utf-8")
+    assert "send('stop')" in landing_js
+    assert 'send({ type: "stop" })' in device_js
+    # local playback stops first: the landing cancels its scheduled sources, the device
+    # page pauses its player; both cancel the speech-synthesis fallback as well
+    assert "sources.forEach" in landing_js and "speechSynthesis.cancel()" in landing_js
+    assert "state.player.pause()" in device_js and "speechSynthesis.cancel()" in device_js
