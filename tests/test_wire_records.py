@@ -130,3 +130,47 @@ def test_an_over_long_text_message_is_refused_and_the_session_survives(tmp_path,
         await ws.close()
 
     asyncio.run(scenario())
+
+
+def test_a_sample_clip_ends_with_a_done_so_the_page_can_let_go(tmp_path, served_app):
+    """The five sample clips are the one path a reviewer can walk without a microphone.
+
+    The page marks a clip as playing when it sends it and clears the mark when the server says
+    the turn is over. Without the done, the clip looks stuck and the next one is refused.
+    """
+    import base64
+
+    import websockets
+
+    from redwater.config import Config
+    from redwater.server import create_app
+
+    log = tmp_path / "metrics.jsonl"
+    log.write_text("")
+    app = create_app(Config(stt="injected", log_path=str(log)))
+    server, port = served_app(app)
+
+    async def scenario():
+        ws = await _open(app, port, websockets)()
+        app.state.stt.feed("Red Water, summarise the meeting")
+        frame = base64.b64encode(b"\x00\x00" * 1600).decode()
+        await ws.send(json.dumps({"type": "audio", "pcm": frame, "playing": False, "t": 0}))
+        await ws.send(json.dumps({"type": "speech_end", "t": 0, "clip": True}))
+        async def until_done():
+            seen = []
+            for _ in range(12):
+                seen.append(json.loads(await ws.recv())["type"])
+                if seen[-1] == "clip_done":
+                    break
+            return seen
+
+        # a timeout, not a hang: a missing done must fail the suite, not stall it
+        try:
+            kinds = await asyncio.wait_for(until_done(), timeout=10)
+        except asyncio.TimeoutError:
+            pytest.fail("the server never said the clip finished, so the page waits forever")
+        assert "clip_done" in kinds, f"the page was never told the clip finished: {kinds}"
+        assert "speak" in kinds, f"the clip was not answered: {kinds}"
+        await ws.close()
+
+    asyncio.run(scenario())
