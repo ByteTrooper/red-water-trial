@@ -13,6 +13,8 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from redwater import language
+
 DEFAULT_PHRASES = ("red water", "redwater", "hey red water", "ok red water", "hi red water")
 
 
@@ -128,9 +130,13 @@ class WakeGate:
                 if lead_text and not rest:
                     continue
                 # No comma after the name means the words after it have to be a request,
-                # otherwise it is a sentence about the device rather than one to it.
+                # otherwise it is a sentence about the device rather than one to it. A
+                # code-mixed instruction is a request too: "Red Water Ana ko deck bhejne
+                # ke liye follow up karo" has no English cue word in it, and refusing it
+                # made the device deaf to the room it is sold for.
                 if (bare and not re.match(r"^[,:;-]", tail.strip())
-                        and not (REQUEST.match(rest) or IMPERATIVE.match(rest))):
+                        and not (REQUEST.match(rest) or IMPERATIVE.match(rest))
+                        and language.to_english(rest) == rest):
                     continue
                 return lead_text.strip(" ,:;-"), rest
         return None

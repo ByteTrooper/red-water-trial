@@ -18,7 +18,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 
-from redwater import personas
+from redwater import language, personas
 from redwater.summary import Summary, Turn, summarise
 
 log = logging.getLogger(__name__)
@@ -54,12 +54,17 @@ class RulesBrain:
         del self.turns[:-200]
 
     def respond(self, instruction: str, summary: Summary | None = None) -> Reply:
-        route = self.router.route(instruction)
-        low = instruction.lower().strip()
+        # A code-mixed instruction is read as the English it carries. The words the
+        # person actually said are what recall keeps, so "what did I just say" quotes
+        # them and not the rewrite.
+        english = language.to_english(instruction)
+        route = self.router.route(english)
+        low = english.lower().strip()
         # what the person says is kept for recall, separately from the meeting turns:
         # a question is not meeting speech, and the summary must not learn it as one
-        if low and (not self.heard or self.heard[-1].strip().lower() != low):
-            self.heard.append(instruction.strip())
+        said = instruction.strip()
+        if said and (not self.heard or self.heard[-1].strip().lower() != said.lower()):
+            self.heard.append(said)
             del self.heard[:-200]
         s = summary or summarise(self.turns)
 
@@ -75,7 +80,7 @@ class RulesBrain:
 
         if route.soul == personas.PM:
             return Reply(self._pm(low, s), personas.PM)
-        return Reply(self._secretary(low, s), personas.SECRETARY)
+        return Reply(self._secretary(low, s, said), personas.SECRETARY)
 
     @staticmethod
     def _proposed_action(low: str) -> dict | None:
@@ -114,7 +119,7 @@ class RulesBrain:
         return {"tool": "create_followup", "args": {"title": title, "owner": owner}}
 
     # ---- secretary -----------------------------------------------------
-    def _secretary(self, low: str, s: Summary) -> str:
+    def _secretary(self, low: str, s: Summary, said_now: str = "") -> str:
         if any(k in low for k in ("summary", "summarise", "summarize", "recap")):
             return s.render()
         if "what did we decide" in low or "decision" in low:
@@ -131,7 +136,7 @@ class RulesBrain:
             return ("Owner so far: " + owners[-1]) if owners else "I didn't hear an owner for that."
         if "time" in low:
             return "I can hold a timer, but this build does not read a clock."
-        recall = self._recall(low)
+        recall = self._recall(low, said_now)
         if recall:
             return recall
         return "I heard you. Ask for the summary, a decision, or a follow-up."
@@ -140,15 +145,18 @@ class RulesBrain:
     RECALL = re.compile(r"\b(?:what did i (?:just )?(?:say|give|tell|mention)|"
                         r"do you remember|what was (?:the|my) \w+|repeat that|say that back)\b", re.I)
 
-    def _recall(self, low: str) -> str | None:
+    def _recall(self, low: str, said_now: str = "") -> str | None:
         """Answer a "what did I say" question from the transcript, with no model.
 
         A detail stated a few turns ago is exactly what a session is supposed to hold, and
-        the no-key brain can quote it without guessing: it reads the turns it kept.
+        the no-key brain can quote it without guessing: it reads the turns it kept. The
+        question itself is never the answer: a code-mixed "maine abhi kya kaha" does not
+        match the English recall pattern, so it has to be excluded by identity.
         """
         if not self.RECALL.search(low):
             return None
-        said = [t for t in self.heard if t.strip() and not self.RECALL.search(t)]
+        said = [t for t in self.heard if t.strip() and not self.RECALL.search(t)
+                and t.strip().lower() != (said_now or "").strip().lower()]
         if not said:
             said = [f"{t.speaker}: {t.text}" for t in self.turns
                     if t.text.strip() and not self.RECALL.search(t.text)]
