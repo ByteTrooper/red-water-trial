@@ -202,6 +202,7 @@ redwater/web the browser client: mic in, speaker out, and the clock that measure
 evals/       threshold-gated offline checks that `make check` runs
 logs/        every run: evals, replays, agent runs, overnight runs, device metrics
 evidence.md  before/after numbers, how they were measured, what still fails
+COVERAGE.md  what each area of the suite pins down, and the break it was shown to catch
 COSTS.md     the "what you used" table
 ```
 

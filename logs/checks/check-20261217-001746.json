@@ -1,0 +1,56 @@
+{
+  "ok": true,
+  "summary": "lint=pass, test=pass, evals=pass",
+  "results": [
+    {
+      "check": "lint",
+      "passed": true,
+      "ms": 22,
+      "tail": [
+        "All checks passed!"
+      ],
+      "hint": ""
+    },
+    {
+      "check": "test",
+      "passed": true,
+      "ms": 22501,
+      "tail": [
+        "........................................................................ [ 29%]",
+        "........................................................................ [ 44%]",
+        "........................................................................ [ 59%]",
+        "........................................................................ [ 74%]",
+        "........................................................................ [ 89%]",
+        "....................................................                     [100%]",
+        "=============================== warnings summary ===============================",
+        "../venv/lib/python3.10/site-packages/fastapi/testclient.py:1",
+        "  /tmp/venv/lib/python3.10/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.",
+        "    from starlette.testclient import TestClient as TestClient  # noqa",
+        "",
+        "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html"
+      ],
+      "hint": ""
+    },
+    {
+      "check": "evals",
+      "passed": true,
+      "ms": 281,
+      "tail": [
+        "summary_extraction            100.0%   == 100%    pass  decision=ok, action=ok, question=ok",
+        "summary_invents_nothing       100.0%   == 100%    pass  empty_stays_empty=ok, chatter_stays_empty=ok, one_decision_found=ok, no_invented_action=ok, no_invented_question=ok",
+        "permission_flow               100.0%   == 100%    pass  proposed=True wrote_on_approve=True undo_restored=True",
+        "intent_and_arguments          100.0%   >= 80%     pass  intent 15/15, arguments 8/8",
+        "talk_over_during_generation    100.0%   == 100%    pass  5/5 cut-ins dropped the stale answer, stopped, and answered",
+        "endpoint_judgement            100.0%   == 100%    pass  every labelled tail judged as labelled",
+        "ceiling_free_path             100.0%   == 100%    pass  answered_over_ceiling=ok, marked_free=ok, one_notice=ok, names_free_path=ok, no_come_back_later=ok, paid_turns_unmarked=ok",
+        "audio_ceiling_is_honest       100.0%   == 100%    pass  paused_after_budget=ok, refuses_rather_than_pretends=ok, says_typing_works=ok, two_seconds_admitted=ok",
+        "rejected_proposal_writes_nothing    100.0%   == 100%    pass  reject_wrote_nothing=ok, ignore_wrote_nothing=ok",
+        "code_mixed_task_success       100.0%   == 100%    pass  en 11/11, hi 13/13, te 13/13; no misses -> /tmp/eval-log-ion9kvhu/code-mixed.json",
+        "",
+        "all evals pass in 0.19s -> /tmp/eval-log-ion9kvhu/evals-20261217-001746.json"
+      ],
+      "hint": ""
+    }
+  ],
+  "at": 1797446866.1119907
+}
