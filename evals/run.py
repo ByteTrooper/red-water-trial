@@ -554,6 +554,29 @@ def eval_rejected_proposal_writes_nothing() -> EvalResult:
                                 for k, v in outcomes.items()))
 
 
+def eval_code_mixed_turns() -> EvalResult:
+    """Every turn in three languages, scored on the outcome, with the transcript logged.
+
+    `intent_and_arguments` is English only, and the room this device is sold for is not.
+    Each row in `logs/evals/code-mixed.json` carries the sentence, the exact transcript
+    the session handed the brain, the rewrite the language layer produced, the outcome
+    and - when it missed - which of transcript, language or reasoning failed. A row
+    without that column cannot be diagnosed, so a run without it fails here.
+    """
+    from evals.code_mixed import detail, run
+
+    rows, payload = run()
+    ok = sum(1 for r in rows if r["ok"])
+    columns = all({"consumed", "translated", "error_class"} <= set(r) for r in rows)
+    # a row with a transcript and no rewrite is a row that cannot say whether the
+    # sentence was understood; the column is part of the deliverable, not decoration
+    applied = all(bool(r["translated"]) for r in rows if r["consumed"])
+    consistent = all((r["error_class"] == "none") == bool(r["ok"]) for r in rows)
+    passed = ok == len(rows) and columns and applied and consistent
+    return EvalResult("code_mixed_task_success", round(100 * ok / len(rows), 1), "%",
+                      "== 100%", passed, detail(payload))
+
+
 EVALS = (eval_wake_precision, eval_wake_set_recall, eval_off_name_false_wakes,
          eval_mention_false_wakes, eval_persona_routing,
          eval_persona_button_changes_the_answer, eval_wake_phrase_is_the_configured_one,
@@ -562,7 +585,7 @@ EVALS = (eval_wake_precision, eval_wake_set_recall, eval_off_name_false_wakes,
          eval_summary, eval_summary_invents_nothing, eval_permission_flow, eval_intent_replies,
          eval_talk_over_during_generation, eval_endpoint_judgement,
          eval_ceiling_free_path, eval_audio_ceiling_is_honest,
-         eval_rejected_proposal_writes_nothing)
+         eval_rejected_proposal_writes_nothing, eval_code_mixed_turns)
 
 
 def main(argv=None) -> int:

@@ -1,0 +1,167 @@
+{
+  "at": "2026-12-17T00:16:35",
+  "ok": true,
+  "duration_s": 0.2,
+  "results": [
+    {
+      "name": "wake_precision",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": "== 100%",
+      "passed": true,
+      "detail": "0 false wakes on 14 idle lines, 6/6 wake lines recognised"
+    },
+    {
+      "name": "wake_set_recall",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": ">= 95%",
+      "passed": true,
+      "detail": "30/30 calls woke it"
+    },
+    {
+      "name": "off_name_false_wakes",
+      "value": 0.0,
+      "unit": "%",
+      "threshold": "== 0%",
+      "passed": true,
+      "detail": "0/32 off-name lines woke it"
+    },
+    {
+      "name": "mention_false_wakes",
+      "value": 0.0,
+      "unit": "%",
+      "threshold": "== 0%",
+      "passed": true,
+      "detail": "0/20 mentions woke it"
+    },
+    {
+      "name": "persona_routing",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": ">= 80%",
+      "passed": true,
+      "detail": "all cases routed as labelled"
+    },
+    {
+      "name": "persona_button_changes_the_answer",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": "== 100%",
+      "passed": true,
+      "detail": "both_answered=ok, answers_differ=ok, pm_gives_a_business_read=ok, secretary_does_not=ok"
+    },
+    {
+      "name": "wake_phrase_is_the_configured_one",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": "== 100%",
+      "passed": true,
+      "detail": "the_configured_name_wakes_it=ok, the_old_name_is_ignored=ok"
+    },
+    {
+      "name": "spoken_text_has_no_markup",
+      "value": 0.0,
+      "unit": "replies",
+      "threshold": "== 0",
+      "passed": true,
+      "detail": "16 spoken replies over 8 requests and two personas, 0 with markup"
+    },
+    {
+      "name": "interruptions_carry_on",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": ">= 90%",
+      "passed": true,
+      "detail": "20/20 carried on, median detect 40 ms"
+    },
+    {
+      "name": "reconnects_restored",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": "== 100%",
+      "passed": true,
+      "detail": "10/10 kept the utterance"
+    },
+    {
+      "name": "summary_extraction",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": "== 100%",
+      "passed": true,
+      "detail": "decision=ok, action=ok, question=ok"
+    },
+    {
+      "name": "summary_invents_nothing",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": "== 100%",
+      "passed": true,
+      "detail": "empty_stays_empty=ok, chatter_stays_empty=ok, one_decision_found=ok, no_invented_action=ok, no_invented_question=ok"
+    },
+    {
+      "name": "permission_flow",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": "== 100%",
+      "passed": true,
+      "detail": "proposed=True wrote_on_approve=True undo_restored=True"
+    },
+    {
+      "name": "intent_and_arguments",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": ">= 80%",
+      "passed": true,
+      "detail": "intent 15/15, arguments 8/8"
+    },
+    {
+      "name": "talk_over_during_generation",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": "== 100%",
+      "passed": true,
+      "detail": "5/5 cut-ins dropped the stale answer, stopped, and answered"
+    },
+    {
+      "name": "endpoint_judgement",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": "== 100%",
+      "passed": true,
+      "detail": "every labelled tail judged as labelled"
+    },
+    {
+      "name": "ceiling_free_path",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": "== 100%",
+      "passed": true,
+      "detail": "answered_over_ceiling=ok, marked_free=ok, one_notice=ok, names_free_path=ok, no_come_back_later=ok, paid_turns_unmarked=ok"
+    },
+    {
+      "name": "audio_ceiling_is_honest",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": "== 100%",
+      "passed": true,
+      "detail": "paused_after_budget=ok, refuses_rather_than_pretends=ok, says_typing_works=ok, two_seconds_admitted=ok"
+    },
+    {
+      "name": "rejected_proposal_writes_nothing",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": "== 100%",
+      "passed": true,
+      "detail": "reject_wrote_nothing=ok, ignore_wrote_nothing=ok"
+    },
+    {
+      "name": "code_mixed_task_success",
+      "value": 100.0,
+      "unit": "%",
+      "threshold": "== 100%",
+      "passed": true,
+      "detail": "en 11/11, hi 13/13, te 13/13; no misses -> logs/evals/code-mixed.json"
+    }
+  ]
+}

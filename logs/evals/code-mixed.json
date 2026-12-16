@@ -1,0 +1,829 @@
+{
+  "at": "2026-12-17T00:16:35",
+  "summary": {
+    "en": {
+      "ok": 11,
+      "turns": 11
+    },
+    "hi": {
+      "ok": 13,
+      "turns": 13
+    },
+    "te": {
+      "ok": 13,
+      "turns": 13
+    }
+  },
+  "miss_classes": {},
+  "rows": [
+    {
+      "lang": "en",
+      "said": "Red Water, follow up for Ana to send the deck",
+      "kind": "tool",
+      "expected": {
+        "title": "send the deck",
+        "owner": "Ana",
+        "marker": null
+      },
+      "consumed": "follow up for Ana to send the deck",
+      "translated": "follow up for Ana to send the deck",
+      "got": {
+        "woke": true,
+        "spoke": [
+          "Create a follow-up for Ana to send the deck? Say approve or reject."
+        ],
+        "proposed": {
+          "title": "send the deck",
+          "owner": "Ana"
+        }
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "en",
+      "said": "remind me to call the vendor tomorrow",
+      "kind": "tool",
+      "expected": {
+        "title": "call the vendor tomorrow",
+        "owner": null,
+        "marker": null
+      },
+      "consumed": "remind me to call the vendor tomorrow",
+      "translated": "remind me to call the vendor tomorrow",
+      "got": {
+        "woke": false,
+        "spoke": [
+          "Create a follow-up to call the vendor tomorrow? Say approve or reject."
+        ],
+        "proposed": {
+          "title": "call the vendor tomorrow",
+          "owner": null
+        }
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "en",
+      "said": "Red Water, task for Ramesh to review the deck",
+      "kind": "tool",
+      "expected": {
+        "title": "review the deck",
+        "owner": "Ramesh",
+        "marker": null
+      },
+      "consumed": "task for Ramesh to review the deck",
+      "translated": "task for Ramesh to review the deck",
+      "got": {
+        "woke": true,
+        "spoke": [
+          "Create a follow-up for Ramesh to review the deck? Say approve or reject."
+        ],
+        "proposed": {
+          "title": "review the deck",
+          "owner": "Ramesh"
+        }
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "en",
+      "said": "follow up about the pricing page",
+      "kind": "tool",
+      "expected": {
+        "title": "the pricing page",
+        "owner": null,
+        "marker": null
+      },
+      "consumed": "follow up about the pricing page",
+      "translated": "follow up about the pricing page",
+      "got": {
+        "woke": false,
+        "spoke": [
+          "Create a follow-up to the pricing page? Say approve or reject."
+        ],
+        "proposed": {
+          "title": "the pricing page",
+          "owner": null
+        }
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "en",
+      "said": "Red Water, what did we decide",
+      "kind": "answer",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": "Decided:"
+      },
+      "consumed": "what did we decide",
+      "translated": "what did we decide",
+      "got": {
+        "woke": true,
+        "spoke": [
+          "Decided: user: Ana: We decided to ship the narrow slice on Friday"
+        ],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "en",
+      "said": "who owns the deck",
+      "kind": "answer",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": "didn't hear an owner"
+      },
+      "consumed": "who owns the deck",
+      "translated": "who owns the deck",
+      "got": {
+        "woke": false,
+        "spoke": [
+          "I didn't hear an owner for that."
+        ],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "en",
+      "said": "Red Water, summarise the last ten minutes",
+      "kind": "answer",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": "Decided:"
+      },
+      "consumed": "summarise the last ten minutes",
+      "translated": "summarise the last ten minutes",
+      "got": {
+        "woke": true,
+        "spoke": [
+          "Decided: user: Ana: We decided to ship the narrow slice on Friday Actions: user: Sam: I will send the numbers to Ana tonight"
+        ],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "en",
+      "said": "what is the risk of delaying the launch",
+      "kind": "pm",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": null
+      },
+      "consumed": "what is the risk of delaying the launch",
+      "translated": "what is the risk of delaying the launch",
+      "got": {
+        "woke": false,
+        "spoke": [
+          "Meeting read: user: Ana: We decided to ship the narrow slice on Friday. Open issue: no blocking risk was said out loud. Action: user: Sam: I will send the numbers to Ana tonight. Recommendation: Check the proposed next step with its owner."
+        ],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "en",
+      "said": "Red Water, give me two options with a recommendation",
+      "kind": "pm",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": null
+      },
+      "consumed": "give me two options with a recommendation",
+      "translated": "give me two options with a recommendation",
+      "got": {
+        "woke": true,
+        "spoke": [
+          "Meeting read: user: Ana: We decided to ship the narrow slice on Friday. Open issue: no blocking risk was said out loud. Action: user: Sam: I will send the numbers to Ana tonight. Recommendation: Check the proposed next step with its owner."
+        ],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "en",
+      "said": "what did I just say",
+      "kind": "answer",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": "budget moved"
+      },
+      "consumed": "what did I just say",
+      "translated": "what did I just say",
+      "got": {
+        "woke": false,
+        "spoke": [
+          "You said: \"note that the budget moved to Q1\""
+        ],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "en",
+      "said": "Red Water pricing page needs work",
+      "kind": "quiet",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": null
+      },
+      "consumed": "",
+      "translated": "",
+      "got": {
+        "woke": false,
+        "spoke": [],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "hi",
+      "said": "Red Water, Ana ko deck bhejne ke liye follow up karo",
+      "kind": "tool",
+      "expected": {
+        "title": "send the deck",
+        "owner": "Ana",
+        "marker": null
+      },
+      "consumed": "Ana ko deck bhejne ke liye follow up karo",
+      "translated": "follow up for Ana to send the deck",
+      "got": {
+        "woke": true,
+        "spoke": [
+          "Create a follow-up for Ana to send the deck? Say approve or reject."
+        ],
+        "proposed": {
+          "title": "send the deck",
+          "owner": "Ana"
+        }
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "hi",
+      "said": "mujhe kal vendor ko call karne ke liye yaad dila",
+      "kind": "tool",
+      "expected": {
+        "title": "call the vendor tomorrow",
+        "owner": null,
+        "marker": null
+      },
+      "consumed": "mujhe kal vendor ko call karne ke liye yaad dila",
+      "translated": "remind me to call the vendor tomorrow",
+      "got": {
+        "woke": false,
+        "spoke": [
+          "Create a follow-up to call the vendor tomorrow? Say approve or reject."
+        ],
+        "proposed": {
+          "title": "call the vendor tomorrow",
+          "owner": null
+        }
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "hi",
+      "said": "Red Water, Ramesh ke liye deck review karne ka task banao",
+      "kind": "tool",
+      "expected": {
+        "title": "review the deck",
+        "owner": "Ramesh",
+        "marker": null
+      },
+      "consumed": "Ramesh ke liye deck review karne ka task banao",
+      "translated": "task for Ramesh to review the deck",
+      "got": {
+        "woke": true,
+        "spoke": [
+          "Create a follow-up for Ramesh to review the deck? Say approve or reject."
+        ],
+        "proposed": {
+          "title": "review the deck",
+          "owner": "Ramesh"
+        }
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "hi",
+      "said": "pricing page ke baare mein follow up karo",
+      "kind": "tool",
+      "expected": {
+        "title": "the pricing page",
+        "owner": null,
+        "marker": null
+      },
+      "consumed": "pricing page ke baare mein follow up karo",
+      "translated": "follow up about the pricing page",
+      "got": {
+        "woke": false,
+        "spoke": [
+          "Create a follow-up to the pricing page? Say approve or reject."
+        ],
+        "proposed": {
+          "title": "the pricing page",
+          "owner": null
+        }
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "hi",
+      "said": "Red Water, invoice chase karne ke liye reminder lagao",
+      "kind": "tool",
+      "expected": {
+        "title": "chase the invoice",
+        "owner": null,
+        "marker": null
+      },
+      "consumed": "invoice chase karne ke liye reminder lagao",
+      "translated": "reminder to chase the invoice",
+      "got": {
+        "woke": true,
+        "spoke": [
+          "Create a follow-up to chase the invoice? Say approve or reject."
+        ],
+        "proposed": {
+          "title": "chase the invoice",
+          "owner": null
+        }
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "hi",
+      "said": "Red Water, humne kya decide kiya",
+      "kind": "answer",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": "Decided:"
+      },
+      "consumed": "humne kya decide kiya",
+      "translated": "what did we decide",
+      "got": {
+        "woke": true,
+        "spoke": [
+          "Decided: user: Ana: We decided to ship the narrow slice on Friday"
+        ],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "hi",
+      "said": "deck kis ke paas hai",
+      "kind": "answer",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": "didn't hear an owner"
+      },
+      "consumed": "deck kis ke paas hai",
+      "translated": "who owns the deck",
+      "got": {
+        "woke": false,
+        "spoke": [
+          "I didn't hear an owner for that."
+        ],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "hi",
+      "said": "Red Water, pichle das minute ka summary do",
+      "kind": "answer",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": "Decided:"
+      },
+      "consumed": "pichle das minute ka summary do",
+      "translated": "summarise the last ten minutes",
+      "got": {
+        "woke": true,
+        "spoke": [
+          "Decided: user: Ana: We decided to ship the narrow slice on Friday Actions: user: Sam: I will send the numbers to Ana tonight"
+        ],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "hi",
+      "said": "launch delay karne ka risk kya hai",
+      "kind": "pm",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": null
+      },
+      "consumed": "launch delay karne ka risk kya hai",
+      "translated": "what is the risk of delaying the launch",
+      "got": {
+        "woke": false,
+        "spoke": [
+          "Meeting read: user: Ana: We decided to ship the narrow slice on Friday. Open issue: no blocking risk was said out loud. Action: user: Sam: I will send the numbers to Ana tonight. Recommendation: Check the proposed next step with its owner."
+        ],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "hi",
+      "said": "Red Water, do options aur ek recommendation do",
+      "kind": "pm",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": null
+      },
+      "consumed": "do options aur ek recommendation do",
+      "translated": "give me two options with a recommendation",
+      "got": {
+        "woke": true,
+        "spoke": [
+          "Meeting read: user: Ana: We decided to ship the narrow slice on Friday. Open issue: no blocking risk was said out loud. Action: user: Sam: I will send the numbers to Ana tonight. Recommendation: Check the proposed next step with its owner."
+        ],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "hi",
+      "said": "maine abhi kya kaha",
+      "kind": "answer",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": "budget moved"
+      },
+      "consumed": "maine abhi kya kaha",
+      "translated": "what did I just say",
+      "got": {
+        "woke": false,
+        "spoke": [
+          "You said: \"note that the budget moved to Q1\""
+        ],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "hi",
+      "said": "red water late hai",
+      "kind": "quiet",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": null
+      },
+      "consumed": "",
+      "translated": "",
+      "got": {
+        "woke": false,
+        "spoke": [],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "hi",
+      "said": "Ana ko bola tha red water kal aayega",
+      "kind": "quiet",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": null
+      },
+      "consumed": "",
+      "translated": "",
+      "got": {
+        "woke": false,
+        "spoke": [],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "te",
+      "said": "Red Water, Ana ki deck pampinchu ani follow up chey",
+      "kind": "tool",
+      "expected": {
+        "title": "send the deck",
+        "owner": "Ana",
+        "marker": null
+      },
+      "consumed": "Ana ki deck pampinchu ani follow up chey",
+      "translated": "follow up for Ana to send the deck",
+      "got": {
+        "woke": true,
+        "spoke": [
+          "Create a follow-up for Ana to send the deck? Say approve or reject."
+        ],
+        "proposed": {
+          "title": "send the deck",
+          "owner": "Ana"
+        }
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "te",
+      "said": "repu vendor ki call cheyali ani gurthu chey",
+      "kind": "tool",
+      "expected": {
+        "title": "call the vendor tomorrow",
+        "owner": null,
+        "marker": null
+      },
+      "consumed": "repu vendor ki call cheyali ani gurthu chey",
+      "translated": "remind me to call the vendor tomorrow",
+      "got": {
+        "woke": false,
+        "spoke": [
+          "Create a follow-up to call the vendor tomorrow? Say approve or reject."
+        ],
+        "proposed": {
+          "title": "call the vendor tomorrow",
+          "owner": null
+        }
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "te",
+      "said": "Red Water, Ramesh ki deck review cheyali ani task pettu",
+      "kind": "tool",
+      "expected": {
+        "title": "review the deck",
+        "owner": "Ramesh",
+        "marker": null
+      },
+      "consumed": "Ramesh ki deck review cheyali ani task pettu",
+      "translated": "task for Ramesh to review the deck",
+      "got": {
+        "woke": true,
+        "spoke": [
+          "Create a follow-up for Ramesh to review the deck? Say approve or reject."
+        ],
+        "proposed": {
+          "title": "review the deck",
+          "owner": "Ramesh"
+        }
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "te",
+      "said": "pricing page gurinchi follow up chey",
+      "kind": "tool",
+      "expected": {
+        "title": "the pricing page",
+        "owner": null,
+        "marker": null
+      },
+      "consumed": "pricing page gurinchi follow up chey",
+      "translated": "follow up about the pricing page",
+      "got": {
+        "woke": false,
+        "spoke": [
+          "Create a follow-up to the pricing page? Say approve or reject."
+        ],
+        "proposed": {
+          "title": "the pricing page",
+          "owner": null
+        }
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "te",
+      "said": "Red Water, invoice chase cheyali ani reminder pettu",
+      "kind": "tool",
+      "expected": {
+        "title": "chase the invoice",
+        "owner": null,
+        "marker": null
+      },
+      "consumed": "invoice chase cheyali ani reminder pettu",
+      "translated": "reminder to chase the invoice",
+      "got": {
+        "woke": true,
+        "spoke": [
+          "Create a follow-up to chase the invoice? Say approve or reject."
+        ],
+        "proposed": {
+          "title": "chase the invoice",
+          "owner": null
+        }
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "te",
+      "said": "Red Water, manam em decide chesam",
+      "kind": "answer",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": "Decided:"
+      },
+      "consumed": "manam em decide chesam",
+      "translated": "what did we decide",
+      "got": {
+        "woke": true,
+        "spoke": [
+          "Decided: user: Ana: We decided to ship the narrow slice on Friday"
+        ],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "te",
+      "said": "deck evari dagara undi",
+      "kind": "answer",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": "didn't hear an owner"
+      },
+      "consumed": "deck evari dagara undi",
+      "translated": "who owns the deck",
+      "got": {
+        "woke": false,
+        "spoke": [
+          "I didn't hear an owner for that."
+        ],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "te",
+      "said": "Red Water, gata dasi nimishala summary ivvu",
+      "kind": "answer",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": "Decided:"
+      },
+      "consumed": "gata dasi nimishala summary ivvu",
+      "translated": "summarise the last ten minutes",
+      "got": {
+        "woke": true,
+        "spoke": [
+          "Decided: user: Ana: We decided to ship the narrow slice on Friday Actions: user: Sam: I will send the numbers to Ana tonight"
+        ],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "te",
+      "said": "launch delay risk enti",
+      "kind": "pm",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": null
+      },
+      "consumed": "launch delay risk enti",
+      "translated": "what is the risk of delaying the launch",
+      "got": {
+        "woke": false,
+        "spoke": [
+          "Meeting read: user: Ana: We decided to ship the narrow slice on Friday. Open issue: no blocking risk was said out loud. Action: user: Sam: I will send the numbers to Ana tonight. Recommendation: Check the proposed next step with its owner."
+        ],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "te",
+      "said": "Red Water, rendu options mariyu recommendation ivvu",
+      "kind": "pm",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": null
+      },
+      "consumed": "rendu options mariyu recommendation ivvu",
+      "translated": "give me two options with a recommendation",
+      "got": {
+        "woke": true,
+        "spoke": [
+          "Meeting read: user: Ana: We decided to ship the narrow slice on Friday. Open issue: no blocking risk was said out loud. Action: user: Sam: I will send the numbers to Ana tonight. Recommendation: Check the proposed next step with its owner."
+        ],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "te",
+      "said": "nenu ippude em cheppanu",
+      "kind": "answer",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": "budget moved"
+      },
+      "consumed": "nenu ippude em cheppanu",
+      "translated": "what did I just say",
+      "got": {
+        "woke": false,
+        "spoke": [
+          "You said: \"note that the budget moved to Q1\""
+        ],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "te",
+      "said": "red water enti anukuntunnaru",
+      "kind": "quiet",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": null
+      },
+      "consumed": "",
+      "translated": "",
+      "got": {
+        "woke": false,
+        "spoke": [],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    },
+    {
+      "lang": "te",
+      "said": "client ki red water gurinchi cheppanu",
+      "kind": "quiet",
+      "expected": {
+        "title": null,
+        "owner": null,
+        "marker": null
+      },
+      "consumed": "",
+      "translated": "",
+      "got": {
+        "woke": false,
+        "spoke": [],
+        "proposed": null
+      },
+      "ok": true,
+      "error_class": "none"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # The evals
 
-Nineteen checks with thresholds, in `evals/run.py`. They run offline in well under a second,
+Twenty checks with thresholds, in `evals/run.py`. They run offline in well under a second,
 which is why `make check` can afford to run them on every change.
 
 | Eval | Threshold | What breaking it would look like |
@@ -24,6 +24,7 @@ which is why `make check` can afford to run them on every change.
 | `ceiling_free_path` | 100% of six: over the ceiling, the turn is still answered | a turn over the ceiling is refused instead of answered from the built-in rules |
 | `audio_ceiling_is_honest` | 100% of four: the audio budget refuses and says so | the microphone pauses without saying that typing still works |
 | `rejected_proposal_writes_nothing` | 100% of turned down and never answered | a proposal nobody approved still writes |
+| `code_mixed_task_success` | 100% of 37 turns in English, Hinglish and Tenglish | a follow-up asked for in Hinglish is answered with "I heard you", or a sentence about the device is answered as one to it |
 
 Each eval writes its own log under `logs/evals/`, separate from the device log, because
 test data must never be mistaken for a measurement.
@@ -33,6 +34,14 @@ measures the first false wake and then nothing, because the device is already aw
 rest of the lines are ignored for a different reason, which is how eight sentences that name
 the device stayed in the clean column for a day. Eight of the fourteen idle lines now mention
 the device inside somebody else's sentence, which is the shape that used to wake it.
+
+`code_mixed_task_success` drives every turn through the real `Session` in English,
+Hinglish and Tenglish and scores the outcome the person asked for, not the reply's
+wording. It writes one row per turn to `logs/evals/code-mixed.json` with the sentence,
+the transcript the session handed the brain, the rewrite the language layer produced and,
+when the turn missed, which of `transcript`, `language` or `reasoning` failed. A miss
+there is a bug report rather than a number. `COVERAGE.md` maps the areas to the tests
+that hold them.
 
 `wake_set_recall`, `off_name_false_wakes` and `mention_false_wakes` score the same
 `evals/wake_set.py` in three classes, one fresh session per line, because the three fail
