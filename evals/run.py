@@ -577,6 +577,8 @@ def eval_code_mixed_turns() -> EvalResult:
                       "== 100%", passed, detail(payload))
 
 
+from evals.behaviour import EVALS as BEHAVIOUR_EVALS  # noqa: E402  (needs the names above)
+
 EVALS = (eval_wake_precision, eval_wake_set_recall, eval_off_name_false_wakes,
          eval_mention_false_wakes, eval_persona_routing,
          eval_persona_button_changes_the_answer, eval_wake_phrase_is_the_configured_one,
@@ -585,7 +587,7 @@ EVALS = (eval_wake_precision, eval_wake_set_recall, eval_off_name_false_wakes,
          eval_summary, eval_summary_invents_nothing, eval_permission_flow, eval_intent_replies,
          eval_talk_over_during_generation, eval_endpoint_judgement,
          eval_ceiling_free_path, eval_audio_ceiling_is_honest,
-         eval_rejected_proposal_writes_nothing, eval_code_mixed_turns)
+         eval_rejected_proposal_writes_nothing, eval_code_mixed_turns) + BEHAVIOUR_EVALS
 
 
 def main(argv=None) -> int:

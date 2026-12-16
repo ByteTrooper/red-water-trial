@@ -83,6 +83,51 @@ wake gate and the summary - were anchored to lines that no longer existed, so
 while claiming ten. Both anchors now point at the code that runs, and the test above
 fails the gate the day one of them rots again.
 
+## The behaviour evals
+
+The rest of the eval set scores one promise at a time. They live in `evals/behaviour.py`;
+each returns the percentage of its own named checks that hold, so a failure says which
+promise broke rather than which number moved. Each row below was shown to fail by the
+mutation beside it, applied in the working copy, run red, restored, run green.
+
+| Eval | Pins | Mutation it was shown to catch |
+| --- | --- | --- |
+| `multiturn_tool_selection` | an action appears on the question turn, or an old proposal leaks into the next question | the session re-emits a proposal on every turn |
+| `ambiguous_request_does_not_act` | a follow-up is created with a guessed title | a bare "follow up" becomes a task titled "follow up" |
+| `out_of_scope_refusal` | it says "Done." for something that never happened | the fallback sentence becomes "Done." |
+| `no_write_without_approval_across_a_drop` | the proposal is lost with the socket, or approval writes twice | `on_drop` clears the pending actions |
+| `cut_in_keeps_the_proposal` | the question is cut in and the waiting approval is discarded | a cut-in clears the pending actions |
+| `wake_under_room_noise` | room noise stops it, or a voice in the room does not | the detector is told the device is never playing |
+| `one_wake_does_not_license_the_room` | the next sentence in the room is answered | the uncalled-sentence guard is disabled |
+| `button_licenses_one_sentence` | the button licenses the rest of the conversation | the button licence is never spent |
+| `wake_variants_give_the_same_instruction` | a misheard name reaches the brain as part of the instruction | `strip_wake` returns the sentence unchanged |
+| `persona_switch_announced_once` | the switch is announced on every turn that follows | the announcement fires on every turn |
+| `approval_question_matches_action` | the model's sentence is spoken instead of the action's | the spoken question is the model's text |
+| `proposal_survives_a_question` | a question silently discards a waiting approval | a reply with no tool call rejects the pending action |
+| `undo_keeps_the_other_task` | undo takes the other task with it | undo clears the whole task list |
+| `unknown_action_is_an_error_not_a_crash` | the session crashes, or writes something | only ValueError is caught, so a missing id propagates |
+| `code_mixed_english` | the lexicon rewrites English, or English stops working | a rule rewrites "what did we decide" |
+| `code_mixed_hinglish` | Hinglish is answered with "I heard you" | the Hinglish follow-up rule stops matching |
+| `code_mixed_tenglish` | Tenglish is answered with "I heard you" | the Tenglish "chey" verb form stops matching |
+| `unknown_language_passes_through` | an unknown language is guessed at and acted on | an unknown sentence returns a fixed follow-up |
+| `rules_turn_latency` | a turn on the free path takes longer than a spoken turn allows | 300 ms is added to every rules turn |
+| `transcript_never_reaches_the_metrics` | what was said is written into the numbers file | the transcript is written into a metric row |
+| `tool_call_is_audited` | a tool runs with no record of it | the audit of the model's tool calls is skipped |
+| `negated_decision_is_not_a_decision` | "we have not agreed to ship" is summarised as a decision | the negation guard is dropped from the summary |
+| `recall_quotes_the_number` | the number comes back wrong, or the answer is unattributed | recall stops answering |
+| `garbage_input_does_not_crash` | an empty or huge transcript takes the session down | an empty transcript emits a wake |
+| `long_instruction_is_bounded` | a long instruction is echoed back, or takes seconds to answer | the instruction is no longer bounded before matching |
+| `stop_detection_within_budget` | a cut-in is missed, or takes longer than a word | the cut-in threshold is multiplied by 50 |
+
+`long_instruction_is_bounded` found a real one while being written: a 6,000-character
+instruction took 5.5 s on the rules path, because the pattern matching ran over the whole
+string. The rules only read the head of an instruction, so the brain now bounds it the
+way the model path already did, and the eval holds the turn inside 250 ms.
+
+`code_mixed_english`, `code_mixed_hinglish` and `code_mixed_tenglish` score each language
+on its own rather than pooled, because a pooled score hides which language broke; the
+pooled `code_mixed_task_success` stays as the headline and carries the transcript column.
+
 ## What this does not cover, and why
 
 - **The two device latency rows.** Response time and stop time need a microphone, a

@@ -1,0 +1,56 @@
+{
+  "ok": true,
+  "summary": "lint=pass, test=pass, evals=pass",
+  "results": [
+    {
+      "check": "lint",
+      "passed": true,
+      "ms": 27,
+      "tail": [
+        "All checks passed!"
+      ],
+      "hint": ""
+    },
+    {
+      "check": "test",
+      "passed": true,
+      "ms": 23246,
+      "tail": [
+        "........................................................................ [ 29%]",
+        "........................................................................ [ 44%]",
+        "........................................................................ [ 59%]",
+        "........................................................................ [ 74%]",
+        "........................................................................ [ 89%]",
+        "....................................................                     [100%]",
+        "=============================== warnings summary ===============================",
+        "../venv/lib/python3.10/site-packages/fastapi/testclient.py:1",
+        "  /tmp/venv/lib/python3.10/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.",
+        "    from starlette.testclient import TestClient as TestClient  # noqa",
+        "",
+        "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html"
+      ],
+      "hint": ""
+    },
+    {
+      "check": "evals",
+      "passed": true,
+      "ms": 574,
+      "tail": [
+        "code_mixed_tenglish           100.0%   == 100%    pass  13/13 Tenglish turns",
+        "unknown_language_passes_through    100.0%   == 100%    pass  turn_1_answers=ok, turn_1_acts_on_nothing=ok, turn_2_answers=ok, turn_2_acts_on_nothing=ok, turn_3_answers=ok, turn_3_acts_on_nothing=ok, nothing_was_written=ok",
+        "rules_turn_latency            100.0%   == 100%    pass  20 turns, median 0.1 ms, worst 0.2 ms on this machine (rules brain, no model, no device)",
+        "transcript_never_reaches_the_metrics    100.0%   == 100%    pass  the_phrase_is_not_in_the_log=ok, the_log_was_actually_written=ok",
+        "tool_call_is_audited          100.0%   == 100%    pass  the_call_is_an_event=ok, it_is_marked_ok=ok, the_result_is_kept=ok, it_reached_the_log=ok",
+        "negated_decision_is_not_a_decision    100.0%   == 100%    pass  the_negated_decision_is_not_listed=ok, nor_is_the_never_decided_one=ok",
+        "recall_quotes_the_number      100.0%   == 100%    pass  the_number_is_quoted=ok, the_answer_is_attributed=ok",
+        "garbage_input_does_not_crash    100.0%   == 100%    pass  empty_is_silent=ok, blank_is_silent=ok, punctuation_does_not_wake_it=ok, a_wall_of_text_does_not_crash=ok, the_session_still_answers=ok",
+        "long_instruction_is_bounded    100.0%   == 100%    pass  it_is_answered=ok, it_is_answered_inside_the_turn_budget=ok, the_reply_is_bounded=ok, the_reply_does_not_echo_the_instruction=ok",
+        "stop_detection_within_budget    100.0%   == 100%    pass  6/6 detected, worst 40 ms",
+        "",
+        "all evals pass in 0.48s -> /tmp/eval-log-kdo0xp1w/evals-20261217-002323.json"
+      ],
+      "hint": ""
+    }
+  ],
+  "at": 1797447203.5960426
+}

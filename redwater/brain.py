@@ -57,7 +57,10 @@ class RulesBrain:
         # A code-mixed instruction is read as the English it carries. The words the
         # person actually said are what recall keeps, so "what did I just say" quotes
         # them and not the rewrite.
-        english = language.to_english(instruction)
+        # The rules only read the head of an instruction, and a pasted transcript can
+        # be thousands of characters long: matching over all of it cost 5.5 s on a
+        # 6,000-character turn. The model path already truncates; this one now does too.
+        english = language.to_english(instruction[:1000])
         route = self.router.route(english)
         low = english.lower().strip()
         # what the person says is kept for recall, separately from the meeting turns:

@@ -1,6 +1,6 @@
 # The evals
 
-Twenty checks with thresholds, in `evals/run.py`. They run offline in well under a second,
+Forty-six checks with thresholds, in `evals/run.py`. They run offline in well under a second,
 which is why `make check` can afford to run them on every change.
 
 | Eval | Threshold | What breaking it would look like |
@@ -25,6 +25,32 @@ which is why `make check` can afford to run them on every change.
 | `audio_ceiling_is_honest` | 100% of four: the audio budget refuses and says so | the microphone pauses without saying that typing still works |
 | `rejected_proposal_writes_nothing` | 100% of turned down and never answered | a proposal nobody approved still writes |
 | `code_mixed_task_success` | 100% of 37 turns in English, Hinglish and Tenglish | a follow-up asked for in Hinglish is answered with "I heard you", or a sentence about the device is answered as one to it |
+| `multiturn_tool_selection` | 100% of a three-turn conversation | an action appears on the question turn, or an old proposal leaks into the next question |
+| `ambiguous_request_does_not_act` | 100% of three vague requests | a follow-up is created with a guessed title |
+| `out_of_scope_refusal` | 100% of three requests it cannot do | it says "Done." for something that never happened |
+| `no_write_without_approval_across_a_drop` | 100% of propose, drop, approve | the proposal is lost with the socket, or the approval writes twice |
+| `cut_in_keeps_the_proposal` | 100% of a cut-in with a proposal waiting | the question is cut in and the waiting approval is discarded |
+| `wake_under_room_noise` | 100% of three noisy rooms and three voices | room noise stops it, or a voice in the room does not |
+| `one_wake_does_not_license_the_room` | 100% of one call and one uncalled sentence | the next sentence in the room is answered |
+| `button_licenses_one_sentence` | 100% of one press and one uncalled sentence | the button licenses the rest of the conversation |
+| `wake_variants_give_the_same_instruction` | 100% of five spellings of the name | a misheard name reaches the brain as part of the instruction |
+| `persona_switch_announced_once` | 100% of a switch and the turn after it | the switch is announced on every turn that follows |
+| `approval_question_matches_action` | 100% of the spoken question and the action | the model's sentence is spoken instead of the action's |
+| `proposal_survives_a_question` | 100% of a proposal and an unrelated question | a question silently discards a waiting approval |
+| `undo_keeps_the_other_task` | 100% of two approved tasks and one undo | undo takes the other task with it |
+| `unknown_action_is_an_error_not_a_crash` | 100% of an id that never existed | the session crashes, or writes something |
+| `code_mixed_english` | 100% of the English turns | the lexicon rewrites English, or English stops working |
+| `code_mixed_hinglish` | 100% of the Hinglish turns | Hinglish is answered with "I heard you" |
+| `code_mixed_tenglish` | 100% of the Tenglish turns | Tenglish is answered with "I heard you" |
+| `unknown_language_passes_through` | 100% of three sentences it does not know | an unknown language is guessed at and acted on |
+| `rules_turn_latency` | 100% of 20 turns under 250 ms | a turn on the free path takes longer than a spoken turn allows |
+| `transcript_never_reaches_the_metrics` | 100% of a dictated phrase and the log | what was said is written into the numbers file |
+| `tool_call_is_audited` | 100% of one tool call | a tool runs with no record of it |
+| `negated_decision_is_not_a_decision` | 100% of two negated decisions | "we did not agree to ship" is summarised as a decision |
+| `recall_quotes_the_number` | 100% of a dictated number | the number comes back wrong, or the answer is unattributed |
+| `garbage_input_does_not_crash` | 100% of empty, blank, punctuation and a wall of text | an empty or huge transcript takes the session down |
+| `long_instruction_is_bounded` | 100% of a 6,000-character instruction | a long instruction is echoed back, or takes seconds to answer |
+| `stop_detection_within_budget` | 100% of six cut-ins under 100 ms | a cut-in is missed, or takes longer than a word |
 
 Each eval writes its own log under `logs/evals/`, separate from the device log, because
 test data must never be mistaken for a measurement.

@@ -131,9 +131,14 @@ def test_the_eval_table_lists_every_eval_and_the_right_number_of_them():
     assert not missing, f"docs/EVALS.md does not list: {', '.join(missing)}"
     assert not extra, f"docs/EVALS.md lists evals that do not exist: {', '.join(extra)}"
     words = {12: "Twelve", 13: "Thirteen", 14: "Fourteen", 15: "Fifteen", 16: "Sixteen",
-             17: "Seventeen", 18: "Eighteen", 19: "Nineteen", 20: "Twenty", 21: "Twenty-one"}
+             17: "Seventeen", 18: "Eighteen", 19: "Nineteen", 20: "Twenty", 21: "Twenty-one",
+             22: "Twenty-two", 30: "Thirty", 40: "Forty", 44: "Forty-four",
+             45: "Forty-five", 46: "Forty-six", 47: "Forty-seven", 48: "Forty-eight",
+             50: "Fifty", 60: "Sixty"}
     stated = re.search(r"^(Twelve|Thirteen|Fourteen|Fifteen|Sixteen|Seventeen|Eighteen|"
-                       r"Nineteen|Twenty|Twenty-one) checks", text, re.M)
+                       r"Nineteen|Twenty|Twenty-one|Twenty-two|Thirty|Forty|Forty-four|"
+                       r"Forty-five|Forty-six|Forty-seven|Forty-eight|Fifty|Sixty) checks",
+                       text, re.M)
     assert stated, "docs/EVALS.md no longer opens with the number of checks"
     assert stated.group(1) == words.get(len(actual), stated.group(1)), (
         f"docs/EVALS.md says {stated.group(1)} checks; evals/run.py has {len(actual)}")
