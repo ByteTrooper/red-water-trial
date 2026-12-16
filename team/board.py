@@ -40,6 +40,7 @@ class Task:
     claimed_at: float | None = None
     finished_at: float | None = None
     commit: str | None = None
+    lease: str | None = None      # the token that names one claim, and only one
 
     @classmethod
     def from_dict(cls, d: dict) -> Task:
@@ -172,8 +173,27 @@ class Board:
             target.branch = f"agent/{target.id}"
             target.attempts += 1
             target.claimed_at = time.time()
+            # Every claim gets its own token. The owner name is not enough: after a
+            # lease is reclaimed and handed on, the old worker still knows the task id
+            # and its own name, and would otherwise be able to finish somebody else's
+            # claim and overwrite the verdict on it.
+            target.lease = uuid.uuid4().hex[:12]
             self._write({"tasks": [asdict(t) for t in tasks], "version": data.get("version", 1)})
             return target
+
+    @staticmethod
+    def _apply(target: Task, fields: dict, note: str | None = None) -> None:
+        for k, v in fields.items():
+            if hasattr(target, k):
+                setattr(target, k, v)
+        if fields.get("status") == DONE:
+            target.finished_at = time.time()
+        # A claim ends when the task leaves `doing`; the token goes with it, so a late
+        # finish cannot be mistaken for the live one.
+        if fields.get("status") and fields["status"] != DOING:
+            target.lease = None
+        if note:
+            target.notes.append(f"{time.strftime('%H:%M:%S')} {note}")
 
     def update(self, task_id: str, **fields) -> Task | None:
         with self._locked():
@@ -182,11 +202,32 @@ class Board:
             target = next((t for t in tasks if t.id == task_id), None)
             if target is None:
                 return None
-            for k, v in fields.items():
-                if hasattr(target, k):
-                    setattr(target, k, v)
-            if fields.get("status") == DONE:
-                target.finished_at = time.time()
+            self._apply(target, fields)
+            self._write({"tasks": [asdict(t) for t in tasks], "version": data.get("version", 1)})
+            return target
+
+    def holds(self, task_id: str, lease: str | None) -> bool:
+        """Is this claim still the live one?"""
+        task = self.get(task_id)
+        return bool(task and lease and task.status == DOING and task.lease == lease)
+
+    def update_owned(self, task_id: str, lease: str | None, note: str | None = None,
+                     **fields) -> Task | None:
+        """Finish a claim, but only if this token still holds it.
+
+        The handover case: worker A's claim went stale, the queue handed the task to
+        worker B, and A then came back and tried to write its verdict. Without the
+        token, A's `update(status="review", commit=...)` lands on B's claim and the
+        board says the task is finished when B is still working. With it, A's write is
+        refused and B's stands.
+        """
+        with self._locked():
+            data = self._read()
+            tasks = [Task.from_dict(d) for d in data["tasks"]]
+            target = next((t for t in tasks if t.id == task_id), None)
+            if target is None or not lease or target.lease != lease:
+                return None
+            self._apply(target, fields, note)
             self._write({"tasks": [asdict(t) for t in tasks], "version": data.get("version", 1)})
             return target
 
@@ -199,13 +240,21 @@ class Board:
                 target.notes.append(f"{time.strftime('%H:%M:%S')} {text}")
             self._write({"tasks": [asdict(t) for t in tasks], "version": data.get("version", 1)})
 
-    def touch(self, task_id: str) -> bool:
-        """Heartbeat: say the worker holding this task is still alive."""
+    def touch(self, task_id: str, lease: str | None = None) -> bool:
+        """Heartbeat: say the worker holding this task is still alive.
+
+        With a lease, the beat only counts if it comes from the worker that holds the
+        claim. A killed run leaves a heartbeat thread behind; without this, that thread
+        keeps refreshing whoever holds the task now, so the second worker's death never
+        looks stale. A caller with no lease is a local operator, not a worker.
+        """
         with self._locked():
             data = self._read()
             tasks = [Task.from_dict(d) for d in data["tasks"]]
             target = next((t for t in tasks if t.id == task_id), None)
             if target is None or target.status != DOING:
+                return False
+            if lease is not None and target.lease != lease:
                 return False
             target.claimed_at = time.time()
             self._write({"tasks": [asdict(t) for t in tasks], "version": data.get("version", 1)})
@@ -221,7 +270,7 @@ class Board:
         """Put stale claims back on the queue, with the reason written on the task."""
         ids = []
         for task in self.stale(ttl_seconds):
-            self.update(task.id, status=TODO, owner=None)
+            self.update(task.id, status=TODO, owner=None, lease=None)
             self.note(task.id, f"lease reclaimed after {int((time.time() - (task.claimed_at or 0)) / 60)} "
                                "min without a heartbeat: the worker holding it is gone")
             ids.append(task.id)

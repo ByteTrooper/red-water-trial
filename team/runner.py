@@ -42,7 +42,7 @@ class Runner:
         # receipt's own critical section, and a plain Lock deadlocks there.
         self._lock = threading.RLock()
 
-    def _start_heartbeat(self, task_id: str):
+    def _start_heartbeat(self, task_id: str, lease: str | None = None):
         """Refresh the claim while the worker runs, so a slow task is not mistaken for
         a dead one. A worker that dies stops refreshing and its lease goes stale."""
         stop = threading.Event()
@@ -51,7 +51,7 @@ class Runner:
             interval = max(5.0, LEASE_TTL_SECONDS / 3)
             while not stop.wait(interval):
                 try:
-                    if not self.board.touch(task_id):
+                    if not self.board.touch(task_id, lease):
                         return
                 except OSError:
                     return
@@ -83,13 +83,28 @@ class Runner:
         (self.logdir / f"{task.id}.prompt.md").write_text(prompt)
 
         t0 = time.time()
-        heartbeat = self._start_heartbeat(claimed.id)
+        heartbeat = self._start_heartbeat(claimed.id, claimed.lease)
         result = self.adapter.run(claimed.role, {
             "id": claimed.id, "title": claimed.title, "action": claimed.action,
             "files": claimed.files, "payload": claimed.payload,
         }, prompt, wt)
         heartbeat.set()
         dur = round(time.time() - t0, 1)
+
+        if not self.board.holds(claimed.id, claimed.lease):
+            # The claim went stale while the worker ran and the queue handed the task
+            # to somebody else. This worker's verdict is about a task it no longer
+            # owns: record it and leave the live claim alone.
+            self.event(event="lease-lost", id=claimed.id, owner=owner,
+                       why="the claim was reclaimed and handed on while this worker ran")
+            self._task_log(claimed.id, "\n".join([
+                f"task: {claimed.id} {claimed.title}",
+                f"role: {claimed.role} owner: {owner} duration: {dur}s",
+                "lease: lost while running; the verdict below was discarded",
+                "", "--- worker log ---", result.log,
+            ]))
+            return {"id": claimed.id, "status": "superseded", "commit": "", "check": "",
+                    "duration_s": dur}
 
         changed = worktree.changed_files(wt)
         # a tester may write tests; nobody else may silence one to get past the gate
@@ -115,8 +130,13 @@ class Runner:
             note += f"; OUT OF SCOPE: {outside}"
         if suppressed:
             note += f"; SILENCED TEST: {suppressed[0]}"
-        self.board.update(claimed.id, status=status, commit=commit or None)
-        self.board.note(claimed.id, note)
+        finished = self.board.update_owned(claimed.id, claimed.lease, note=note,
+                                           status=status, commit=commit or None)
+        if finished is None:
+            self.event(event="lease-lost", id=claimed.id, owner=owner,
+                       why="the claim was handed on before the verdict was written")
+            return {"id": claimed.id, "status": "superseded", "commit": "", "check": "",
+                    "duration_s": dur}
         self._task_log(claimed.id, "\n".join([
             f"task: {claimed.id} {claimed.title}",
             f"role: {claimed.role} owner: {owner} duration: {dur}s",
